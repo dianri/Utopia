@@ -4,6 +4,22 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Security
+- **v1.1.1 · Seguridad de partidas y privacidad (`src/App.tsx`, `src/components/Lobby/GameExplorer.tsx`, migraciones):**
+  - Las RPC `finish_game_victory`, `update_chest_progress` y `transition_to_next_chest` exigen ser jugador de la partida y ya no las puede llamar el rol `anon`. `transition_to_next_chest` es idempotente y valida índice y coordenadas.
+  - `games` y `players` solo los leen el anfitrión y los jugadores de la partida: la ubicación GPS de los jugadores y el tesoro dejan de ser públicos. El explorador usa la RPC `list_open_games` (sin datos sensibles; las salas privadas ya no aparecen a quien no juega en ellas) y la unión por código usa `find_game_by_code`.
+  - Los jugadores solo pueden actualizar en `games` las columnas de sincronización (`settings`, `active_*`, `host_id` hacia sí mismos, `updated_at`). Estado, ganador, cofre y tesoro cambian solo mediante RPC.
+  - `match_stats` ya no admite inserciones directas; vista `leaderboard` con `security_invoker`.
+  - `maplibre-gl` actualizado a 5.24.2 (aviso crítico de XSS) y dependencias de desarrollo con `npm audit fix`.
+
+### Fixed
+- **v1.1.1 · Clasificación (`src/App.tsx`):** las estadísticas de cada partida se guardaban a 0 (el cliente insertaba `score`, que es una columna generada, y la inserción fallaba siempre; solo quedaban las filas del trigger con el bonus de victoria). Ahora cada jugador llama a `record_match_stats` al terminar, con una única fórmula calculada en la BD.
+- **v1.1.1 · Limpieza de partidas abandonadas:** `cleanup_stale_games` existe por fin en la BD. Borra salas en espera sin actividad durante 1 hora y cancela partidas en curso sin actividad durante 3 horas; no borra partidas terminadas ni estadísticas.
+- **v1.1.1 · Errores de RPC silenciados (`src/App.tsx`):** `supabase.rpc()` no lanza excepciones, así que los `try/catch` nunca veían los fallos. Ahora se comprueba `error` y se eliminan los planes B que escribían directamente en `games`. Iniciar partida avisa si falla.
+
+### Database
+- **`20261221013744_secure_games_and_cleanup`** y **`20261221013913_fix_record_match_stats`** (aplicadas en `staging`; pendientes en `public`). Sustituyen a `20261026040000_cleanup_stale_games.sql`, que nunca se aplicó y **no debe aplicarse** (borraba partidas terminadas y, por el `ON DELETE CASCADE`, la clasificación).
+
 ### Added
 - **v1.1.0 · Entornos de pre-producción y producción (`src/lib/supabase.ts`, `src/App.tsx`, `src/components/Lobby/GameExplorer.tsx`, `.env.example`, `AGENTS.md`, `README.md`):** la app elige el esquema de Supabase con `VITE_SUPABASE_SCHEMA` (`public` en producción, `staging` en `develop` y previews) y las suscripciones Realtime usan ese esquema. Nuevo flujo Git `develop`/`main` y tablero de Trello.
 - **Servidor MCP de Supabase por proyecto (`.mcp.json`, `AGENTS.md`):** servidor remoto `utopia` que lee `SUPABASE_PROJECT_REF` y `SUPABASE_ACCESS_TOKEN` del entorno, sin tokens en el repositorio.

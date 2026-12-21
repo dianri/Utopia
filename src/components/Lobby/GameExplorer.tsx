@@ -31,57 +31,14 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ onJoinGame, onCreate
     setError(null);
 
     try {
-      // Filtrar partidas fantasma cuyo updated_at tenga más de 45 minutos de antigüedad
-      const cutoffTime = new Date(Date.now() - 45 * 60 * 1000).toISOString();
-
-      let { data, error: fetchErr } = await (supabase
-        .from('games') as any)
-        .select(`
-          id,
-          code,
-          name,
-          is_public,
-          status,
-          movement_mode,
-          play_area_radius,
-          created_at,
-          updated_at,
-          ended_at,
-          players (
-            id,
-            is_alive
-          )
-        `)
-        .in('status', ['lobby', 'playing'])
-        .is('ended_at', null)
-        .or(`updated_at.gt.${cutoffTime},and(updated_at.is.null,created_at.gt.${cutoffTime})`)
-        .order('created_at', { ascending: false });
-
-      if (fetchErr && (fetchErr.message?.includes('updated_at') || fetchErr.code === '42703')) {
-        // Fallback defensivo si la migración de updated_at aún no se ha ejecutado en Supabase
-        const fallback = await (supabase.from('games') as any)
-          .select(`
-            id,
-            code,
-            name,
-            is_public,
-            status,
-            movement_mode,
-            play_area_radius,
-            created_at,
-            ended_at,
-            players (
-              id,
-              is_alive
-            )
-          `)
-          .in('status', ['lobby', 'playing'])
-          .is('ended_at', null)
-          .gt('created_at', cutoffTime)
-          .order('created_at', { ascending: false });
-        data = fallback.data;
-        fetchErr = fallback.error;
-      }
+      // La lectura directa de `games` está limitada a sus jugadores (RLS); el radar usa la RPC
+      // `list_open_games`, que devuelve solo datos no sensibles de las salas públicas activas
+      // (y de las privadas en las que ya participas). Filtra en el servidor las salas sin
+      // actividad en los últimos 45 minutos.
+      // Sin sesión todavía (la inicia App al cargar): se reintenta al iniciarse la sesión.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data, error: fetchErr } = await (supabase.rpc as any)('list_open_games');
 
       if (fetchErr) {
         console.error('Error fetching active games:', fetchErr);
@@ -103,10 +60,9 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ onJoinGame, onCreate
   useEffect(() => {
     // Purga oportunista de partidas inactivas en segundo plano al montar el explorador
     const runStaleCleanup = async () => {
-      try {
-        await (supabase.rpc as any)('cleanup_stale_games');
-      } catch (err) {
-        console.warn('No se pudo ejecutar cleanup_stale_games en GameExplorer:', err);
+      const { error } = await (supabase.rpc as any)('cleanup_stale_games');
+      if (error) {
+        console.warn('No se pudo ejecutar cleanup_stale_games en GameExplorer:', error);
       }
     };
     runStaleCleanup();
@@ -137,8 +93,16 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ onJoinGame, onCreate
       fetchActiveGames();
     }, 10000);
 
+    // Cargar en cuanto exista la sesión anónima (las RPC exigen usuario autenticado)
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+        fetchActiveGames();
+      }
+    });
+
     return () => {
       clearInterval(interval);
+      authListener.subscription.unsubscribe();
       supabase.removeChannel(channel);
     };
   }, [fetchActiveGames]);
