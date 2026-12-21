@@ -25,10 +25,12 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 
 | Entorno | Rama | URL | Supabase |
 |:---|:---|:---|:---|
-| **Pre-producción** | `develop` (y previews de Vercel de cada rama) | `https://dev.utopia.dianrie.com` | esquema `staging` |
+| **Pre-producción** | `develop` | `https://dev.utopia.dianrie.com` | esquema `staging` |
 | **Producción** | `main` | `https://utopia.dianrie.com` | esquema `public` |
 
 Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinder). La app elige el esquema con `VITE_SUPABASE_SCHEMA` (`src/lib/supabase.ts` → `supabaseSchema`): en Vercel vale `public` en *Production* y `staging` en *Preview*/*Development*. Nunca se escribe `'public'` a mano en el código (por ejemplo en `postgres_changes`): se usa `supabaseSchema`. Nada llega a producción sin haberse probado antes en pre-producción.
+
+**Despliegues limitados:** el plan gratuito de Vercel permite 100 despliegues al día **para toda la cuenta** (Utopia, MisDecimos, ColeFinder PWA, Tembleque y Qué comemos hoy). Por eso `vercel.json` (`git.deploymentEnabled`) solo despliega `main` y `develop`: las ramas `feat/`, `fix/`, `claude/*` o de Dependabot **no generan preview**. No se quita esta regla ni se fuerzan despliegues manuales de ramas.
 
 1. **Ramas protegidas:** prohibido commitear directamente en `main` o `develop`. Solo reciben merges `--no-ff`.
 2. **Una rama por tarea, siempre desde `develop` actualizada** (`git checkout develop && git pull origin develop`):
@@ -36,11 +38,11 @@ Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinde
    - En trabajo paralelo de varios agentes se añade el identificador: `feat/agent-<id>-<nombre>`.
    - `hotfix/<nombre>` **solo para urgencias de producción** cuando `develop` tiene cambios sin publicar: se crea desde `main`, sus cambios de BD se aplican primero en `staging` y, con el visto bueno del propietario, se fusiona en `main` y también en `develop`.
    - Los agentes en la nube trabajan igual: la rama de sesión `claude/*` puede usarse como rama de la tarea con un PR contra `develop`.
-3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en la preview de Vercel de la rama o en `dev.utopia.dianrie.com`.
+3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en local (`npm run dev` con `VITE_SUPABASE_SCHEMA=staging`) y, tras el merge, en `dev.utopia.dianrie.com`. Las ramas no tienen preview en Vercel.
 4. **Validación previa a merge:** `npm run build` sin errores ni advertencias; si hay cambios de BD, migración aplicada en `staging`.
 5. **Integración en `develop` (cierre de cada rama):**
    - Subir la versión en `package.json` (`feat/` → minor, `fix/`/`hotfix/` → patch) y actualizar `CHANGELOG.md`, `README.md` y `AGENTS.md` **dentro de la rama**.
-   - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba.
+   - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba. Agrupar cambios en una sola rama y un solo push cuando se pueda: cada push a `develop` o `main` es un despliegue.
    - Añadir la versión a la tarjeta de Trello «🚀 Pendiente de publicar» (sección 5) con sus migraciones.
 6. **Release a producción, solo cuando el propietario lo pide («publica»):**
    - Comparar los objetos de `staging` y `public` y aplicar en `public` las **mismas** migraciones pendientes, con el mismo SQL cambiando `staging` por `public`, en el mismo orden y con nombre `<nombre>_public`. Si transforman datos existentes, ensayarlas antes en una transacción que se deshace (`BEGIN … ROLLBACK`).
