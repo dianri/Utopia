@@ -21,39 +21,32 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 
 ---
 
-## 2. Flujo de Trabajo Git Flow Concurrente
+## 2. Entornos y Flujo Git (con pre-producción)
 
-### A. Ramas Exclusivas por Agente
-- Todo trabajo en paralelo debe realizarse en ramas independientes con prefijo identificativo:
-  - Formato: `feature/agent-<id>-<descripcion-corta>` (ejemplo: `feature/agent-1-cancel-game`, `feature/agent-2-public-rooms`).
-- **Prohibido trabajar o subir commits directos a `main`**.
+| Entorno | Rama | URL | Supabase |
+|:---|:---|:---|:---|
+| **Pre-producción** | `develop` (y previews de Vercel de cada rama) | `https://dev.utopia.dianrie.com` | esquema `staging` |
+| **Producción** | `main` | `https://utopia.dianrie.com` | esquema `public` |
 
-### B. Ciclo de Trabajo Obligatorio por Turno:
-1. **Sincronización inicial:**
-   ```bash
-   git checkout main
-   git pull origin main
-   git checkout -b feature/agent-<id>-<tarea>
-   ```
-2. **Desarrollo delimitado:** Modificar únicamente los archivos asignados al alcance de la tarea.
-3. **Rebase antes de fusionar:** Antes de cerrar la tarea, actualizar la rama con respecto a los últimos cambios que otro agente haya integrado en `main`:
-   ```bash
-   git fetch origin
-   git rebase origin/main
-   ```
-4. **Verificación local (Quality Gate):**
-   ```bash
-   npm run build
-   ```
-   Si `npm run build` falla por errores de TypeScript o dependencias, el agente DEBE resolverlos antes de proceder (**0 errores y 0 advertencias**).
-5. **Fusión limpia y Push:**
-   ```bash
-   git checkout main
-   git pull origin main
-   git merge --no-ff feature/agent-<id>-<tarea>
-   git push origin main
-   git branch -d feature/agent-<id>-<tarea>
-   ```
+Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinder). La app elige el esquema con `VITE_SUPABASE_SCHEMA` (`src/lib/supabase.ts` → `supabaseSchema`): en Vercel vale `public` en *Production* y `staging` en *Preview*/*Development*. Nunca se escribe `'public'` a mano en el código (por ejemplo en `postgres_changes`): se usa `supabaseSchema`. Nada llega a producción sin haberse probado antes en pre-producción.
+
+1. **Ramas protegidas:** prohibido commitear directamente en `main` o `develop`. Solo reciben merges `--no-ff`.
+2. **Una rama por tarea, siempre desde `develop` actualizada** (`git checkout develop && git pull origin develop`):
+   - `feat/<nombre>` para funcionalidades, `fix/<nombre>` para correcciones.
+   - En trabajo paralelo de varios agentes se añade el identificador: `feat/agent-<id>-<nombre>`.
+   - `hotfix/<nombre>` **solo para urgencias de producción** cuando `develop` tiene cambios sin publicar: se crea desde `main`, sus cambios de BD se aplican primero en `staging` y, con el visto bueno del propietario, se fusiona en `main` y también en `develop`.
+   - Los agentes en la nube trabajan igual: la rama de sesión `claude/*` puede usarse como rama de la tarea con un PR contra `develop`.
+3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en la preview de Vercel de la rama o en `dev.utopia.dianrie.com`.
+4. **Validación previa a merge:** `npm run build` sin errores ni advertencias; si hay cambios de BD, migración aplicada en `staging`.
+5. **Integración en `develop` (cierre de cada rama):**
+   - Subir la versión en `package.json` (`feat/` → minor, `fix/`/`hotfix/` → patch) y actualizar `CHANGELOG.md`, `README.md` y `AGENTS.md` **dentro de la rama**.
+   - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba.
+   - Añadir la versión a la tarjeta de Trello «🚀 Pendiente de publicar» (sección 5) con sus migraciones.
+6. **Release a producción, solo cuando el propietario lo pide («publica»):**
+   - Comparar los objetos de `staging` y `public` y aplicar en `public` las **mismas** migraciones pendientes, con el mismo SQL cambiando `staging` por `public`, en el mismo orden y con nombre `<nombre>_public`. Si transforman datos existentes, ensayarlas antes en una transacción que se deshace (`BEGIN … ROLLBACK`).
+   - Fusionar `develop` en `main` con `--no-ff` (mensaje «Release vX.Y.Z»), `git push origin develop main` y verificar `https://utopia.dianrie.com`.
+   - Trello: vaciar «🚀 Pendiente de publicar» (dejando «Última publicación: vX.Y.Z (fecha)») y mover las tarjetas hechas a la lista de la jornada («✅ vA – vX.Y.Z · fecha (publicado)»).
+7. **Informe final:** rama creada/fusionada, versión, entorno alcanzado (`develop`/staging o `main`/producción), archivos modificados, cambios de BD y cómo revertirlos, pruebas hechas y estado de la documentación.
 
 ---
 
@@ -65,9 +58,15 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 
 ### B. Modificaciones en Base de Datos (Supabase / DDL)
 - Ningún agente debe modificar migraciones previas ya aplicadas.
-- Cada cambio en base de datos debe añadirse como una nueva migración incremental en `supabase/migrations/` con timestamp secuencial o documentarse explícitamente en el commit para su ejecución en el SQL Editor de Supabase.
+- Cada cambio en base de datos es una nueva migración en `supabase/migrations/` (`YYYYMMDDHHMMSS_<descripcion>.sql`), aplicada con `apply_migration` del servidor MCP `utopia` **solo sobre el esquema `staging`** (objetos calificados `staging.*`, `set search_path to 'staging'` en funciones). El archivo lleva un bloque `-- ROLLBACK:` con cómo deshacerla.
+- Los esquemas `staging` y `public` deben tener la misma estructura después de cada release. `auth.users` es compartido; las tablas nuevas deben añadirse también a la publicación `supabase_realtime` si la app escucha sus cambios.
+- **Producción, confirmación obligatoria:** sobre el esquema `public` solo se hacen sin preguntar consultas de lectura. Cualquier cambio (DDL, datos, políticas, funciones) requiere el «sí» explícito del propietario, salvo la release pedida con «publica».
 
-### C. Sincronización Continua de Documentación (`README.md` y `AGENTS.md`)
+### C. Trello
+- Tablero **Utopia · Juego**: https://trello.com/b/osAF7W9v/utopia-juego. Flujo: 📋 Pendiente → 🔨 En curso (Develop) → lista ✅ de la jornada al publicarse (ver la tarjeta «📌 Cómo usar este tablero»).
+- Tarjeta «🚀 Pendiente de publicar»: `ari:cloud:trello::card/workspace/6a2ead2950af1510fbcc0204/6b2871b50556c4d9a8d88bd9`. Al cerrar cada rama se añade una línea `- vX.Y.Z (fecha): qué cambia, migraciones (nombre exacto)`, manteniendo al final «Última publicación: …».
+
+### D. Sincronización Continua de Documentación (`README.md` y `AGENTS.md`)
 - **Regla estricta:** Con cada nueva feature, refactor o corrección de comportamiento, el agente **DEBE revisar y sincronizar obligatoriamente tanto `README.md` como `AGENTS.md`**:
   - `README.md`: Debe reflejar inmediatamente cualquier nueva mecánica de juego, controles, cambios en la UI/HUD, reglas de combate o arquitectura técnica visible para usuarios y desarrolladores.
   - `AGENTS.md`: Debe actualizarse si la tarea introduce nuevos dominios de código, nuevos archivos compartidos, cambios en el flujo de trabajo concurrente o directrices operativas.
@@ -79,7 +78,9 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 Cada agente debe cumplir y reportar el siguiente checklist al culminar su intervención:
 
 - [ ] ¿He editado únicamente los archivos relacionados con mi tarea asignada?
-- [ ] ¿He verificado que `main` no tenga cambios pendientes antes de fusionar?
+- [ ] ¿He partido de `develop` actualizada y fusionado en `develop` (nunca directamente en `main`)?
+- [ ] ¿Las migraciones nuevas se han aplicado solo en `staging`?
+- [ ] ¿He actualizado la tarjeta «🚀 Pendiente de publicar» de Trello?
 - [ ] ¿He ejecutado `npm run build` sin errores de compilación ni advertencias de tipos TypeScript?
 - [ ] ¿He probado que la aplicación compila con `vite-plugin-pwa` y no rompe los chunks de build?
 - [ ] ¿Se ha documentado en el mensaje de commit qué módulos fueron modificados y qué endpoints o eventos de Supabase se vieron afectados?
@@ -94,12 +95,13 @@ Cada agente debe cumplir y reportar el siguiente checklist al culminar su interv
 Datos objetivos del repositorio que el agente debe tener presentes:
 
 - **Repositorio:** <https://github.com/dianri/Utopia> (público).
-- **Backend:** Supabase, proyecto `iadiswktxduqetzjujli` (`https://iadiswktxduqetzjujli.supabase.co`).
-- **Acceso a datos:** Servidor MCP `supabase` (remoto, scopeado a ese proyecto). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
+- **Dominios:** producción `https://utopia.dianrie.com` (antes `meriendas.dianrie.com`), pre-producción `https://dev.utopia.dianrie.com` (rama `develop`). Proyecto de Vercel `utopia`.
+- **Backend:** Supabase, proyecto `iadiswktxduqetzjujli` (`https://iadiswktxduqetzjujli.supabase.co`), esquemas `public` (producción) y `staging` (pre-producción), ambos expuestos en la Data API.
+- **Acceso a datos:** Servidor MCP `utopia` (remoto, scopeado a ese proyecto, definido en `.mcp.json`). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
 - **Stack de aplicación:** React 18+, Vite, TypeScript, Tailwind CSS, MapLibre GL, Supabase JS, Web Audio API, `vite-plugin-pwa`.
 - **Comando de build:** `npm run build` (`tsc && vite build`). El Quality Gate se ejecuta obligatoriamente antes de cada commit y merge asegurando 0 errores y 0 advertencias.
 
 ### Secretos
 - **Nunca** commitear: tokens `sbp_…`, claves `service_role`, `.env` / `.env.*` ni credenciales de base de datos.
 - **Seguro para el repo (público):** la URL del proyecto y la clave publicable (`sb_publishable_…`) únicamente si el código la consume desde el cliente.
-- La configuración del MCP y su token viven fuera del repositorio, en la configuración global de OpenCode.
+- `.mcp.json` solo referencia las variables de entorno `SUPABASE_PROJECT_REF` y `SUPABASE_ACCESS_TOKEN` del entorno del agente; el token nunca se escribe en el repositorio.

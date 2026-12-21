@@ -361,6 +361,7 @@ Configura:
 ```env
 VITE_SUPABASE_URL=https://iadiswktxduqetzjujli.supabase.co
 VITE_SUPABASE_ANON_KEY=tu_clave_anonima_aqui
+VITE_SUPABASE_SCHEMA=staging   # staging (desarrollo) o public (producción)
 ```
 
 ### 4. Ejecutar en desarrollo
@@ -380,16 +381,26 @@ El repositorio incluye [`vercel.json`](./vercel.json) con la regla de reescritur
 2. En **Settings > Environment Variables**, añade:
    - `VITE_SUPABASE_URL` = `https://iadiswktxduqetzjujli.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` = tu clave pública/anónima de Supabase
+   - `VITE_SUPABASE_SCHEMA` = `public` en *Production* y `staging` en *Preview*/*Development* (ya configurada en el proyecto `utopia`).
 3. La aplicación cuenta con blindaje contra fallos de inicialización:
    - Si no se configuran las variables en Vercel, muestra un banner descriptivo y activa el modo de demostración local sin pantalla negra.
    - Cuenta con un `<ErrorBoundary>` táctico que captura cualquier excepción de WebGL, audio o geolocalización.
 
 ---
 
+## 🌍 Entornos
+
+| Entorno | Rama | URL | Esquema Supabase |
+|:---|:---|:---|:---|
+| Pre-producción | `develop` + previews | https://dev.utopia.dianrie.com | `staging` |
+| Producción | `main` | https://utopia.dianrie.com | `public` |
+
+Una única base de datos de Supabase con dos esquemas de idéntica estructura. Los cambios de base de datos se aplican primero en `staging` y pasan a `public` solo en cada release.
+
 ## 🌿 Flujo de Desarrollo Multi-Agente
 
 Cumpliendo las directrices de [`AGENTS.md`](./AGENTS.md):
-- Todas las características se desarrollan en ramas aisladas (`feature/agent-<id>-<tarea>`).
+- Todas las características se desarrollan en ramas `feat/` o `fix/` creadas desde `develop` y se fusionan en `develop` con `--no-ff`; `main` solo recibe releases.
 - El comando `npm run build` debe finalizar con **0 errores y 0 advertencias** antes de cualquier commit o merge.
 - **Revisión y actualización obligatoria de `README.md` y `AGENTS.md` con cada nueva feature o cambio arquitectónico.**
 - Sincronización continua de `CHANGELOG.md` bajo la sección `[Unreleased]`.
