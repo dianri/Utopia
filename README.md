@@ -379,7 +379,7 @@ npm run build
 Genera la carpeta `dist/` optimizada con división de módulos (`vendor`, `maplibre`, `supabase`) y Service Worker PWA activo.
 
 ### 6. Despliegue en Vercel
-El repositorio incluye [`vercel.json`](./vercel.json) con la regla de reescritura para Single Page Applications (SPA).
+El repositorio incluye [`vercel.json`](./vercel.json) con la regla de reescritura para Single Page Applications (SPA) y `git.deploymentEnabled`, que limita los despliegues automáticos a las ramas `main` y `develop` (el plan gratuito de Vercel admite 100 despliegues al día por cuenta).
 1. Conecta el repositorio en Vercel.
 2. En **Settings > Environment Variables**, añade:
    - `VITE_SUPABASE_URL` = `https://iadiswktxduqetzjujli.supabase.co`
@@ -395,7 +395,7 @@ El repositorio incluye [`vercel.json`](./vercel.json) con la regla de reescritur
 
 | Entorno | Rama | URL | Esquema Supabase |
 |:---|:---|:---|:---|
-| Pre-producción | `develop` + previews | https://dev.utopia.dianrie.com | `staging` |
+| Pre-producción | `develop` | https://dev.utopia.dianrie.com | `staging` |
 | Producción | `main` | https://utopia.dianrie.com | `public` |
 
 Una única base de datos de Supabase con dos esquemas de idéntica estructura. Los cambios de base de datos se aplican primero en `staging` y pasan a `public` solo en cada release.

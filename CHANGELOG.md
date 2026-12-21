@@ -4,6 +4,9 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Changed
+- **v1.1.2 · Despliegues limitados en Vercel (`vercel.json`, `AGENTS.md`, `README.md`):** solo se despliegan automáticamente `main` (producción) y `develop` (pre-producción). Las ramas de trabajo y de Dependabot dejan de crear previews, que agotaban el límite de 100 despliegues diarios de la cuenta gratuita y bloqueaban la publicación.
+
 ### Security
 - **v1.1.1 · Seguridad de partidas y privacidad (`src/App.tsx`, `src/components/Lobby/GameExplorer.tsx`, migraciones):**
   - Las RPC `finish_game_victory`, `update_chest_progress` y `transition_to_next_chest` exigen ser jugador de la partida y ya no las puede llamar el rol `anon`. `transition_to_next_chest` es idempotente y valida índice y coordenadas.
