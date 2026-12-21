@@ -187,7 +187,7 @@ Gobernado por [`MonsterAIController`](file:///Users/dian/antigravity/Utopia/src/
 ### ⚔️ 7. Modo Competitivo, Combate PvP en Tiempo Real y Conquista de Cofres
 - **Victoria por Mayoría de Cofres (Modo Competitivo Individual):**
   - El juego evoluciona a un formato competitivo donde cada cazador compite individualmente por el dominio de la zona.
-  - La partida mantiene la cadena de **3 cofres secuenciales** en el mapa (Fase 1, 2 y 3) con actualización atómica sincrónica en estado local y memoria (`roomRef.current` y `setRoom`), reubicación obligatoria a distancia mínima garantizada ($\ge 70\text{m}$ del cofre previo y del avatar mediante `generateNextChestLocation`), persistencia segura en Supabase con fallback en la función RPC `transition_to_next_chest` (SECURITY DEFINER), período de enfriamiento de 5 segundos (`isChestTransitioning`) y barrera de salida física obligatoria (`lastDecryptedChestLocationRef`, $> 25\text{m}$) para imposibilitar reaperturas indeseadas sobre el jugador estático:
+  - La partida mantiene la cadena de **3 cofres secuenciales** en el mapa (Fase 1, 2 y 3) con actualización atómica sincrónica en estado local y memoria (`roomRef.current` y `setRoom`), reubicación obligatoria a distancia mínima garantizada ($\ge 70\text{m}$ del cofre previo y del avatar mediante `generateNextChestLocation`), persistencia segura en Supabase mediante la función RPC `transition_to_next_chest` (SECURITY DEFINER, solo jugadores de la partida, idempotente), período de enfriamiento de 5 segundos (`isChestTransitioning`) y barrera de salida física obligatoria (`lastDecryptedChestLocationRef`, $> 25\text{m}$) para imposibilitar reaperturas indeseadas sobre el jugador estático:
     - **Cofre 1 (Fase 1):** Aparece al iniciar la partida con 6 cerrojos distribuidos en minijuegos tácticos.
     - **Cofre 2 (Fase 2):** Al ser descifrado, desaparece del mapa y otorga **1 punto de cofre** al jugador que superó el último cerrojo (`chests_opened`). Se engendra el Cofre 2 en un nuevo sector distante del área y convoca al Devorador Alfa.
     - **Cofre 3 (Fase 3):** Al completarse el cofre 2, se otorga el punto al jugador que lo descifró, desaparece y se despliega el tercer y último cofre en otra ubicación remota junto al Coloso de Sombra.
@@ -335,6 +335,9 @@ El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpu
 - **Backend & Realtime:** Supabase.
   - Autenticación Anónima (`signInAnonymously()`).
   - Base de datos PostgreSQL con RLS estricto y triggers automáticos.
+  - Solo el anfitrión y los jugadores de una partida pueden leer su fila de `games` y las de `players` (ubicaciones). El explorador de salas y la unión por código usan las RPC `list_open_games` y `find_game_by_code`, que no exponen el tesoro ni las ubicaciones. Las salas privadas no aparecen en el explorador.
+  - Estado, ganador, cofre y tesoro de la partida solo cambian mediante RPC (`set_game_status`, `finish_game_victory`, `update_chest_progress`, `transition_to_next_chest`), que comprueban que eres jugador de la partida. Las estadísticas de cada partida se guardan con `record_match_stats`; la puntuación es una columna generada en la BD.
+  - `cleanup_stale_games` borra salas en espera sin actividad durante 1 hora y cancela partidas en curso sin actividad durante 3 horas (columna `updated_at` con trigger).
   - Supabase Realtime (Canales combinados con `broadcast` para movimiento sin saturar la BD y `presence` para sincronización de escuadra).
 
 ---

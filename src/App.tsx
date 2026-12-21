@@ -167,6 +167,31 @@ export const clearPlayerSessionSnapshot = (gameId: string) => {
   }
 };
 
+/**
+ * Guarda las estadísticas personales de la partida terminada mediante la RPC
+ * `record_match_stats` (la BD comprueba que perteneces a la partida y calcula la puntuación).
+ * La fila puede no estar lista si otro jugador aún no ha cerrado la partida en la BD,
+ * así que se reintenta unas veces.
+ */
+const recordMyMatchStats = async (gameId: string, player: Player, attempts = 4): Promise<void> => {
+  for (let i = 0; i < attempts; i++) {
+    const { error } = await (supabase.rpc as any)('record_match_stats', {
+      p_game_id: gameId,
+      p_damage_dealt: player.damageDealt || 0,
+      p_revives_done: player.revivesDone || 0,
+      p_crates_opened: player.cratesOpened || 0,
+      p_monster_kills: player.monsterKills || 0,
+      p_chests_opened: player.chests_opened ?? player.chestsOpened ?? 0,
+    });
+    if (!error) return;
+    if (!String(error.message || '').includes('no ha terminado') || i === attempts - 1) {
+      console.warn('No se pudieron guardar las estadísticas de la partida:', error);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+};
+
 export const App: React.FC = () => {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [room, setRoom] = useState<GameRoom | null>(null);
@@ -920,10 +945,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     // Limpieza oportunista de partidas inactivas en segundo plano al cargar el lobby principal
     const runStaleCleanup = async () => {
-      try {
-        await (supabase.rpc as any)('cleanup_stale_games');
-      } catch (err) {
-        console.warn('No se pudo ejecutar cleanup_stale_games:', err);
+      const { error } = await (supabase.rpc as any)('cleanup_stale_games');
+      if (error) {
+        console.warn('No se pudo ejecutar cleanup_stale_games:', error);
       }
     };
     runStaleCleanup();
@@ -1706,18 +1730,11 @@ export const App: React.FC = () => {
                 p_winner_nickname: unlockedBy || 'Escuadra',
               });
               if (rpcErr) {
-                console.warn('onGameVictory finish_game_victory fallback:', rpcErr);
-                await (supabase.from('games') as any)
-                  .update({
-                    status: 'victory',
-                    chest_unlocked_steps: 6,
-                    chest_current_phase: 3,
-                    chest_progress_pct: 100,
-                    chest_opened: true,
-                    winner: unlockedBy || 'Escuadra',
-                    ended_at: new Date().toISOString(),
-                  })
-                  .eq('id', room.id);
+                // El estado de la partida solo se cambia mediante RPC (RLS por columnas).
+                console.warn('onGameVictory finish_game_victory falló:', rpcErr);
+              }
+              if (myPlayerRef.current) {
+                await recordMyMatchStats(room.id, myPlayerRef.current);
               }
             } catch (err) {
               console.warn('Error al persistir victoria desde onGameVictory:', err);
@@ -3672,13 +3689,7 @@ export const App: React.FC = () => {
               p_progress_pct: progressPct,
             });
             if (rpcErr) {
-              await (supabase.from('games') as any)
-                .update({
-                  chest_unlocked_steps: totalCompleted,
-                  chest_current_phase: nextPhase,
-                  chest_progress_pct: progressPct,
-                })
-                .eq('id', room.id);
+              console.warn('update_chest_progress falló:', rpcErr);
             }
           } catch (err) {
             console.warn('Error al actualizar progreso del cofre en DB:', err);
@@ -3746,7 +3757,7 @@ export const App: React.FC = () => {
     addLog(`¡Competencia finalizada! Vencedor de la partida: ¡${winnerNickname}!`, 'victory');
     soundEffects.playVictoryFanfare();
 
-    // 5. Actualizar base de datos de forma atómica y autoritativa (RPC SECURITY DEFINER + Fallbacks)
+    // 5. Actualizar base de datos de forma autoritativa (RPC SECURITY DEFINER, solo miembros)
     if (room?.id) {
       try {
         const { error: rpcErr } = await (supabase.rpc as any)('finish_game_victory', {
@@ -3755,50 +3766,21 @@ export const App: React.FC = () => {
         });
         if (rpcErr) {
           console.warn('finish_game_victory RPC falló, intentando set_game_status:', rpcErr);
-          await (supabase.rpc as any)('set_game_status', {
+          const { error: statusErr } = await (supabase.rpc as any)('set_game_status', {
             p_game_id: room.id,
             p_status: 'victory',
           });
+          if (statusErr) {
+            console.warn('set_game_status(victory) falló:', statusErr);
+          }
         }
       } catch (err) {
         console.warn('Excepción al invocar finish_game_victory:', err);
       }
 
-      try {
-        await (supabase.from('games') as any)
-          .update({
-            status: 'victory',
-            chest_unlocked_steps: 6,
-            chest_current_phase: 3,
-            chest_progress_pct: 100,
-            chest_opened: true,
-            winner: winnerNickname,
-            ended_at: endedAt,
-          })
-          .eq('id', room.id);
-      } catch (err) {
-        console.warn('Error al actualizar victoria en games:', err);
-      }
-
-      // Inserción de estadísticas personales en match_stats
+      // Estadísticas personales en match_stats (puntuación calculada en la BD)
       if (myPlayerRef.current) {
-        const didIWin = myPlayerRef.current.nickname === winnerNickname;
-        try {
-          await (supabase.from('match_stats') as any).insert({
-            game_id: room.id,
-            nickname: myPlayerRef.current.nickname,
-            role: myPlayerRef.current.role,
-            damage_dealt: myPlayerRef.current.damageDealt,
-            revives_done: myPlayerRef.current.revivesDone,
-            crates_opened: myPlayerRef.current.cratesOpened,
-            chests_opened: myPlayerRef.current.chests_opened || myPlayerRef.current.chestsOpened || 0,
-            monster_kills: myPlayerRef.current.monsterKills,
-            won: didIWin,
-            score: ((myPlayerRef.current.chests_opened || 0) * 1000) + myPlayerRef.current.damageDealt,
-          });
-        } catch (err) {
-          console.warn('Error al guardar match_stats de victoria:', err);
-        }
+        await recordMyMatchStats(room.id, myPlayerRef.current);
       }
     }
   }, [room?.id, addLog]);
@@ -3950,35 +3932,15 @@ export const App: React.FC = () => {
               .update({ chests_opened: updatedChests })
               .eq('id', myId);
           }
-          const { error } = await (supabase.from('games') as any)
-            .update({
-              treasure_lat: nextCoords.lat,
-              treasure_lng: nextCoords.lng,
-              current_chest_index: nextChestIdx,
-              chest_unlocked_steps: 0,
-              chest_current_phase: 1,
-              chest_progress_pct: 0,
-              settings: {
-                ...((currentRoom as any).settings || {}),
-                treasure_lat: nextCoords.lat,
-                treasure_lng: nextCoords.lng,
-                current_chest_index: nextChestIdx,
-                chest_locks: [false, false, false, false, false, false],
-              },
-            })
-            .eq('id', currentRoom.id);
-
-          if (error) {
-            console.error('Error al persistir nuevo cofre en Supabase vía update:', error);
-            const { error: rpcError } = await (supabase.rpc as any)('transition_to_next_chest', {
-              p_game_id: currentRoom.id,
-              p_chest_index: nextChestIdx,
-              p_treasure_lat: nextCoords.lat,
-              p_treasure_lng: nextCoords.lng,
-            });
-            if (rpcError) {
-              console.error('Error en RPC transition_to_next_chest:', rpcError);
-            }
+          // Transición autoritativa (solo miembros; idempotente si otro jugador ya la hizo)
+          const { error: rpcError } = await (supabase.rpc as any)('transition_to_next_chest', {
+            p_game_id: currentRoom.id,
+            p_chest_index: nextChestIdx,
+            p_treasure_lat: nextCoords.lat,
+            p_treasure_lng: nextCoords.lng,
+          });
+          if (rpcError) {
+            console.error('Error en RPC transition_to_next_chest:', rpcError);
           }
         } catch (err) {
           console.error('Excepción al reubicar cofre:', err);
@@ -4690,29 +4652,18 @@ export const App: React.FC = () => {
     setSavedActiveRoomCode(null);
     setRoom((prev) => (prev ? { ...prev, status: result } : null));
 
-    // Actualizar en base de datos mediante RPC o update
-    try {
-      await (supabase.rpc as any)('set_game_status', {
-        p_game_id: room.id,
-        p_status: result,
-      });
-    } catch {
-      await (supabase.from('games') as any).update({ status: result }).eq('id', room.id);
+    // Actualizar en base de datos (solo mediante RPC; supabase-js no lanza excepciones)
+    const { error: statusErr } = await (supabase.rpc as any)('set_game_status', {
+      p_game_id: room.id,
+      p_status: result,
+    });
+    if (statusErr) {
+      console.warn(`set_game_status(${result}) falló:`, statusErr);
     }
 
-    // Inserción de estadísticas personales en match_stats
+    // Estadísticas personales en match_stats (puntuación calculada en la BD)
     if (myPlayer) {
-      await (supabase.from('match_stats') as any).insert({
-        game_id: room.id,
-        nickname: myPlayer.nickname,
-        role: myPlayer.role,
-        damage_dealt: myPlayer.damageDealt,
-        revives_done: myPlayer.revivesDone,
-        crates_opened: myPlayer.cratesOpened,
-        monster_kills: myPlayer.monsterKills,
-        won: result === 'victory',
-        score: myPlayer.damageDealt + myPlayer.revivesDone * 100,
-      });
+      await recordMyMatchStats(room.id, myPlayer);
     }
   };
 
@@ -4723,13 +4674,12 @@ export const App: React.FC = () => {
     if (!room || !myPlayer?.isHost) return;
 
     soundEffects.playAlarm();
-    try {
-      await (supabase.rpc as any)('set_game_status', {
-        p_game_id: room.id,
-        p_status: 'cancelled',
-      });
-    } catch {
-      await (supabase.from('games') as any).update({ status: 'cancelled' }).eq('id', room.id);
+    const { error: cancelErr } = await (supabase.rpc as any)('set_game_status', {
+      p_game_id: room.id,
+      p_status: 'cancelled',
+    });
+    if (cancelErr) {
+      console.warn('set_game_status(cancelled) falló:', cancelErr);
     }
 
     realtime.broadcastGameCancelled('Misión abortada por el anfitrión');
@@ -5268,12 +5218,13 @@ export const App: React.FC = () => {
     soundEffects.initOnUserInteraction();
     const userId = currentUserId || (await ensureAnonymousAuth());
 
-    // Buscar sala por código
-    const { data: gameData, error: gameError } = await (supabase
-      .from('games') as any)
-      .select('*')
-      .eq('code', config.code.toUpperCase())
-      .single();
+    // Buscar sala por código. Quien aún no es jugador de la sala no puede leer `games`
+    // (RLS), así que la búsqueda usa la RPC `find_game_by_code`, que devuelve solo los datos
+    // necesarios para unirse (sin tesoro). Tras unirse se recarga la fila completa.
+    const { data: gameLookup, error: gameError } = await (supabase.rpc as any)('find_game_by_code', {
+      p_code: config.code.toUpperCase(),
+    }).maybeSingle();
+    let gameData: any = gameLookup;
 
     if (gameError || !gameData) {
       alert('Código de sala no encontrado. Revisa que sea correcto.');
@@ -5323,15 +5274,12 @@ export const App: React.FC = () => {
       }
 
       // 3. Comprobar colisión de apodo con otros jugadores en la sala
-      const { data: teammates } = await (supabase
-        .from('players') as any)
-        .select('nickname')
-        .eq('game_id', gameData.id);
+      const teammateNicknames: string[] = Array.isArray(gameData.nicknames) ? gameData.nicknames : [];
 
       let finalNickname = config.nickname.trim();
-      if (teammates && teammates.length > 0) {
+      if (teammateNicknames.length > 0) {
         const takenNicknames = new Set(
-          teammates.map((p: any) => (p.nickname || '').trim().toLowerCase())
+          teammateNicknames.map((n: string) => (n || '').trim().toLowerCase())
         );
         if (takenNicknames.has(finalNickname.toLowerCase())) {
           let suffix = 2;
@@ -5416,6 +5364,18 @@ export const App: React.FC = () => {
       }
       addLog(`¡Bienvenido de vuelta, ${playerData.nickname}! Reconectando a la misión...`, 'info');
     }
+
+    // Ya como jugador de la sala, cargar la fila completa (tesoro, cofres, entidades, settings)
+    const { data: fullGame, error: fullGameError } = await (supabase.from('games') as any)
+      .select('*')
+      .eq('id', gameData.id)
+      .single();
+    if (fullGameError || !fullGame) {
+      console.error('No se pudo cargar la sala tras unirse:', fullGameError);
+      alert('No se pudo cargar la sala. Inténtalo de nuevo.');
+      return;
+    }
+    gameData = fullGame;
 
     // Determinar la velocidad autoritativa de la partida respetando los ajustes de la sala
     const roomPlayerSpeed: PlayerSpeed =
@@ -5690,14 +5650,15 @@ export const App: React.FC = () => {
     if (!room || !myPlayer?.isHost) return;
 
     const nowIso = new Date().toISOString();
-    try {
-      await (supabase.rpc as any)('set_game_status', {
-        p_game_id: room.id,
-        p_status: 'playing',
-      });
-      await (supabase.from('games') as any).update({ started_at: nowIso }).eq('id', room.id);
-    } catch {
-      await (supabase.from('games') as any).update({ status: 'playing', started_at: nowIso }).eq('id', room.id);
+    // set_game_status también fija started_at en la BD
+    const { error: startErr } = await (supabase.rpc as any)('set_game_status', {
+      p_game_id: room.id,
+      p_status: 'playing',
+    });
+    if (startErr) {
+      console.error('set_game_status(playing) falló:', startErr);
+      alert('No se pudo iniciar la partida. Inténtalo de nuevo.');
+      return;
     }
 
     setRoom((prev) => (prev ? { ...prev, status: 'playing', startedAt: nowIso } : null));
