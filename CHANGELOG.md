@@ -4,6 +4,13 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Added
+- **v1.1.0 · Entornos de pre-producción y producción (`src/lib/supabase.ts`, `src/App.tsx`, `src/components/Lobby/GameExplorer.tsx`, `.env.example`, `AGENTS.md`, `README.md`):** la app elige el esquema de Supabase con `VITE_SUPABASE_SCHEMA` (`public` en producción, `staging` en `develop` y previews) y las suscripciones Realtime usan ese esquema. Nuevo flujo Git `develop`/`main` y tablero de Trello.
+- **Servidor MCP de Supabase por proyecto (`.mcp.json`, `AGENTS.md`):** servidor remoto `utopia` que lee `SUPABASE_PROJECT_REF` y `SUPABASE_ACCESS_TOKEN` del entorno, sin tokens en el repositorio.
+
+### Database
+- **`20261221002221_create_staging_schema`:** crea el esquema `staging` como copia de `public` (tablas `games`, `players`, `match_stats`, RPC, trigger `trg_finish_game`, RLS, permisos y Realtime). No modifica `public`. Esquema `staging` añadido a los *Exposed Schemas* de la Data API.
+
 ### Fixed
 - **Fix: Multiplayer desynchronization in Supabase Realtime when healing in tactical shelters (`src/App.tsx`, `src/hooks/useGameRealtime.ts`, `src/types/game.ts`, `CHANGELOG.md`, `README.md`):**
   - **Emisión Formal de Curación en Red (`player_healed`):** Creado el evento de broadcast `player_healed` y el método `broadcastPlayerHealed`, transmitiendo de forma inmediata el cese del estado herido a todos los clientes de la sala (`id`, `hp`, `isWounded: false`, `status: 'active'`, `isCriticallyWounded: false`).
