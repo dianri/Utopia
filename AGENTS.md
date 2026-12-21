@@ -95,11 +95,11 @@ Datos objetivos del repositorio que el agente debe tener presentes:
 
 - **Repositorio:** <https://github.com/dianri/Utopia> (público).
 - **Backend:** Supabase, proyecto `iadiswktxduqetzjujli` (`https://iadiswktxduqetzjujli.supabase.co`).
-- **Acceso a datos:** Servidor MCP `supabase` (remoto, scopeado a ese proyecto). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
+- **Acceso a datos:** Servidor MCP `utopia` (remoto, scopeado a ese proyecto, definido en `.mcp.json`). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
 - **Stack de aplicación:** React 18+, Vite, TypeScript, Tailwind CSS, MapLibre GL, Supabase JS, Web Audio API, `vite-plugin-pwa`.
 - **Comando de build:** `npm run build` (`tsc && vite build`). El Quality Gate se ejecuta obligatoriamente antes de cada commit y merge asegurando 0 errores y 0 advertencias.
 
 ### Secretos
 - **Nunca** commitear: tokens `sbp_…`, claves `service_role`, `.env` / `.env.*` ni credenciales de base de datos.
 - **Seguro para el repo (público):** la URL del proyecto y la clave publicable (`sb_publishable_…`) únicamente si el código la consume desde el cliente.
-- La configuración del MCP y su token viven fuera del repositorio, en la configuración global de OpenCode.
+- `.mcp.json` solo referencia las variables de entorno `SUPABASE_PROJECT_REF` y `SUPABASE_ACCESS_TOKEN` del entorno del agente; el token nunca se escribe en el repositorio.

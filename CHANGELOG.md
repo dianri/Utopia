@@ -4,6 +4,9 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Added
+- **Servidor MCP de Supabase por proyecto (`.mcp.json`, `AGENTS.md`):** servidor remoto `utopia` que lee `SUPABASE_PROJECT_REF` y `SUPABASE_ACCESS_TOKEN` del entorno, sin tokens en el repositorio.
+
 ### Fixed
 - **Fix: Multiplayer desynchronization in Supabase Realtime when healing in tactical shelters (`src/App.tsx`, `src/hooks/useGameRealtime.ts`, `src/types/game.ts`, `CHANGELOG.md`, `README.md`):**
   - **Emisión Formal de Curación en Red (`player_healed`):** Creado el evento de broadcast `player_healed` y el método `broadcastPlayerHealed`, transmitiendo de forma inmediata el cese del estado herido a todos los clientes de la sala (`id`, `hp`, `isWounded: false`, `status: 'active'`, `isCriticallyWounded: false`).
