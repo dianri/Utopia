@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
+import { supabase, supabaseSchema } from '../../lib/supabase';
 import { Users, Navigation, Radio, Flame, RefreshCw, ChevronRight, ShieldAlert, Lock, Globe } from 'lucide-react';
 
 export interface ActiveGameItem {
@@ -118,14 +118,14 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ onJoinGame, onCreate
       .channel('public_games_browser')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'games' },
+        { event: '*', schema: supabaseSchema, table: 'games' },
         () => {
           fetchActiveGames();
         }
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'players' },
+        { event: '*', schema: supabaseSchema, table: 'players' },
         () => {
           fetchActiveGames();
         }

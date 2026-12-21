@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { supabase, ensureAnonymousAuth } from './lib/supabase';
+import { supabase, supabaseSchema, ensureAnonymousAuth } from './lib/supabase';
 import type {
   GameRoom,
   Player,
@@ -2208,7 +2208,7 @@ export const App: React.FC = () => {
       .channel(`db_sync:${room.id}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'games', filter: `id=eq.${room.id}` },
+        { event: '*', schema: supabaseSchema, table: 'games', filter: `id=eq.${room.id}` },
         (payload) => {
           if (payload.new) {
             const updated = payload.new as any;
@@ -2303,7 +2303,7 @@ export const App: React.FC = () => {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'players', filter: `game_id=eq.${room.id}` },
+        { event: '*', schema: supabaseSchema, table: 'players', filter: `game_id=eq.${room.id}` },
         async () => {
           // Recargar lista de jugadores cuando alguien se une o actualiza
           const { data } = await (supabase.from('players') as any)
