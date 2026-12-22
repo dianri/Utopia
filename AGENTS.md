@@ -13,6 +13,7 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
   - Directorios exclusivos: `src/components/`, `src/hooks/useGeolocation.ts`.
   - Responsabilidad: Renderizado de MapLibre, estilos Tailwind, modales, vistas del lobby y componentes visuales.
   - **Avisos del HUD:** todo aviso nuevo se añade como hijo de `TacticalHeader` en `GameHud.tsx` (columna `.hud-alerts`), nunca con su propio `fixed top-…`. Lo que vaya abajo entra en `.hud-bottom-bar` y los botones del mapa en `.hud-map-controls`.
+  - **Arenas de combate:** `CombatArena` y `PvPArena` comparten la rejilla `.arena-layout` (`index.css`): blanco, estado y HUIR. HUIR va siempre en `.arena-flee`, fuera de cualquier bloque que pueda recortarse. Comprobar los cambios a 391×642 y 320×500.
 - **Dominio Lógica de Juego / Red / Audio / IA:**
   - Directorios exclusivos: `src/services/`, `src/hooks/useGameRealtime.ts`, `src/hooks/usePvPCombat.ts`, `src/hooks/useHostElection.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/useEnemyEvasion.ts`.
   - Responsabilidad: Máquina de estados del monstruo, bucle de combate PvE y PvP en tiempo real, síntesis Web Audio y broadcast de Supabase.

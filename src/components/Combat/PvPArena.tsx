@@ -5,7 +5,7 @@ import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
 import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
-import { Swords, ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
+import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
 
 interface PvPArenaProps {
   isOpen: boolean;
@@ -471,46 +471,25 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     <div
       role="dialog"
       aria-label="Arena de Combate PvP"
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md select-none ${
+      className={`fixed inset-0 z-50 bg-black/90 backdrop-blur-md select-none ${
         screenShake ? 'animate-pulse' : ''
       }`}
     >
-      <div className="relative w-full max-w-lg rounded-2xl border-2 border-red-500/60 bg-gradient-to-b from-gray-950 via-gray-900 to-black p-4 sm:p-6 shadow-[0_0_50px_rgba(239,68,68,0.3)] overflow-hidden flex flex-col gap-3">
-        {/* Cabecera Táctica del Duelo */}
-        <div className="flex items-center justify-between border-b border-red-500/30 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-red-500/20 text-red-400 animate-pulse border border-red-500/40">
-              <Swords className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-black tracking-widest text-red-400 uppercase">
-                DUELO TÁCTICO PVP
-              </h2>
-              <p className="text-[10px] text-gray-400 font-mono tracking-tight">
-                ENFRENTAMIENTO POR CONQUISTA DE COFRE • CANAL {combatId.slice(-6)}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-950/80 border border-red-500/40 text-[10px] font-mono text-red-300">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping inline-block" />
-            EN VIVO
-          </div>
-        </div>
-
-        {/* Notificación de Cola de Monstruo si hay uno acechando fuera */}
-        {queuedMonster && (
-          <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-950/50 border border-amber-500/40 text-amber-300 text-xs font-mono animate-pulse">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>
-              <strong>Burbuja Táctica Activa:</strong> {queuedMonster.name || 'Monstruo'} acecha en espera exterior. Duelo protegido.
-            </span>
-          </div>
-        )}
-
+      <div className="arena-layout h-full bg-gradient-to-b from-gray-950 via-gray-900 to-black">
         {/* 1. SECCIÓN DEL RIVAL: BARRA DE SALUD SUPERIOR + AVATAR CENTRAL INTERACTIVO */}
-        <div className="flex flex-col gap-2 relative">
+        <div className="arena-target flex flex-col gap-2 relative">
+          {/* Notificación de Cola de Monstruo si hay uno acechando fuera */}
+          {queuedMonster && (
+            <div className="flex items-center gap-2 shrink-0 px-2 py-1.5 rounded-lg bg-amber-950/50 border border-amber-500/40 text-amber-300 text-xs font-mono animate-pulse">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                <strong>Duelo protegido:</strong> {queuedMonster.name || 'Monstruo'} espera fuera.
+              </span>
+            </div>
+          )}
+
           {/* Cabecera y Barra de Vida del Rival */}
-          <div className="rounded-xl border border-red-500/40 bg-gray-950/80 p-3 sm:p-3.5 shadow-lg">
+          <div className="shrink-0 rounded-xl border border-red-500/40 bg-gray-950/80 p-3 shadow-lg">
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-2">
                 <img src={getRoleAvatar(opponentPlayer.role)} alt={opponentPlayer.nickname} className="w-5 h-5 object-contain" />
@@ -555,10 +534,10 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
           </div>
 
           {/* Avatar Central Interactivo del Rival (Tap-to-Attack) */}
-          <div className="flex flex-col items-center justify-center gap-2.5 my-1 sm:my-2 relative">
+          <div className="flex-1 min-h-0 flex flex-col relative">
             {/* ZONA DE TIRO TÁCTICA: HITBOX DINÁMICA DEL RIVAL */}
             <div 
-              className="relative w-full h-56 sm:h-64 flex items-center justify-center overflow-hidden rounded-xl bg-slate-950/60 border border-red-950/60 cursor-crosshair select-none my-1 sm:my-2"
+              className="relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden rounded-xl bg-slate-950/60 border border-red-950/60 cursor-crosshair select-none"
               onClick={handleMissClick}
             >
               {/* Retícula de radar de fondo decorativa */}
@@ -689,15 +668,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
           </div>
         </div>
 
-        {/* Separador de Duelo */}
-        <div className="flex items-center justify-center my-0.5">
-          <div className="h-px bg-red-500/30 flex-1" />
-          <span className="px-3 text-xs font-mono font-black text-red-400 uppercase tracking-wider">VS</span>
-          <div className="h-px bg-red-500/30 flex-1" />
-        </div>
-
         {/* Tarjeta de Mi Jugador */}
-        <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-3 sm:p-4">
+        <div className="arena-status rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-3">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center p-1 text-sm font-black text-cyan-300">
@@ -737,8 +709,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
           </div>
         </div>
 
-        {/* Controles de Acción Inferiores: Botón Huir Centrado */}
-        <div className="w-full pt-1">
+        {/* HUIR: siempre a la vista, aunque el resto no quepa */}
+        <div className="arena-flee z-10">
           <button
             type="button"
             onClick={handleFlee}
@@ -753,7 +725,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
         {/* Overlay de Desenlace del Duelo */}
         {duelOutcome !== 'ongoing' && (
-          <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
+          <div className="fixed inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
             {duelOutcome === 'victory' && (
               <>
                 <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center p-2 mb-3 shadow-[0_0_30px_rgba(16,185,129,0.5)]">
