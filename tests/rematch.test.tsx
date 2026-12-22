@@ -194,6 +194,20 @@ describe('cómo se juega', () => {
   });
 });
 
+describe('radio de la zona de juego', () => {
+  it('el máximo que deja elegir es el que admite la base de datos (2 km)', async () => {
+    await openApp();
+    await click('Crear Partida');
+    await type('Introduce tu alias o indicativo...', ME);
+    fireEvent.change(screen.getByRole('slider', { name: 'Radio de la Zona:' }), { target: { value: '3' } });
+    const buttons = screen.getAllByRole('button', { name: 'Crear Partida' });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await advance();
+
+    expect(server.tables.games[0].play_area_radius).toBe(2000);
+  });
+});
+
 describe('velocidad «Ágil»', () => {
   it('es la que viene elegida al crear la partida', async () => {
     await openApp();
