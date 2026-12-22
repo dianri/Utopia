@@ -1,0 +1,45 @@
+import React from 'react';
+import { CreateRoomModal } from './CreateRoomModal';
+import { JoinRoomModal } from './JoinRoomModal';
+import { LeaderboardModal } from '../PostGame/LeaderboardModal';
+import type { Game } from '../../hooks/game/useGame';
+
+interface LobbyModalsProps {
+  game: Game;
+}
+
+/** Crear, unirse y clasificación. */
+export const LobbyModals: React.FC<LobbyModalsProps> = ({ game }) => {
+  const {
+    showCreateModal, handleCreateRoom, setShowCreateModal, showJoinModal, joinModalInitialCode,
+    targetPrivateGame, handleJoinRoom, setShowJoinModal, setTargetPrivateGame, showLeaderboard,
+    setShowLeaderboard,
+  } = game;
+
+  return (
+    <>
+      {showCreateModal && (
+        <CreateRoomModal
+          onConfirm={handleCreateRoom}
+          onCancel={() => setShowCreateModal(false)}
+        />
+      )}
+
+      {showJoinModal && (
+        <JoinRoomModal
+          initialCode={joinModalInitialCode}
+          targetPrivateGame={targetPrivateGame}
+          onConfirm={handleJoinRoom}
+          onCancel={() => {
+            setShowJoinModal(false);
+            setTargetPrivateGame(null);
+          }}
+        />
+      )}
+
+      {showLeaderboard && (
+        <LeaderboardModal onClose={() => setShowLeaderboard(false)} />
+      )}
+    </>
+  );
+};

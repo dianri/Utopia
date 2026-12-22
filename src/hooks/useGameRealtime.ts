@@ -14,7 +14,7 @@ import type {
 } from '../types/game';
 import { soundEffects } from '../services/soundEffects';
 
-interface RealtimeCallbacks {
+export interface RealtimeCallbacks {
   onMonsterUpdate?: (monster: Monster) => void;
   onMonstersUpdate?: (monsters: Monster[]) => void;
   onChestTransition?: (payload: {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Coordinates } from '../src/types/game';
 import { server } from './support/fakeSupabase';
 import {
   advance,
@@ -27,6 +28,14 @@ async function clearMonsters(count: number) {
     monsters: Array.from({ length: count }, (_, i) => ({ ...monster(`monster_${i + 1}`), ...far })),
   });
   await advance();
+}
+
+function expectMyPositionIs(position: Coordinates) {
+  const saved = server.tables.players.find((p) => p.nickname === ME)!;
+  const sent = server.sentEvents('player_move').at(-1);
+  for (const seen of [me(), saved, sent]) {
+    expect(metersBetween(position, seen as Coordinates)).toBeLessThan(1);
+  }
 }
 
 describe('cofres', () => {
@@ -72,6 +81,28 @@ describe('cofres', () => {
     expect(server.sentEvents('chest_claimed')).toEqual([
       expect.objectContaining({ playerNickname: ME, chestIndex: 1 }),
     ]);
+  });
+
+  it('la posición se sigue guardando y comunicando con el cofre custodiado', async () => {
+    await enterRunningGame({ rival: true });
+    server.receive('monsters_update', { monsters: [{ ...monster(), ...pointAt(chest(), 24, 0) }] });
+    const nearChest = pointAt(chest(), 10, 180);
+    await walkTo(nearChest);
+    await advance(2500);
+
+    expectMyPositionIs(nearChest);
+  });
+
+  it('la posición se sigue guardando y comunicando junto al cofre recién abierto', async () => {
+    await enterRunningGame({ rival: true });
+    await clearMonsters(1);
+    const firstChest = chest();
+    await openChest();
+    const besideOldChest = pointAt(firstChest, 20, 90);
+    await walkTo(besideOldChest);
+    await advance(2500);
+
+    expectMyPositionIs(besideOldChest);
   });
 });
 
