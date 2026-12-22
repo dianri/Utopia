@@ -5,9 +5,15 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.2.0 · Ritmo, entrada fácil y revancha:**
+  - **Velocidad «Ágil»** (6 m/s), elegida por defecto al crear una partida con Tap-to-Move. En ella los monstruos persiguen a 6,7 m/s (`getMonsterSpeedScale` en `matchRules.ts`); con GPS real y en las demás velocidades no cambian.
+  - **Entrar con un enlace** (`JoinRoomModal.tsx`): `/?room=CODIGO` pide solo el nombre, enseña la sala y quién está dentro, y reparte la clase al azar con opción de cambiarla. Avisa si la partida ya terminó. El último nombre usado se recuerda.
+  - **Cómo se juega** (`HowToPlay.tsx`): reglas en tres pantallas la primera vez que se entra en una sala, y siempre disponibles en el inicio y la sala de espera.
+  - **Revancha** (`useRematch.ts`, `VictoryModal.tsx`): el primero que la pide crea una sala con los mismos ajustes y los demás reciben el aviso (`rematch_ready`) y entran en ella con un toque.
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.2.0 · Tiempo de partida (`useDatabaseSync.ts`):** en la pantalla final, quien no era el anfitrión veía siempre «04:12» en vez de la duración real.
 - **v1.1.8 · Provocación del tanque (`src/services/monsterAI.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/game/useRoleSkill.ts`):**
   - Al activarla, los monstruos cercanos van a por el tanque durante 8 s. Antes la orden no llegaba nunca a la IA, ni siquiera jugando como anfitrión. Funciona desde cualquier móvil con el nuevo evento `monster_taunted`.
   - El escudo del 50 % también protege al tanque que no es el anfitrión.
@@ -47,6 +53,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.1 · Errores de RPC silenciados (`src/App.tsx`):** `supabase.rpc()` no lanza excepciones, así que los `try/catch` nunca veían los fallos. Ahora se comprueba `error` y se eliminan los planes B que escribían directamente en `games`. Iniciar partida avisa si falla.
 
 ### Database
+- **`20261222022000_add_rematch_and_agile_speed`** (aplicada en `staging`; pendiente en `public`, antes de publicar la web): `games.player_speed` admite `agile`, columna `games.rematch_code` y función `claim_rematch`.
 - **`20261222013437_add_resolve_pvp_duel`** (aplicada en `staging`; pendiente en `public`): columna `players.pvp_downed_at` y función `resolve_pvp_duel`.
 - **`20261221013744_secure_games_and_cleanup`** y **`20261221013913_fix_record_match_stats`** (aplicadas en `staging`; pendientes en `public`). Sustituyen a `20261026040000_cleanup_stale_games.sql`, que nunca se aplicó y **no debe aplicarse** (borraba partidas terminadas y, por el `ON DELETE CASCADE`, la clasificación).
 

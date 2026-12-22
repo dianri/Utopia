@@ -3,6 +3,7 @@ import { EncounterModals } from './components/EncounterModals';
 import { GameMapView } from './components/GameMapView';
 import { GameHud } from './components/HUD/GameHud';
 import { HomeScreen } from './components/Lobby/HomeScreen';
+import { HowToPlay } from './components/Lobby/HowToPlay';
 import { LobbyModals } from './components/Lobby/LobbyModals';
 import { MatchStatusScreens } from './components/PostGame/MatchStatusScreens';
 import { useGame } from './hooks/game/useGame';
@@ -14,7 +15,7 @@ export const App: React.FC = () => {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-hud-dark font-sans select-none">
       {room && myPlayer ? (
-        <GameMapView game={game} room={room} myPlayer={myPlayer} />
+        <GameMapView key={room.id} game={game} room={room} myPlayer={myPlayer} />
       ) : (
         <HomeScreen game={game} />
       )}
@@ -26,6 +27,7 @@ export const App: React.FC = () => {
       <MatchStatusScreens game={game} />
       <LobbyModals game={game} />
       <EncounterModals game={game} />
+      <HowToPlay game={game} />
 
       {/* OVERLAY DE CANCELACIÓN DE PARTIDA */}
       {cancelledAlertMessage && (

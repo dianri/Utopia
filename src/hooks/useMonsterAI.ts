@@ -5,6 +5,7 @@ import { isMonsterAlive } from '../types/game';
 import { MonsterAIController } from '../services/monsterAI';
 import type { MonsterTaunt } from '../services/monsterAI';
 import { getDistanceMeters } from '../services/geoUtils';
+import { getMonsterSpeedScale } from '../services/matchRules';
 import { soundEffects } from '../services/soundEffects';
 import { supabase } from '../lib/supabase';
 
@@ -277,6 +278,8 @@ export function useMonsterAI({
           ai.setTreasureLocation(treasureCoords);
           ai.setPlayArea(centerCoords, room.playAreaRadius);
         }
+
+        ai.setSpeedScale(getMonsterSpeedScale(roomRef.current));
 
         const isMNeutralized =
           !isMonsterAlive(m) ||

@@ -13,7 +13,7 @@ export const LobbyModals: React.FC<LobbyModalsProps> = ({ game }) => {
   const {
     showCreateModal, handleCreateRoom, setShowCreateModal, showJoinModal, joinModalInitialCode,
     targetPrivateGame, handleJoinRoom, setShowJoinModal, setTargetPrivateGame, showLeaderboard,
-    setShowLeaderboard,
+    setShowLeaderboard, isInviteLink, setIsInviteLink,
   } = game;
 
   return (
@@ -28,11 +28,13 @@ export const LobbyModals: React.FC<LobbyModalsProps> = ({ game }) => {
       {showJoinModal && (
         <JoinRoomModal
           initialCode={joinModalInitialCode}
+          isInvite={isInviteLink}
           targetPrivateGame={targetPrivateGame}
           onConfirm={handleJoinRoom}
           onCancel={() => {
             setShowJoinModal(false);
             setTargetPrivateGame(null);
+            setIsInviteLink(false);
           }}
         />
       )}

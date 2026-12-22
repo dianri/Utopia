@@ -15,6 +15,8 @@ import {
 } from '../../services/mapEntities';
 import {
   clearPlayerSessionSnapshot,
+  keepRoomInUrl,
+  rememberNickname,
   savePlayerSessionSnapshot,
 } from '../../services/playerSession';
 import type {
@@ -45,7 +47,7 @@ export function useJoinRoom({
   setCurrentChestIndex, currentChestIndexRef, setIsPvPModalOpen, isPvPModalOpenRef, setPvpCombatId,
   pvpCombatIdRef, setPvpOpponentPlayerId, pvpOpponentPlayerIdRef, setFleeImmunityUntil,
   fleeImmunityUntilRef, isPlayerInSafeZone, structures, setRealtimeEpoch, setRoom, setMyPlayer,
-  resetPosition, handleJoinRoomRef,
+  resetPosition, handleJoinRoomRef, forgetPreviousMatch, setIsInviteLink,
 }: GameState & TacticalLogApi & PlayerPersistenceApi & SafeZonesApi & MovementApi) {
   const handleJoinRoom = async (config: {
     code: string;
@@ -345,6 +347,18 @@ export function useJoinRoom({
       equippedItemId: restoredEquippedItemId,
     };
 
+    rememberNickname(player.nickname);
+    keepRoomInUrl(gameData.code);
+
+    // Cargar todos los compañeros de escuadra registrados en la sala
+    const { data: teammatesData } = await (supabase
+      .from('players') as any)
+      .select('*')
+      .eq('game_id', gameData.id);
+
+    // A partir de aquí no hay esperas: la partida anterior se cambia por la nueva de una vez
+    forgetPreviousMatch();
+
     // Guardar snapshot local actualizado de la sesión
     savePlayerSessionSnapshot(gameData.id, player, roomPlayerSpeed);
 
@@ -371,11 +385,6 @@ export function useJoinRoom({
     setMonster(joinedMonsters[0]);
     setMonsters(joinedMonsters);
 
-    // Cargar todos los compañeros de escuadra registrados en la sala
-    const { data: teammatesData } = await (supabase
-      .from('players') as any)
-      .select('*')
-      .eq('game_id', gameData.id);
 
     if (teammatesData && teammatesData.length > 0) {
       setPlayers(
@@ -483,6 +492,7 @@ export function useJoinRoom({
     setMyPlayer(player);
     resetPosition(spawnCoords);
     setShowJoinModal(false);
+    setIsInviteLink(false);
   };
   handleJoinRoomRef.current = handleJoinRoom;
 

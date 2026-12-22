@@ -16,6 +16,7 @@ export const MatchStatusScreens: React.FC<MatchStatusScreensProps> = ({ game }) 
     setSavedActiveRoomCode, setRoom, setMyPlayer, setPlayers, setCrates, setDroppedItems,
     setWildPets, setChestPhase, setChestStep, setIsChestLockModalOpen,
     setIsChestInteractedGlobally, setShowLeaderboard,
+    setShowHowToPlay, handleRematch, rematchInvite, isRematchLoading,
   } = game;
 
   return (
@@ -28,6 +29,7 @@ export const MatchStatusScreens: React.FC<MatchStatusScreensProps> = ({ game }) 
           isHost={isHost}
           onStartGame={handleStartGame}
           onLeaveRoom={isHost ? handleCancelGame : handleLeaveGame}
+          onShowRules={() => setShowHowToPlay(true)}
         />
       )}
 
@@ -38,6 +40,9 @@ export const MatchStatusScreens: React.FC<MatchStatusScreensProps> = ({ game }) 
           currentUserId={myPlayer?.id || myPlayer?.userId}
           startedAt={room.startedAt}
           winnerNickname={room.winner}
+          onRematch={handleRematch}
+          rematchFrom={rematchInvite?.nickname}
+          isRematchLoading={isRematchLoading}
           onRestart={() => {
             if (room?.id) {
               try {

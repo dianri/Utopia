@@ -2,6 +2,7 @@ import type { Monster, Coordinates, Player } from '../types/game';
 import { getDistanceMeters, getDestinationPoint, stepTowards, getBearing, getRandomPointInCircle } from './geoUtils';
 import { soundEffects } from './soundEffects';
 import { spawnNearTreasure } from './mapEntities';
+import { MONSTER_CHASE_SPEED_MPS } from './matchRules';
 
 export interface MonsterAIUpdateResult {
   updatedMonster: Monster;
@@ -27,6 +28,7 @@ export class MonsterAIController {
   private patrolRadiusMeters: number = 55;
   private lastAttackTimestamp: number = 0;
   private hadEnraged: boolean = false;
+  private speedScale: number = 1;
   private forcedTargetPlayerId: string | null = null;
 
   constructor(treasureLocation: Coordinates, centerLocation?: Coordinates, playAreaRadius?: number) {
@@ -42,6 +44,11 @@ export class MonsterAIController {
   public setPlayArea(center: Coordinates, radius: number) {
     this.centerLocation = center;
     this.playAreaRadius = radius;
+  }
+
+  /** Ajusta persecución y defensa del cofre a la velocidad de la sala (ver getMonsterSpeedScale). */
+  public setSpeedScale(scale: number) {
+    this.speedScale = scale;
   }
 
   public setAggroTarget(playerId: string) {
@@ -131,7 +138,7 @@ export class MonsterAIController {
     // 2. DETECCIÓN DE FASE 2: ENFURECIMIENTO (HP <= 30%)
     const hpRatio = monster.hp / monster.maxHp;
     let isEnraged = monster.isEnraged;
-    let speedMps = 3.2;
+    let speedMps = MONSTER_CHASE_SPEED_MPS * this.speedScale;
 
     if (hpRatio <= 0.3 && !this.hadEnraged) {
       this.hadEnraged = true;
@@ -151,7 +158,7 @@ export class MonsterAIController {
     }
 
     if (isEnraged) {
-      speedMps = Math.round(3.2 * 1.4 * 10) / 10; // +40% de velocidad (~4.5 m/s)
+      speedMps = Math.round(speedMps * 1.4 * 10) / 10; // +40% de velocidad (~4.5 m/s de base)
     }
 
     // 3. SELECCIÓN DE OBJETIVO (PRIORIZANDO TANQUE O JUGADOR MÁS CERCANO)
@@ -177,7 +184,7 @@ export class MonsterAIController {
 
     // A. Si el cofre está siendo pirateado o manipulado, el monstruo entra en SPRINT DE FURIA DEFENSIVA
     if (!targetPlayer && isChestUnderContest) {
-      const defendSpeed = isEnraged ? 4.2 : 3.8; // Sprint drástico de furia defensiva (3.5 - 4.0 m/s)
+      const defendSpeed = (isEnraged ? 4.2 : 3.8) * this.speedScale; // Sprint drástico de furia defensiva (3.5 - 4.0 m/s)
       const distToChest = getDistanceMeters(monster, this.treasureLocation);
 
       // Priorizar a jugadores dentro del radio del tesoro (20-30m)

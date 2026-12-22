@@ -58,6 +58,32 @@ export const savePlayerSessionSnapshot = (
   }
 };
 
+const NICKNAME_KEY = 'utopia_nickname';
+
+/** Último apodo usado, para no volver a pedirlo en la siguiente partida. */
+export const getRememberedNickname = (): string => {
+  try {
+    return localStorage.getItem(NICKNAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+export const rememberNickname = (nickname: string) => {
+  try {
+    localStorage.setItem(NICKNAME_KEY, nickname);
+  } catch {
+    // Ignorar
+  }
+};
+
+/** Si se entró con un enlace `?room=`, lo apunta a la sala actual para que recargar vuelva a ella. */
+export const keepRoomInUrl = (code: string) => {
+  if (new URLSearchParams(window.location.search).has('room')) {
+    window.history.replaceState({}, '', `${window.location.pathname}?room=${code}`);
+  }
+};
+
 export const clearPlayerSessionSnapshot = (gameId: string) => {
   try {
     sessionStorage.removeItem(`utopia_player_session_${gameId}`);

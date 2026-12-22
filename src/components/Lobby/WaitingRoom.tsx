@@ -9,6 +9,7 @@ interface WaitingRoomProps {
   isHost: boolean;
   onStartGame: () => void;
   onLeaveRoom: () => void;
+  onShowRules: () => void;
 }
 
 export const WaitingRoom: React.FC<WaitingRoomProps> = ({
@@ -18,6 +19,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
   isHost,
   onStartGame,
   onLeaveRoom,
+  onShowRules,
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
   const [showConfirmLeave, setShowConfirmLeave] = useState<boolean>(false);
@@ -187,6 +189,13 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             ))}
           </div>
         </div>
+
+        <button
+          onClick={onShowRules}
+          className="self-center py-2 px-3 text-xs font-mono text-slate-300 underline underline-offset-4 hover:text-hud-cyan"
+        >
+          Cómo se juega
+        </button>
 
         {/* BOTÓN INICIAR PARTIDA (SOLO HOST) */}
         {isHost ? (
