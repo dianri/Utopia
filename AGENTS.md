@@ -15,8 +15,13 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 - **Dominio Lógica de Juego / Red / Audio / IA:**
   - Directorios exclusivos: `src/services/`, `src/hooks/useGameRealtime.ts`, `src/hooks/usePvPCombat.ts`, `src/hooks/useHostElection.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/useEnemyEvasion.ts`.
   - Responsabilidad: Máquina de estados del monstruo, bucle de combate PvE y PvP en tiempo real, síntesis Web Audio y broadcast de Supabase.
+- **Dominio Partida (`src/hooks/game/`):**
+  - `src/App.tsx` solo elige qué pantallas se ven; no se le añade lógica. `useGame.ts` reúne un hook por tema (movimiento, cofres, combate, unirse, inventario…) y cada uno recibe solo lo que usa de los anteriores. Dos agentes pueden trabajar a la vez en hooks distintos.
+  - `useGameState.ts` (estado y refs comunes) y `useGame.ts` son zona compartida. **El orden de los hooks en `useGame.ts` importa** porque fija el orden de los efectos: no se reordena sin motivo.
+  - Los eventos que llegan por Realtime se tratan en `src/hooks/game/realtime/*Handlers.ts`. Las reglas usadas en varios sitios (custodia del cofre, clasificación) van en `src/services/matchRules.ts`.
 - **Zona Compartida / Contratos de Interfaz (Bloqueo previo):**
-  - Archivos: `src/types/game.ts`, `src/types/supabase.ts`, `src/lib/supabase.ts`, `package.json`, `public/assets/icons/`, `scripts/extract_icons.py`.
+  - Archivos: `src/types/game.ts`, `src/types/supabase.ts`, `src/lib/supabase.ts`, `package.json`, `public/assets/icons/`, `scripts/extract_icons.py`, `scripts/optimize_icons.py`.
+  - **Peso de la descarga:** la PWA precarga todo lo que hay en `public/`. Todo icono nuevo se pasa por `python3 scripts/optimize_icons.py` antes del commit. `GameMap` y `LocationPickerModal` se importan siempre desde `src/components/LazyMap.tsx`; importarlos directamente devuelve MapLibre a la carga inicial.
   - **Regla estricta:** Si una tarea requiere modificar tipos o el cliente de Supabase, un único agente debe definir y fusionar el contrato de interfaz en `main` **antes** de que el resto comience a implementar sobre él.
 
 ---
@@ -25,10 +30,12 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 
 | Entorno | Rama | URL | Supabase |
 |:---|:---|:---|:---|
-| **Pre-producción** | `develop` (y previews de Vercel de cada rama) | `https://dev.utopia.dianrie.com` | esquema `staging` |
+| **Pre-producción** | `develop` | `https://dev.utopia.dianrie.com` | esquema `staging` |
 | **Producción** | `main` | `https://utopia.dianrie.com` | esquema `public` |
 
 Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinder). La app elige el esquema con `VITE_SUPABASE_SCHEMA` (`src/lib/supabase.ts` → `supabaseSchema`): en Vercel vale `public` en *Production* y `staging` en *Preview*/*Development*. Nunca se escribe `'public'` a mano en el código (por ejemplo en `postgres_changes`): se usa `supabaseSchema`. Nada llega a producción sin haberse probado antes en pre-producción.
+
+**Despliegues limitados:** el plan gratuito de Vercel permite 100 despliegues al día **para toda la cuenta** (Utopia, MisDecimos, ColeFinder PWA, Tembleque y Qué comemos hoy). Por eso `vercel.json` (`git.deploymentEnabled`) solo despliega `main` y `develop`: las ramas `feat/`, `fix/`, `claude/*` o de Dependabot **no generan preview**. No se quita esta regla ni se fuerzan despliegues manuales de ramas.
 
 1. **Ramas protegidas:** prohibido commitear directamente en `main` o `develop`. Solo reciben merges `--no-ff`.
 2. **Una rama por tarea, siempre desde `develop` actualizada** (`git checkout develop && git pull origin develop`):
@@ -36,11 +43,11 @@ Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinde
    - En trabajo paralelo de varios agentes se añade el identificador: `feat/agent-<id>-<nombre>`.
    - `hotfix/<nombre>` **solo para urgencias de producción** cuando `develop` tiene cambios sin publicar: se crea desde `main`, sus cambios de BD se aplican primero en `staging` y, con el visto bueno del propietario, se fusiona en `main` y también en `develop`.
    - Los agentes en la nube trabajan igual: la rama de sesión `claude/*` puede usarse como rama de la tarea con un PR contra `develop`.
-3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en la preview de Vercel de la rama o en `dev.utopia.dianrie.com`.
-4. **Validación previa a merge:** `npm run build` sin errores ni advertencias; si hay cambios de BD, migración aplicada en `staging`.
+3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en local (`npm run dev` con `VITE_SUPABASE_SCHEMA=staging`) y, tras el merge, en `dev.utopia.dianrie.com`. Las ramas no tienen preview en Vercel.
+4. **Validación previa a merge:** `npm run build` sin errores ni advertencias y `npm test` en verde; si hay cambios de BD, migración aplicada en `staging`.
 5. **Integración en `develop` (cierre de cada rama):**
    - Subir la versión en `package.json` (`feat/` → minor, `fix/`/`hotfix/` → patch) y actualizar `CHANGELOG.md`, `README.md` y `AGENTS.md` **dentro de la rama**.
-   - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba.
+   - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba. Agrupar cambios en una sola rama y un solo push cuando se pueda: cada push a `develop` o `main` es un despliegue.
    - Añadir la versión a la tarjeta de Trello «🚀 Pendiente de publicar» (sección 5) con sus migraciones.
 6. **Release a producción, solo cuando el propietario lo pide («publica»):**
    - Comparar los objetos de `staging` y `public` y aplicar en `public` las **mismas** migraciones pendientes, con el mismo SQL cambiando `staging` por `public`, en el mismo orden y con nombre `<nombre>_public`. Si transforman datos existentes, ensayarlas antes en una transacción que se deshace (`BEGIN … ROLLBACK`).
@@ -60,7 +67,7 @@ Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinde
 - Ningún agente debe modificar migraciones previas ya aplicadas.
 - Cada cambio en base de datos es una nueva migración en `supabase/migrations/` (`YYYYMMDDHHMMSS_<descripcion>.sql`), aplicada con `apply_migration` del servidor MCP `utopia` **solo sobre el esquema `staging`** (objetos calificados `staging.*`, `set search_path to 'staging'` en funciones). El archivo lleva un bloque `-- ROLLBACK:` con cómo deshacerla.
 - Los esquemas `staging` y `public` deben tener la misma estructura después de cada release. `auth.users` es compartido; las tablas nuevas deben añadirse también a la publicación `supabase_realtime` si la app escucha sus cambios.
-- **Modelo de permisos (desde v1.1.1):** `games` y `players` solo los leen el anfitrión y los jugadores de la partida (`is_game_member`). En `games` el rol `authenticated` solo tiene `UPDATE` sobre `settings`, `active_crates`, `active_wild_pets`, `active_dropped_items`, `active_loot`, `host_id` (solo hacia uno mismo, trigger `guard_host_change`) y `updated_at`; cualquier otro cambio de la partida va por una RPC `SECURITY DEFINER` que valide pertenencia. `match_stats` solo se escribe con `record_match_stats` o el trigger `trg_finish_game`; `score` es una columna generada. Toda función nueva debe revocar `EXECUTE` a `public` y `anon` (los privilegios por defecto del esquema la conceden). `supabase.rpc()` devuelve `{ error }` y no lanza: comprobar siempre `error`.
+- **Modelo de permisos (desde v1.1.1):** `games` y `players` solo los leen el anfitrión y los jugadores de la partida (`is_game_member`). En `games` el rol `authenticated` solo tiene `UPDATE` sobre `settings`, `active_crates`, `active_wild_pets`, `active_dropped_items`, `active_loot`, `host_id` (solo hacia uno mismo, trigger `guard_host_change`) y `updated_at`; cualquier otro cambio de la partida va por una RPC `SECURITY DEFINER` que valide pertenencia. `match_stats` solo se escribe con `record_match_stats` o el trigger `trg_finish_game`; `score` es una columna generada. En `players` cada usuario solo escribe su fila: un `UPDATE` sobre la de otro afecta a 0 filas **sin dar error**, así que abatir a un rival pasa por la RPC `resolve_pvp_duel`. La sala de revancha se reserva con la RPC `claim_rematch`, que evita que dos jugadores creen dos. Una consulta de supabase-js sin `await`/`.then()` no se envía. Toda función nueva debe revocar `EXECUTE` a `public` y `anon` (los privilegios por defecto del esquema la conceden). `supabase.rpc()` devuelve `{ error }` y no lanza: comprobar siempre `error`.
 - **No aplicar `20261026040000_cleanup_stale_games.sql`:** quedó sustituida por `20261221013744_secure_games_and_cleanup`.
 - **Producción, confirmación obligatoria:** sobre el esquema `public` solo se hacen sin preguntar consultas de lectura. Cualquier cambio (DDL, datos, políticas, funciones) requiere el «sí» explícito del propietario, salvo la release pedida con «publica».
 
@@ -84,6 +91,7 @@ Cada agente debe cumplir y reportar el siguiente checklist al culminar su interv
 - [ ] ¿Las migraciones nuevas se han aplicado solo en `staging`?
 - [ ] ¿He actualizado la tarjeta «🚀 Pendiente de publicar» de Trello?
 - [ ] ¿He ejecutado `npm run build` sin errores de compilación ni advertencias de tipos TypeScript?
+- [ ] ¿Pasa `npm test`? Si cambio una regla del juego, ¿he actualizado su test?
 - [ ] ¿He probado que la aplicación compila con `vite-plugin-pwa` y no rompe los chunks de build?
 - [ ] ¿Se ha documentado en el mensaje de commit qué módulos fueron modificados y qué endpoints o eventos de Supabase se vieron afectados?
 - [ ] ¿He registrado mis cambios (Added, Changed, Fixed, Database, Documentation) en la sección [Unreleased] de CHANGELOG.md?
@@ -102,6 +110,8 @@ Datos objetivos del repositorio que el agente debe tener presentes:
 - **Acceso a datos:** Servidor MCP `utopia` (remoto, scopeado a ese proyecto, definido en `.mcp.json`). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
 - **Stack de aplicación:** React 18+, Vite, TypeScript, Tailwind CSS, MapLibre GL, Supabase JS, Web Audio API, `vite-plugin-pwa`.
 - **Comando de build:** `npm run build` (`tsc && vite build`). El Quality Gate se ejecuta obligatoriamente antes de cada commit y merge asegurando 0 errores y 0 advertencias.
+
+- **Tests:** `npm test` (Vitest, carpeta `tests/`). Montan `App` entera y solo sustituyen el mapa, el GPS, el reloj, el azar y Supabase. `tests/support/fakeSupabase.ts` imita RLS y RPC: si una migración cambia una regla o añade una RPC que usa la app, se refleja también ahí.
 
 ### Secretos
 - **Nunca** commitear: tokens `sbp_…`, claves `service_role`, `.env` / `.env.*` ni credenciales de base de datos.

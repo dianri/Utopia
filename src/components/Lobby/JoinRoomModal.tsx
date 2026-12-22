@@ -3,10 +3,13 @@ import type { PlayerRole } from '../../types/game';
 import { supabase, ensureAnonymousAuth } from '../../lib/supabase';
 import { soundEffects } from '../../services/soundEffects';
 import { LogIn, RefreshCw, Lock, ShieldAlert } from 'lucide-react';
-import { RoleSelectorGrid } from './RoleSelectionModal';
+import { ROLE_OPTIONS, RoleSelectorGrid } from './RoleSelectionModal';
+import { getRememberedNickname } from '../../services/playerSession';
 
 interface JoinRoomModalProps {
   initialCode?: string;
+  /** Se ha abierto con un enlace compartido: basta con escribir el nombre. */
+  isInvite?: boolean;
   targetPrivateGame?: { id: string; code: string; name?: string } | null;
   onConfirm: (config: { code: string; nickname: string; role: PlayerRole }) => void;
   onCancel: () => void;
@@ -14,13 +17,21 @@ interface JoinRoomModalProps {
 
 export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   initialCode = '',
+  isInvite = false,
   targetPrivateGame = null,
   onConfirm,
   onCancel,
 }) => {
   const [code, setCode] = useState<string>(initialCode.toUpperCase());
-  const [nickname, setNickname] = useState<string>('');
-  const [role, setRole] = useState<PlayerRole>('medic');
+  const [nickname, setNickname] = useState<string>(getRememberedNickname);
+  // Con enlace la clase se reparte al azar y se puede cambiar
+  const [role, setRole] = useState<PlayerRole>(() =>
+    isInvite ? ROLE_OPTIONS[Math.floor(Math.random() * ROLE_OPTIONS.length)].id : 'medic'
+  );
+  const [showRoles, setShowRoles] = useState<boolean>(!isInvite);
+  const [invite, setInvite] = useState<{ name?: string; nicknames: string[] } | null>(null);
+  const [inviteFailed, setInviteFailed] = useState<boolean>(false);
+  const isSimple = isInvite && !inviteFailed;
   const [isExistingMember, setIsExistingMember] = useState<boolean>(false);
   const [existingNickname, setExistingNickname] = useState<string | null>(null);
   const [accessError, setAccessError] = useState<string | null>(null);
@@ -29,6 +40,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   const roomCodeInputRef = useRef<HTMLInputElement>(null);
 
   const isPlayerNameValid = isExistingMember || nickname.trim().length > 0;
+  const chosenRole = ROLE_OPTIONS.find((r) => r.id === role) ?? ROLE_OPTIONS[0];
   const isRoomCodeValid = code.trim().length > 0;
 
   useEffect(() => {
@@ -37,6 +49,28 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
       setAccessError(null);
     }
   }, [initialCode]);
+
+  // Con enlace: enseñar de qué sala se trata y quién está dentro, o avisar si ya no existe
+  useEffect(() => {
+    if (!isInvite || !initialCode) return;
+    let isMounted = true;
+    (async () => {
+      await ensureAnonymousAuth();
+      const { data, error } = await (supabase.rpc as any)('find_game_by_code', { p_code: initialCode }).maybeSingle();
+      if (!isMounted || error) return;
+      if (!data || data.ended_at || !['lobby', 'playing'].includes(data.status)) {
+        setInviteFailed(true);
+        setShowRoles(true);
+        setCode('');
+        setAccessError('Esta partida ya ha terminado o no existe. Pide a tu amigo el enlace de la nueva.');
+        return;
+      }
+      setInvite({ name: data.name ?? undefined, nicknames: data.nicknames ?? [] });
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [isInvite, initialCode]);
 
   // Comprobar si el usuario actual ya pertenece a esta sala para facilitar reconexión
   useEffect(() => {
@@ -143,6 +177,8 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
                 ? 'Reconectar a Operación'
                 : targetPrivateGame
                 ? 'Acceso Restringido: Desbloquear Sala'
+                : isSimple
+                ? 'Te han invitado a jugar'
                 : 'Unirse a Operación'}
             </h2>
           </div>
@@ -193,9 +229,16 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
             </div>
           )}
 
+          {isSimple && invite && (
+            <p className="text-sm text-slate-300">
+              Sala <strong className="text-white">{invite.name || initialCode}</strong>
+              {invite.nicknames.length > 0 && <>. Ya están dentro: {invite.nicknames.join(', ')}</>}
+            </p>
+          )}
+
           {/* CÓDIGO DE SALA Y APODO */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
+          <div className={`grid grid-cols-1 gap-3 ${isSimple ? '' : 'sm:grid-cols-2'}`}>
+            <div className={isSimple ? 'hidden' : 'flex flex-col gap-1.5'}>
               <label className="text-xs font-semibold text-slate-300">
                 {targetPrivateGame ? 'CLAVE DE ACCESO' : 'CÓDIGO DE SALA'} <span className="text-red-400">*</span>
               </label>
@@ -249,12 +292,31 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
           </div>
 
           {/* ELECCIÓN DE CLASE */}
+          {!showRoles ? (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-hud-border bg-hud-panel/60">
+              <div className="flex items-center gap-3 min-w-0">
+                <img src={chosenRole.imageSrc} alt="" className="w-12 h-12 object-contain shrink-0" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-sm font-bold text-white">Jugarás como {chosenRole.label}</span>
+                  <span className="text-xs text-slate-300">{chosenRole.desc}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRoles(true)}
+                className="shrink-0 px-3 py-2.5 rounded-lg border border-hud-cyan/60 text-xs font-bold text-hud-cyan"
+              >
+                Cambiar
+              </button>
+            </div>
+          ) : (
           <div>
             <label className="block text-xs font-mono text-hud-muted mb-2">
               {isExistingMember ? 'Clase Asignada (Confirmar)' : 'Selecciona tu Clase de Combate'}
             </label>
             <RoleSelectorGrid selectedRole={role} onSelectRole={setRole} />
           </div>
+          )}
 
           {/* BOTÓN ENTRAR */}
           <button
@@ -277,6 +339,8 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
                 ? 'Reconectar a la Misión'
                 : targetPrivateGame
                 ? 'Desbloquear y Unirse'
+                : isSimple
+                ? 'Entrar en la partida'
                 : 'Unirse a la Partida'}
             </span>
           </button>

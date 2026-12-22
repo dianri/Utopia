@@ -4,6 +4,42 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Added
+- **v1.2.0 · Ritmo, entrada fácil y revancha:**
+  - **Velocidad «Ágil»** (6 m/s), elegida por defecto al crear una partida con Tap-to-Move. En ella los monstruos persiguen a 6,7 m/s (`getMonsterSpeedScale` en `matchRules.ts`); con GPS real y en las demás velocidades no cambian.
+  - **Entrar con un enlace** (`JoinRoomModal.tsx`): `/?room=CODIGO` pide solo el nombre, enseña la sala y quién está dentro, y reparte la clase al azar con opción de cambiarla. Avisa si la partida ya terminó. El último nombre usado se recuerda.
+  - **Cómo se juega** (`HowToPlay.tsx`): reglas en tres pantallas la primera vez que se entra en una sala, y siempre disponibles en el inicio y la sala de espera.
+  - **Revancha** (`useRematch.ts`, `VictoryModal.tsx`): el primero que la pide crea una sala con los mismos ajustes y los demás reciben el aviso (`rematch_ready`) y entran en ella con un toque.
+- **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
+
+### Fixed
+- **v1.2.1 · Radio de la zona (`CreateRoomModal.tsx`, `useCreateRoom.ts`):** el selector llegaba a 3 km, pero la base de datos solo admite 2 km y la partida no se creaba. Ahora el máximo es 2 km.
+- **v1.2.0 · Tiempo de partida (`useDatabaseSync.ts`):** en la pantalla final, quien no era el anfitrión veía siempre «04:12» en vez de la duración real.
+- **v1.1.8 · Provocación del tanque (`src/services/monsterAI.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/game/useRoleSkill.ts`):**
+  - Al activarla, los monstruos cercanos van a por el tanque durante 8 s. Antes la orden no llegaba nunca a la IA, ni siquiera jugando como anfitrión. Funciona desde cualquier móvil con el nuevo evento `monster_taunted`.
+  - El escudo del 50 % también protege al tanque que no es el anfitrión.
+  - El monstruo vuelve a perseguir a quien le dispara, como ya decía el README; fallaba por la misma causa.
+- **v1.1.7 · «Elegir en Mapa» en el móvil (`src/components/Lobby/LocationPickerModal.tsx`):** el selector se abría con la cabecera y parte del mapa fuera de la pantalla si el formulario de crear partida estaba desplazado. Ahora se monta en `<body>` y ocupa siempre la pantalla completa, también en horizontal, donde los botones quedaban por debajo del borde.
+- **v1.1.6 · Posición congelada junto a los cofres (`src/hooks/game/useMovement.ts`):** a menos de 15 m de un cofre custodiado, a menos de 25 m del cofre recién abierto y durante los 5 s de cambio de cofre, la posición del jugador no se movía en el mapa, no se guardaba y no llegaba a sus compañeros. Tampoco se comprobaba si había un rival cerca para iniciar un duelo.
+- **v1.1.5 · Duelos entre jugadores (`src/components/Combat/PvPArena.tsx`, `src/hooks/usePvPCombat.ts`, `src/services/pvpSync.ts`, `src/App.tsx`):**
+  - La derrota del rival se guarda con la RPC `resolve_pvp_duel`; antes RLS la descartaba sin error. Si ambos se abaten a la vez, solo gana uno.
+  - La vida perdida en un duelo se guarda (la consulta no llegaba a enviarse) y un guardado atrasado ya no revive a un jugador abatido.
+  - Cada impacto se confirma: si uno se pierde, la barra del rival se corrige. Sin canal conectado no se puede disparar.
+  - La arena ya no se reinicia con cada impacto, lo que borraba la pantalla de victoria o derrota, y las mascotas atacan a su ritmo.
+  - Quien es abatido sin conexión lo descubre al volver o al recargar, y la arena se cierra si el rival ya estaba caído.
+  - Al huir un jugador, su rival también respeta los 8 s de tregua; antes el duelo podía reabrirse al instante.
+- **v1.1.5 · Identidad al entrar (`src/lib/supabase.ts`):** pedir dos sesiones anónimas a la vez podía dejar al jugador con un id distinto al de su sesión, y no podía unirse a la sala.
+- **v1.1.4 · Secuencia de luces del cofre (`src/components/Chest/ChestLockModal.tsx`):** al pasar al segundo cerrojo de la fase 2, la última luz pulsada se quedaba encendida. Si la nueva secuencia empezaba por ese color, no se distinguía la primera luz.
+
+### Changed
+- **v1.1.6 · `App.tsx` dividido por dominios (`src/App.tsx`, `src/hooks/game/`, `src/components/`, `src/services/matchRules.ts`):** pasa de 6.364 a unas 50 líneas. La lógica queda en hooks por tema reunidos en `useGame.ts`, los eventos de Realtime en `src/hooks/game/realtime/` y las pantallas en componentes. El código se ha movido sin cambiar el orden de los hooks. La custodia del cofre y la clasificación final, que estaban copiadas en varios sitios, quedan en `matchRules.ts`.
+- **v1.1.3 · Primera descarga de 11,3 MB a 1,4 MB (`public/assets/icons/`, `src/components/LazyMap.tsx`, `scripts/optimize_icons.py`):**
+  - Los 50 iconos pasan de 512×512 a 256×256 con paleta de 256 colores (de 10,8 MB a 0,9 MB). Mismos nombres y rutas. `scripts/extract_icons.py` ya los genera así.
+  - `GameMap` y `LocationPickerModal` se cargan aparte mediante `LazyMap.tsx`, por lo que la pantalla de inicio ya no espera a MapLibre. Se adelantan en segundo plano tras cargar la página.
+  - El CSS de MapLibre se importa una sola vez (`src/index.css`); antes iba duplicado.
+  - La PWA sigue guardando todo para uso sin conexión: 2,8 MB sin comprimir en lugar de 12,8 MB.
+- **v1.1.2 · Despliegues limitados en Vercel (`vercel.json`, `AGENTS.md`, `README.md`):** solo se despliegan automáticamente `main` (producción) y `develop` (pre-producción). Las ramas de trabajo y de Dependabot dejan de crear previews, que agotaban el límite de 100 despliegues diarios de la cuenta gratuita y bloqueaban la publicación.
+
 ### Security
 - **v1.1.1 · Seguridad de partidas y privacidad (`src/App.tsx`, `src/components/Lobby/GameExplorer.tsx`, migraciones):**
   - Las RPC `finish_game_victory`, `update_chest_progress` y `transition_to_next_chest` exigen ser jugador de la partida y ya no las puede llamar el rol `anon`. `transition_to_next_chest` es idempotente y valida índice y coordenadas.
@@ -18,6 +54,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.1 · Errores de RPC silenciados (`src/App.tsx`):** `supabase.rpc()` no lanza excepciones, así que los `try/catch` nunca veían los fallos. Ahora se comprueba `error` y se eliminan los planes B que escribían directamente en `games`. Iniciar partida avisa si falla.
 
 ### Database
+- **`20261222022000_add_rematch_and_agile_speed`** (aplicada en `staging`; pendiente en `public`, antes de publicar la web): `games.player_speed` admite `agile`, columna `games.rematch_code` y función `claim_rematch`.
+- **`20261222013437_add_resolve_pvp_duel`** (aplicada en `staging`; pendiente en `public`): columna `players.pvp_downed_at` y función `resolve_pvp_duel`.
 - **`20261221013744_secure_games_and_cleanup`** y **`20261221013913_fix_record_match_stats`** (aplicadas en `staging`; pendientes en `public`). Sustituyen a `20261026040000_cleanup_stale_games.sql`, que nunca se aplicó y **no debe aplicarse** (borraba partidas terminadas y, por el `ON DELETE CASCADE`, la clasificación).
 
 ### Added

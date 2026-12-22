@@ -9,6 +9,7 @@ import glob
 from PIL import Image
 import numpy as np
 from scipy.ndimage import label, binary_dilation
+from optimize_icons import save_optimized
 
 # 1. Localizar la imagen de origen
 candidates = glob.glob("*Glosario*Ut*pia*.png") + ["Glosario Utopia.png", "Glosario Utipia.png"]
@@ -207,7 +208,7 @@ def main():
             os.makedirs(dest_dir, exist_ok=True)
             dest_file = os.path.join(dest_dir, filename)
 
-            final_icon.save(dest_file, format="PNG")
+            save_optimized(final_icon, dest_file)
             extracted_count += 1
             print(f"  [{id_str}/50] Guardado: {dest_file} (box: {min_x},{min_y},{max_x},{max_y})")
 

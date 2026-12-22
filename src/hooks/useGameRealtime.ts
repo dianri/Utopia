@@ -14,7 +14,7 @@ import type {
 } from '../types/game';
 import { soundEffects } from '../services/soundEffects';
 
-interface RealtimeCallbacks {
+export interface RealtimeCallbacks {
   onMonsterUpdate?: (monster: Monster) => void;
   onMonstersUpdate?: (monsters: Monster[]) => void;
   onChestTransition?: (payload: {
@@ -51,6 +51,7 @@ interface RealtimeCallbacks {
   }) => void;
   onPlayerDamaged?: (payload: { playerId: string; damage: number; currentHp: number }) => void;
   onMonsterDamaged?: (payload: { damage: number; fromPlayerId: string; currentHp: number; monsterId?: string }) => void;
+  onMonsterTaunted?: (payload: { playerId: string; playerNickname: string; durationMs: number }) => void;
   onGhostPing?: (ping: GhostPing) => void;
   onRadarActivated?: (payload: { activatedBy: string; expiresAt: number }) => void;
   onCrateLooted?: (payload: { crateId: string; playerId: string; playerNickname: string; weaponName: string }) => void;
@@ -83,6 +84,7 @@ interface RealtimeCallbacks {
   }) => void;
   onGameCancelled?: (payload: { reason?: string }) => void;
   onGameVictory?: (payload: { winnerTeam: boolean; unlockedBy: string }) => void;
+  onRematchReady?: (payload: { code: string; nickname: string }) => void;
   onPvPEncounter?: (payload: { combatId: string; player1Id: string; player2Id: string }) => void;
   onPvPEncounterEnd?: (payload: { combatId: string; winnerId?: string; loserId?: string }) => void;
   onPvPPlayerDefeated?: (payload: { winnerId?: string; loserId: string; timestamp?: number }) => void;
@@ -189,6 +191,11 @@ export function useGameRealtime(
     // 4.1. ACTUALIZACIÓN DE ESTADO DEL MONSTRUO (HERIDO / DERROTADO)
     channel.on('broadcast', { event: 'monster_status_updated' }, ({ payload }) => {
       callbacksRef.current.onMonsterStatusUpdated?.(payload);
+    });
+
+    // 4.2. PROVOCACIÓN DEL TANQUE
+    channel.on('broadcast', { event: 'monster_taunted' }, ({ payload }) => {
+      callbacksRef.current.onMonsterTaunted?.(payload);
     });
 
     // 5. PINGS DE FANTASMA
@@ -317,6 +324,11 @@ export function useGameRealtime(
       callbacksRef.current.onGameVictory?.(payload);
     });
 
+    // 12.1.1. REVANCHA: OTRO JUGADOR YA HA CREADO LA SALA
+    channel.on('broadcast', { event: 'rematch_ready' }, ({ payload }) => {
+      callbacksRef.current.onRematchReady?.(payload);
+    });
+
     // 12.2. ENCUENTRO PVP ENTRE JUGADORES
     channel.on('broadcast', { event: 'pvp_encounter' }, ({ payload }) => {
       callbacksRef.current.onPvPEncounter?.(payload);
@@ -401,6 +413,8 @@ export function useGameRealtime(
         channelRef.current = null;
         setIsConnected(false);
       }
+      // En otra sala, los conectados de la anterior no cuentan para elegir anfitrión
+      setPresenceState({});
     };
   }, [roomCode, gameId, myPlayerId, myUserId, connectionEpoch]);
 
@@ -524,6 +538,15 @@ export function useGameRealtime(
       payload: { ping },
     });
   }, []);
+
+  const broadcastMonsterTaunted = useCallback((playerNickname: string, durationMs: number) => {
+    if (!channelRef.current || !isSubscribedRef.current || !myPlayerId) return;
+    channelRef.current.send({
+      type: 'broadcast',
+      event: 'monster_taunted',
+      payload: { playerId: myPlayerId, playerNickname, durationMs },
+    });
+  }, [myPlayerId]);
 
   const broadcastRadarActivated = useCallback((nickname: string, expiresAt: number) => {
     if (!channelRef.current || !isSubscribedRef.current) return;
@@ -762,6 +785,11 @@ export function useGameRealtime(
     });
   }, []);
 
+  const broadcastRematchReady = useCallback(async (code: string, nickname: string) => {
+    if (!channelRef.current || !isSubscribedRef.current) return;
+    await channelRef.current.send({ type: 'broadcast', event: 'rematch_ready', payload: { code, nickname } });
+  }, []);
+
   const broadcastPvPEncounter = useCallback(
     (payload: { combatId: string; player1Id: string; player2Id: string; attackerId?: string; defenderId?: string }) => {
       if (!channelRef.current || !isSubscribedRef.current) return;
@@ -864,6 +892,7 @@ export function useGameRealtime(
     broadcastMonsterDamaged,
     broadcastMonsterStatusUpdated,
     broadcastGhostPing,
+    broadcastMonsterTaunted,
     broadcastRadarActivated,
     broadcastCrateLooted,
     broadcastPlayerRevived,
@@ -880,6 +909,7 @@ export function useGameRealtime(
     broadcastFullStateSync,
     broadcastGameCancelled,
     broadcastGameVictory,
+    broadcastRematchReady,
     broadcastPvPEncounter,
     broadcastPvPEncounterEnd,
     broadcastPvPPlayerDefeated,

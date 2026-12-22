@@ -1,0 +1,476 @@
+/**
+ * Supabase simulado en memoria para probar la app completa sin red.
+ *
+ * Reproduce lo que la app necesita del backend real:
+ *  - Consultas perezosas: como en supabase-js, una consulta sin `await`/`.then()` NO se envía.
+ *  - RLS básica: solo los miembros leen `games`/`players` y cada usuario solo escribe su fila
+ *    de `players`. Un UPDATE denegado no da error: afecta a 0 filas, igual que en Postgres.
+ *  - Las RPC de las migraciones (pertenencia, estados y transición idempotente de cofres).
+ *  - Canales Realtime: broadcast, presence y postgres_changes.
+ */
+type Row = Record<string, any>;
+type TableName = 'games' | 'players' | 'match_stats';
+type Result = { data: any; error: { message: string } | null };
+type Handler = { type: string; filter: Row; cb: (payload: any) => void };
+
+export interface SentBroadcast {
+  channel: string;
+  event: string;
+  payload: any;
+}
+
+const GAME_UPDATABLE = [
+  'settings',
+  'active_crates',
+  'active_wild_pets',
+  'active_dropped_items',
+  'active_loot',
+  'host_id',
+  'updated_at',
+];
+
+const clone = <T>(value: T): T => (value === undefined ? value : structuredClone(value));
+const fail = (message: string): Result => ({ data: null, error: { message } });
+
+class FakeChannel {
+  handlers: Handler[] = [];
+  subscribed = false;
+
+  constructor(
+    private server: FakeServer,
+    public name: string
+  ) {}
+
+  on(type: string, filter: Row, cb: (payload: any) => void) {
+    this.handlers.push({ type, filter, cb });
+    return this;
+  }
+
+  subscribe(cb?: (status: string) => void) {
+    queueMicrotask(() => {
+      if (!this.server.channels.includes(this)) return;
+      this.subscribed = true;
+      cb?.('SUBSCRIBED');
+    });
+    return this;
+  }
+
+  async track(meta: Row) {
+    this.server.setOnline(meta.userId, meta);
+    return 'ok';
+  }
+
+  async untrack() {
+    return 'ok';
+  }
+
+  presenceState() {
+    return this.server.presence();
+  }
+
+  async send(message: { event: string; payload: any }) {
+    this.server.sent.push({ channel: this.name, event: message.event, payload: clone(message.payload) });
+    return 'ok';
+  }
+
+  async unsubscribe() {
+    this.server.removeChannel(this);
+    return 'ok';
+  }
+}
+
+class Query implements PromiseLike<Result> {
+  private op: 'select' | 'insert' | 'update' | 'delete' = 'select';
+  private body: any = null;
+  private filters: ((row: Row) => boolean)[] = [];
+  private returning = false;
+  private cardinality: 'many' | 'single' | 'maybeSingle' = 'many';
+
+  constructor(
+    private server: FakeServer,
+    private table: TableName
+  ) {}
+
+  select(_columns?: string) {
+    this.returning = true;
+    return this;
+  }
+  insert(body: Row | Row[]) {
+    this.op = 'insert';
+    this.body = body;
+    return this;
+  }
+  update(body: Row) {
+    this.op = 'update';
+    this.body = body;
+    return this;
+  }
+  delete() {
+    this.op = 'delete';
+    return this;
+  }
+  eq(column: string, value: unknown) {
+    this.filters.push((row) => row[column] === value);
+    return this;
+  }
+  neq(column: string, value: unknown) {
+    this.filters.push((row) => row[column] !== value);
+    return this;
+  }
+  in(column: string, values: unknown[]) {
+    this.filters.push((row) => values.includes(row[column]));
+    return this;
+  }
+  is(column: string, value: unknown) {
+    this.filters.push((row) => (row[column] ?? null) === value);
+    return this;
+  }
+  order() {
+    return this;
+  }
+  limit() {
+    return this;
+  }
+  single() {
+    this.cardinality = 'single';
+    return this;
+  }
+  maybeSingle() {
+    this.cardinality = 'maybeSingle';
+    return this;
+  }
+
+  then<A = Result, B = never>(
+    onFulfilled?: ((value: Result) => A | PromiseLike<A>) | null,
+    onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null
+  ): Promise<A | B> {
+    return Promise.resolve()
+      .then(() => this.run())
+      .then(onFulfilled, onRejected);
+  }
+
+  private run(): Result {
+    const rows = this.execute();
+    if (!Array.isArray(rows)) return rows;
+    if (this.op !== 'select' && !this.returning) return { data: null, error: null };
+    if (this.cardinality === 'many') return { data: clone(rows), error: null };
+    if (rows.length === 1) return { data: clone(rows[0]), error: null };
+    if (rows.length === 0 && this.cardinality === 'maybeSingle') return { data: null, error: null };
+    return fail(`Se esperaba 1 fila y hay ${rows.length}`);
+  }
+
+  private execute(): Row[] | Result {
+    const { server, table } = this;
+    const matching = () =>
+      server.tables[table].filter((row) => server.canRead(table, row) && this.filters.every((f) => f(row)));
+
+    switch (this.op) {
+      case 'select':
+        return matching();
+      case 'insert': {
+        const incoming: Row[] = Array.isArray(this.body) ? this.body : [this.body];
+        for (const row of incoming) {
+          const owner = table === 'games' ? row.host_id : row.user_id;
+          if (table === 'match_stats' || owner !== server.userId) {
+            return fail(`new row violates row-level security policy for table "${table}"`);
+          }
+        }
+        return incoming.map((row) => server.insertRow(table, row));
+      }
+      case 'update': {
+        if (table === 'match_stats') return fail('permission denied for table match_stats');
+        const forbidden = Object.keys(this.body).filter((k) => table === 'games' && !GAME_UPDATABLE.includes(k));
+        if (forbidden.length > 0) return fail('permission denied for table games');
+        const rows = matching().filter((row) => server.canWrite(table, row));
+        rows.forEach((row) => server.patchRow(table, row, this.body));
+        return rows;
+      }
+      case 'delete': {
+        const rows = matching().filter((row) => table === 'players' && server.canWrite(table, row));
+        rows.forEach((row) => server.deleteRow(table, row));
+        return rows;
+      }
+    }
+  }
+}
+
+/** Resultado de una RPC: también es perezoso y admite `.maybeSingle()`/`.single()`. */
+class RpcCall implements PromiseLike<Result> {
+  constructor(
+    private execute: () => Result,
+    private first = false
+  ) {}
+  maybeSingle() {
+    return new RpcCall(this.execute, true);
+  }
+  single() {
+    return new RpcCall(this.execute, true);
+  }
+  then<A = Result, B = never>(
+    onFulfilled?: ((value: Result) => A | PromiseLike<A>) | null,
+    onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null
+  ): Promise<A | B> {
+    return Promise.resolve()
+      .then(() => {
+        const result = this.execute();
+        return this.first && Array.isArray(result.data) ? { ...result, data: result.data[0] ?? null } : result;
+      })
+      .then(onFulfilled, onRejected);
+  }
+}
+
+export class FakeServer {
+  userId = 'user-me';
+  tables: Record<TableName, Row[]> = { games: [], players: [], match_stats: [] };
+  channels: FakeChannel[] = [];
+  sent: SentBroadcast[] = [];
+  rpcCalls: { name: string; args: Row }[] = [];
+  private online = new Map<string, Row>();
+  private nextId = 1;
+
+  reset() {
+    this.userId = 'user-me';
+    this.tables = { games: [], players: [], match_stats: [] };
+    this.channels = [];
+    this.sent = [];
+    this.rpcCalls = [];
+    this.online.clear();
+    this.nextId = 1;
+  }
+
+  // ---------- Permisos ----------
+  isMember(gameId: string) {
+    return this.tables.players.some((p) => p.game_id === gameId && p.user_id === this.userId);
+  }
+  canRead(table: TableName, row: Row) {
+    if (table === 'games') return row.host_id === this.userId || this.isMember(row.id);
+    if (table === 'players') return row.user_id === this.userId || this.isMember(row.game_id);
+    return true;
+  }
+  canWrite(table: TableName, row: Row) {
+    return table === 'players' ? row.user_id === this.userId : this.canRead(table, row);
+  }
+
+  // ---------- Datos ----------
+  insertRow(table: TableName, values: Row): Row {
+    const defaults: Row =
+      table === 'games'
+        ? { status: 'lobby', ended_at: null, started_at: null, winner: null, created_at: new Date().toISOString() }
+        : table === 'players'
+          ? { damage_dealt: 0, revives_done: 0, crates_opened: 0, monster_kills: 0, chests_opened: 0 }
+          : {};
+    const row = { id: `${table}-${this.nextId++}`, ...defaults, ...clone(values) };
+    this.tables[table].push(row);
+    this.notify(table, 'INSERT', row, null);
+    return row;
+  }
+  patchRow(table: TableName, row: Row, values: Row) {
+    const old = clone(row);
+    Object.assign(row, clone(values));
+    this.notify(table, 'UPDATE', row, old);
+  }
+  deleteRow(table: TableName, row: Row) {
+    this.tables[table] = this.tables[table].filter((r) => r !== row);
+    this.notify(table, 'DELETE', null, row);
+  }
+  private notify(table: TableName, eventType: string, row: Row | null, old: Row | null) {
+    const subject = (row ?? old) as Row;
+    for (const channel of this.channels) {
+      for (const { type, filter, cb } of channel.handlers) {
+        if (type !== 'postgres_changes' || filter.table !== table) continue;
+        if (filter.event !== '*' && filter.event !== eventType) continue;
+        const [column, value] = String(filter.filter ?? '').split('=eq.');
+        if (value !== undefined && String(subject[column]) !== value) continue;
+        const payload = { eventType, new: clone(row) ?? {}, old: clone(old) ?? {} };
+        setTimeout(() => channel.subscribed && cb(payload), 0);
+      }
+    }
+  }
+
+  // ---------- Realtime ----------
+  removeChannel(channel: FakeChannel) {
+    channel.subscribed = false;
+    this.channels = this.channels.filter((c) => c !== channel);
+  }
+  presence() {
+    return Object.fromEntries([...this.online].map(([userId, meta]) => [userId, [meta]]));
+  }
+  setOnline(userId: string, meta: Row | null) {
+    if (meta) this.online.set(userId, meta);
+    else this.online.delete(userId);
+    for (const channel of this.channels) {
+      channel.handlers
+        .filter((h) => h.type === 'presence' && h.filter.event === 'sync')
+        .forEach((h) => channel.subscribed && h.cb({}));
+    }
+  }
+  /** Entrega a la app un broadcast emitido por otro jugador. */
+  receive(event: string, payload: any) {
+    let delivered = 0;
+    for (const channel of [...this.channels]) {
+      for (const { type, filter, cb } of channel.handlers) {
+        if (type === 'broadcast' && filter.event === event && channel.subscribed) {
+          delivered++;
+          cb({ event, payload: clone(payload) });
+        }
+      }
+    }
+    if (delivered === 0) throw new Error(`Nadie escucha el broadcast "${event}"`);
+  }
+  sentEvents(event: string) {
+    return this.sent.filter((message) => message.event === event).map((message) => message.payload);
+  }
+
+  // ---------- RPC ----------
+  private rpcs: Record<string, (args: Row) => Result> = {
+    cleanup_stale_games: () => ({ data: null, error: null }),
+    generate_room_code: () => ({ data: 'NUEVA1', error: null }),
+    list_open_games: () => ({
+      data: this.tables.games
+        .filter((g) => ['lobby', 'playing'].includes(g.status) && (g.is_public !== false || this.canRead('games', g)))
+        .map((g) => ({ ...g, treasure_lat: undefined, treasure_lng: undefined, players: [] })),
+      error: null,
+    }),
+    find_game_by_code: ({ p_code }) => ({
+      data: this.tables.games
+        .filter((g) => g.code === String(p_code).trim().toUpperCase())
+        .map(({ treasure_lat: _lat, treasure_lng: _lng, settings: _settings, ...g }) => ({
+          ...g,
+          nicknames: this.tables.players.filter((p) => p.game_id === g.id).map((p) => p.nickname),
+        })),
+      error: null,
+    }),
+    set_game_status: ({ p_game_id, p_status }) =>
+      this.withGame(p_game_id, (game) => {
+        this.patchRow('games', game, {
+          status: p_status,
+          ...(p_status === 'playing' ? { started_at: new Date().toISOString() } : {}),
+          ...(['victory', 'defeat', 'cancelled'].includes(p_status) ? { ended_at: new Date().toISOString() } : {}),
+        });
+      }),
+    claim_rematch: ({ p_game_id, p_new_code }) => {
+      if (!this.isMember(p_game_id)) return fail('No perteneces a esta partida');
+      const game = this.tables.games.find((g) => g.id === p_game_id)!;
+      const open = this.tables.games.find((g) => g.code === game.rematch_code && ['lobby', 'playing'].includes(g.status));
+      if (open) return { data: open.code, error: null };
+      if (!p_new_code) return { data: null, error: null };
+      if (!['victory', 'defeat'].includes(game.status)) return fail('La partida no ha terminado');
+      this.patchRow('games', game, { rematch_code: p_new_code });
+      return { data: p_new_code, error: null };
+    },
+    update_chest_progress: ({ p_game_id, p_unlocked_steps, p_current_phase, p_progress_pct }) =>
+      this.withGame(p_game_id, (game) => {
+        if (game.status !== 'playing') return;
+        this.patchRow('games', game, {
+          chest_unlocked_steps: p_unlocked_steps,
+          chest_current_phase: p_current_phase,
+          chest_progress_pct: p_progress_pct,
+        });
+      }),
+    transition_to_next_chest: ({ p_game_id, p_chest_index, p_treasure_lat, p_treasure_lng }) =>
+      this.withGame(p_game_id, (game) => {
+        const current = game.current_chest_index ?? game.settings?.current_chest_index ?? 1;
+        if (game.status !== 'playing' || p_chest_index <= current) return;
+        this.patchRow('games', game, {
+          current_chest_index: p_chest_index,
+          treasure_lat: p_treasure_lat,
+          treasure_lng: p_treasure_lng,
+          chest_unlocked_steps: 0,
+          chest_current_phase: 1,
+          chest_progress_pct: 0,
+          settings: {
+            ...game.settings,
+            current_chest_index: p_chest_index,
+            treasure_lat: p_treasure_lat,
+            treasure_lng: p_treasure_lng,
+          },
+        });
+      }),
+    resolve_pvp_duel: ({ p_loser_id }) => {
+      const loser = this.tables.players.find((p) => p.id === p_loser_id);
+      if (!loser || !this.isMember(loser.game_id)) return fail('No perteneces a esta partida');
+      const caller = this.tables.players.find((p) => p.game_id === loser.game_id && p.user_id === this.userId)!;
+      if (caller === loser) return fail('No puedes batirte en duelo contigo mismo');
+      if (this.tables.games.find((g) => g.id === loser.game_id)?.status !== 'playing') {
+        return fail('La partida no está en curso');
+      }
+      if (caller.status === 'critically_wounded') return { data: 'lost', error: null };
+      if (loser.status !== 'critically_wounded') this.downPlayer(loser);
+      return { data: 'won', error: null };
+    },
+    finish_game_victory: ({ p_game_id, p_winner_nickname }) =>
+      this.withGame(p_game_id, (game) => {
+        if (game.status !== 'playing') return;
+        this.patchRow('games', game, {
+          status: 'victory',
+          winner: p_winner_nickname || 'Escuadra',
+          ended_at: new Date().toISOString(),
+        });
+      }),
+    record_match_stats: ({ p_game_id, ...stats }) =>
+      this.withGame(p_game_id, (game) => {
+        if (!['victory', 'defeat'].includes(game.status)) throw new Error('La partida no ha terminado');
+        const me = this.tables.players.find((p) => p.game_id === game.id && p.user_id === this.userId)!;
+        const won = game.status === 'victory' && [null, 'Escuadra', me.nickname].includes(game.winner);
+        this.tables.match_stats = this.tables.match_stats.filter(
+          (s) => s.game_id !== game.id || s.nickname !== me.nickname
+        );
+        this.tables.match_stats.push({
+          game_id: game.id,
+          nickname: me.nickname,
+          won,
+          damage_dealt: stats.p_damage_dealt,
+          monster_kills: stats.p_monster_kills,
+          chests_opened: stats.p_chests_opened,
+        });
+      }),
+  };
+
+  /** El servidor registra la derrota de un jugador en un duelo (efecto de `resolve_pvp_duel`). */
+  downPlayer(row: Row) {
+    this.patchRow('players', row, {
+      hp: 0,
+      status: 'critically_wounded',
+      pvp_downed_at: new Date().toISOString(),
+    });
+  }
+
+  private withGame(gameId: string, action: (game: Row) => void): Result {
+    if (!this.isMember(gameId)) return fail('No perteneces a esta partida');
+    try {
+      action(this.tables.games.find((g) => g.id === gameId)!);
+      return { data: null, error: null };
+    } catch (err) {
+      return fail((err as Error).message);
+    }
+  }
+
+  callRpc(name: string, args: Row = {}): RpcCall {
+    return new RpcCall(() => {
+      this.rpcCalls.push({ name, args: clone(args) });
+      const handler = this.rpcs[name];
+      return handler ? clone(handler(args)) : fail(`Could not find the function ${name}`);
+    });
+  }
+
+  // ---------- Cliente ----------
+  client = {
+    from: (table: TableName) => new Query(this, table),
+    rpc: (name: string, args?: Row) => this.callRpc(name, args),
+    channel: (name: string) => {
+      const channel = new FakeChannel(this, name);
+      this.channels.push(channel);
+      return channel;
+    },
+    removeChannel: async (channel: FakeChannel) => {
+      this.removeChannel(channel);
+      return 'ok';
+    },
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: this.userId } } }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  };
+}
+
+export const server = new FakeServer();

@@ -2,6 +2,7 @@ import type { Monster, Coordinates, Player } from '../types/game';
 import { getDistanceMeters, getDestinationPoint, stepTowards, getBearing, getRandomPointInCircle } from './geoUtils';
 import { soundEffects } from './soundEffects';
 import { spawnNearTreasure } from './mapEntities';
+import { MONSTER_CHASE_SPEED_MPS } from './matchRules';
 
 export interface MonsterAIUpdateResult {
   updatedMonster: Monster;
@@ -14,6 +15,12 @@ export interface MonsterAIUpdateResult {
   shouldDropLoot?: boolean;
 }
 
+/** Provocación activa de un tanque: mientras dura, los monstruos van a por él. */
+export interface MonsterTaunt {
+  playerId: string;
+  expiresAt: number;
+}
+
 export class MonsterAIController {
   private treasureLocation: Coordinates;
   private centerLocation?: Coordinates;
@@ -21,6 +28,7 @@ export class MonsterAIController {
   private patrolRadiusMeters: number = 55;
   private lastAttackTimestamp: number = 0;
   private hadEnraged: boolean = false;
+  private speedScale: number = 1;
   private forcedTargetPlayerId: string | null = null;
 
   constructor(treasureLocation: Coordinates, centerLocation?: Coordinates, playAreaRadius?: number) {
@@ -38,6 +46,11 @@ export class MonsterAIController {
     this.playAreaRadius = radius;
   }
 
+  /** Ajusta persecución y defensa del cofre a la velocidad de la sala (ver getMonsterSpeedScale). */
+  public setSpeedScale(scale: number) {
+    this.speedScale = scale;
+  }
+
   public setAggroTarget(playerId: string) {
     this.forcedTargetPlayerId = playerId;
   }
@@ -48,7 +61,8 @@ export class MonsterAIController {
   public update(
     monster: Monster,
     players: Player[],
-    isChestUnderContest: boolean = false
+    isChestUnderContest: boolean = false,
+    tauntingPlayerId: string | null = null
   ): MonsterAIUpdateResult {
     const result: MonsterAIUpdateResult = {
       updatedMonster: { ...monster },
@@ -124,7 +138,7 @@ export class MonsterAIController {
     // 2. DETECCIÓN DE FASE 2: ENFURECIMIENTO (HP <= 30%)
     const hpRatio = monster.hp / monster.maxHp;
     let isEnraged = monster.isEnraged;
-    let speedMps = 3.2;
+    let speedMps = MONSTER_CHASE_SPEED_MPS * this.speedScale;
 
     if (hpRatio <= 0.3 && !this.hadEnraged) {
       this.hadEnraged = true;
@@ -144,7 +158,7 @@ export class MonsterAIController {
     }
 
     if (isEnraged) {
-      speedMps = Math.round(3.2 * 1.4 * 10) / 10; // +40% de velocidad (~4.5 m/s)
+      speedMps = Math.round(speedMps * 1.4 * 10) / 10; // +40% de velocidad (~4.5 m/s de base)
     }
 
     // 3. SELECCIÓN DE OBJETIVO (PRIORIZANDO TANQUE O JUGADOR MÁS CERCANO)
@@ -162,9 +176,15 @@ export class MonsterAIController {
 
     const aggroRadius = isEnraged ? 120 : 85;
 
+    // La provocación de un tanque manda sobre todo lo demás, incluida la defensa del cofre
+    const taunter = tauntingPlayerId ? livingPlayers.find((p) => p.id === tauntingPlayerId) : undefined;
+    if (taunter && getDistanceMeters(monster, { lat: taunter.lat!, lng: taunter.lng! }) <= aggroRadius * 1.5) {
+      targetPlayer = taunter;
+    }
+
     // A. Si el cofre está siendo pirateado o manipulado, el monstruo entra en SPRINT DE FURIA DEFENSIVA
-    if (isChestUnderContest) {
-      const defendSpeed = isEnraged ? 4.2 : 3.8; // Sprint drástico de furia defensiva (3.5 - 4.0 m/s)
+    if (!targetPlayer && isChestUnderContest) {
+      const defendSpeed = (isEnraged ? 4.2 : 3.8) * this.speedScale; // Sprint drástico de furia defensiva (3.5 - 4.0 m/s)
       const distToChest = getDistanceMeters(monster, this.treasureLocation);
 
       // Priorizar a jugadores dentro del radio del tesoro (20-30m)

@@ -2,7 +2,18 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { MovementMode, PlayerRole, Coordinates, PlayerSpeed } from '../../types/game';
 import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map } from 'lucide-react';
 import { RoleSelectorGrid } from './RoleSelectionModal';
-import { LocationPickerModal } from './LocationPickerModal';
+import { LocationPickerModal } from '../LazyMap';
+import { PLAYER_SPEED_MPS } from '../../types/game';
+import { MAX_PLAY_AREA_RADIUS_METERS, MIN_PLAY_AREA_RADIUS_METERS } from '../../services/matchRules';
+import { getRememberedNickname } from '../../services/playerSession';
+
+const SPEED_OPTIONS: { id: PlayerSpeed; label: string; hint: string }[] = [
+  { id: 'agile', label: 'Ágil (recomendada)', hint: '22 km/h · los monstruos pueden alcanzarte' },
+  { id: 'slow', label: 'Lento', hint: '3 km/h (Sigilo)' },
+  { id: 'normal', label: 'Normal', hint: '5 km/h (Paso)' },
+  { id: 'fast', label: 'Rápido', hint: '10 km/h (Trote)' },
+  { id: 'very_fast', label: 'Muy Rápido', hint: '100 km/h (Turbo)' },
+];
 
 interface CreateRoomModalProps {
   onConfirm: (config: {
@@ -21,10 +32,10 @@ interface CreateRoomModalProps {
 export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onCancel }) => {
   const [roomName, setRoomName] = useState<string>('Las Meriendas Hunt');
   const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 3.0 km (200m a 3000m de radio)
+  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 2.0 km (200m a 2000m de radio)
   const [movementMode, setMovementMode] = useState<MovementMode>('manual');
-  const [playerSpeed, setPlayerSpeed] = useState<PlayerSpeed>('normal');
-  const [nickname, setNickname] = useState<string>('');
+  const [playerSpeed, setPlayerSpeed] = useState<PlayerSpeed>('agile');
+  const [nickname, setNickname] = useState<string>(getRememberedNickname);
   const [role, setRole] = useState<PlayerRole>('scout');
   const [center, setCenter] = useState<Coordinates>({
     lat: 40.3458, // Coordenada configurable (Alcorcón / GPS del dispositivo)
@@ -204,15 +215,16 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
           {/* TAMAÑO DE LA ZONA DE JUEGO */}
           <div className="bg-hud-panel border border-hud-border p-3 rounded-xl flex flex-col gap-2">
             <div className="flex justify-between items-center text-xs font-mono">
-              <span className="text-hud-muted">Radio de la Zona:</span>
+              <label htmlFor="room-radius" className="text-hud-muted">Radio de la Zona:</label>
               <span className="text-hud-cyan font-bold">
                 {parseFloat(radiusKm.toFixed(2))} km (~{radiusMeters}m radio)
               </span>
             </div>
             <input
+              id="room-radius"
               type="range"
-              min="0.2"
-              max="3.0"
+              min={MIN_PLAY_AREA_RADIUS_METERS / 1000}
+              max={MAX_PLAY_AREA_RADIUS_METERS / 1000}
               step="0.05"
               value={radiusKm}
               onChange={(e) => setRadiusKm(Math.max(0.2, parseFloat(e.target.value)))}
@@ -221,7 +233,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
             <div className="flex justify-between text-[10px] font-mono text-hud-muted">
               <span>0.2 km (200m)</span>
               <span>0.35 km (Estándar)</span>
-              <span>3.0 km (3000m)</span>
+              <span>2.0 km (2000m)</span>
             </div>
           </div>
 
@@ -267,65 +279,28 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
                 <span>Velocidad de Movimiento (Tap-to-Move):</span>
               </div>
               <span className="text-hud-cyan font-bold text-[11px]">
-                {playerSpeed === 'slow' && '0.8 m/s (~3 km/h)'}
-                {playerSpeed === 'normal' && '1.4 m/s (~5 km/h)'}
-                {playerSpeed === 'fast' && '2.8 m/s (~10 km/h)'}
-                {playerSpeed === 'very_fast' && '27.8 m/s (~100 km/h)'}
+                {PLAYER_SPEED_MPS[playerSpeed]} m/s (~{Math.round(PLAYER_SPEED_MPS[playerSpeed] * 3.6)} km/h)
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => setPlayerSpeed('slow')}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border font-mono text-xs transition-all ${
-                  playerSpeed === 'slow'
-                    ? 'border-hud-cyan bg-hud-cyan/15 text-hud-cyan shadow-md shadow-hud-cyan/20'
-                    : 'border-hud-border bg-hud-dark text-hud-muted hover:border-hud-border/80'
-                }`}
-              >
-                <span className="font-bold">Lento</span>
-                <span className="text-[10px] opacity-75">3 km/h (Sigilo)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPlayerSpeed('normal')}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border font-mono text-xs transition-all ${
-                  playerSpeed === 'normal'
-                    ? 'border-hud-cyan bg-hud-cyan/15 text-hud-cyan shadow-md shadow-hud-cyan/20'
-                    : 'border-hud-border bg-hud-dark text-hud-muted hover:border-hud-border/80'
-                }`}
-              >
-                <span className="font-bold">Normal</span>
-                <span className="text-[10px] opacity-75">5 km/h (Paso)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPlayerSpeed('fast')}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border font-mono text-xs transition-all ${
-                  playerSpeed === 'fast'
-                    ? 'border-hud-cyan bg-hud-cyan/15 text-hud-cyan shadow-md shadow-hud-cyan/20'
-                    : 'border-hud-border bg-hud-dark text-hud-muted hover:border-hud-border/80'
-                }`}
-              >
-                <span className="font-bold">Rápido</span>
-                <span className="text-[10px] opacity-75">10 km/h (Trote)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPlayerSpeed('very_fast')}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border font-mono text-xs transition-all ${
-                  playerSpeed === 'very_fast'
-                    ? 'border-hud-cyan bg-hud-cyan/15 text-hud-cyan shadow-md shadow-hud-cyan/20'
-                    : 'border-hud-border bg-hud-dark text-hud-muted hover:border-hud-border/80'
-                }`}
-              >
-                <span className="font-bold">Muy Rápido</span>
-                <span className="text-[10px] opacity-75">100 km/h (Turbo)</span>
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {SPEED_OPTIONS.map(({ id, label, hint }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPlayerSpeed(id)}
+                  className={`flex flex-col items-center justify-center p-2 rounded-lg border font-mono text-xs transition-all ${
+                    id === 'agile' ? 'col-span-2' : ''
+                  } ${
+                    playerSpeed === id
+                      ? 'border-hud-cyan bg-hud-cyan/15 text-hud-cyan shadow-md shadow-hud-cyan/20'
+                      : 'border-hud-border bg-hud-dark text-hud-muted hover:border-hud-border/80'
+                  }`}
+                >
+                  <span className="font-bold">{label}</span>
+                  <span className="text-[10px] opacity-75">{hint}</span>
+                </button>
+              ))}
             </div>
           </div>
 

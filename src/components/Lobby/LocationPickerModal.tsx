@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { X, Check, Crosshair, Navigation, MapPin } from 'lucide-react';
 import type { Coordinates } from '../../types/game';
 import { MAP_STYLES } from '../GameMap';
@@ -213,7 +213,9 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  // Se monta en <body>: el backdrop-blur del formulario que lo abre convierte `fixed` en
+  // relativo a ese formulario, y al estar desplazado dejaba la cabecera fuera de la pantalla.
+  return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex flex-col p-2 sm:p-4 animate-in fade-in duration-200">
       {/* CONTENEDOR TÁCTICO */}
       <div className="flex flex-col h-full max-w-4xl w-full mx-auto bg-hud-dark border border-hud-border/80 rounded-2xl shadow-2xl overflow-hidden">
@@ -241,7 +243,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
         </div>
 
         {/* MAPA INTERACTIVO */}
-        <div className="relative flex-1 min-h-[320px] w-full bg-slate-950">
+        <div className="relative flex-1 min-h-0 w-full bg-slate-950">
           <div ref={mapContainerRef} className="w-full h-full" />
 
           {/* BADGE DE RADIO SUPERIOR IZQUIERDA */}
@@ -311,6 +313,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
