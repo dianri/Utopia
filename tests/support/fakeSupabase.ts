@@ -376,6 +376,18 @@ export class FakeServer {
           },
         });
       }),
+    resolve_pvp_duel: ({ p_loser_id }) => {
+      const loser = this.tables.players.find((p) => p.id === p_loser_id);
+      if (!loser || !this.isMember(loser.game_id)) return fail('No perteneces a esta partida');
+      const caller = this.tables.players.find((p) => p.game_id === loser.game_id && p.user_id === this.userId)!;
+      if (caller === loser) return fail('No puedes batirte en duelo contigo mismo');
+      if (this.tables.games.find((g) => g.id === loser.game_id)?.status !== 'playing') {
+        return fail('La partida no está en curso');
+      }
+      if (caller.status === 'critically_wounded') return { data: 'lost', error: null };
+      if (loser.status !== 'critically_wounded') this.downPlayer(loser);
+      return { data: 'won', error: null };
+    },
     finish_game_victory: ({ p_game_id, p_winner_nickname }) =>
       this.withGame(p_game_id, (game) => {
         if (game.status !== 'playing') return;
@@ -403,6 +415,15 @@ export class FakeServer {
         });
       }),
   };
+
+  /** El servidor registra la derrota de un jugador en un duelo (efecto de `resolve_pvp_duel`). */
+  downPlayer(row: Row) {
+    this.patchRow('players', row, {
+      hp: 0,
+      status: 'critically_wounded',
+      pvp_downed_at: new Date().toISOString(),
+    });
+  }
 
   private withGame(gameId: string, action: (game: Row) => void): Result {
     if (!this.isMember(gameId)) return fail('No perteneces a esta partida');

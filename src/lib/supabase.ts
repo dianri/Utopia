@@ -46,8 +46,22 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
 /**
  * Asegura una sesión anónima en Supabase Auth o genera un identificador local
  * persistente en caso de fallo de red puntual.
+ *
+ * Las llamadas simultáneas comparten la misma petición: si cada una creara su propia sesión, la
+ * app podría quedarse con un id distinto al de la sesión activa y RLS rechazaría al jugador.
  */
-export async function ensureAnonymousAuth(): Promise<string> {
+export function ensureAnonymousAuth(): Promise<string> {
+  if (!pendingAuth) {
+    pendingAuth = requestAnonymousAuth().finally(() => {
+      pendingAuth = null;
+    });
+  }
+  return pendingAuth;
+}
+
+let pendingAuth: Promise<string> | null = null;
+
+async function requestAnonymousAuth(): Promise<string> {
   const localId = localStorage.getItem('monster_hunt_anon_id') || crypto.randomUUID();
   localStorage.setItem('monster_hunt_anon_id', localId);
 

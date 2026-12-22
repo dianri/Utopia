@@ -301,6 +301,7 @@ export interface PvPAttackPayload {
   attackerId: string;
   damage: number;
   weaponId: string;
+  seq?: number;
   timestamp: number;
 }
 

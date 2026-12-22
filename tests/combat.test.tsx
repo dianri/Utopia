@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getBearing } from '../src/services/geoUtils';
 import { map } from './support/device';
@@ -12,6 +12,7 @@ import {
   isInArena,
   isVisible,
   killMonster,
+  ME,
   me,
   metersBetween,
   monster,
@@ -167,5 +168,123 @@ describe('duelo entre jugadores', () => {
     await advance(1000);
 
     expect(isVisible(/RETIRAD|HUIR/)).toBe(false);
+  });
+
+  // ---------- Reparto del daño ----------
+  const DAMAGE = 61; // Fusil 45 +35 % de tirador
+  const inDuel = () => screen.queryAllByRole('dialog', { name: 'Arena de Combate PvP' }).length > 0;
+  const row = (nickname: string) => server.tables.players.find((p) => p.nickname === nickname)!;
+  const hits = () => server.sentEvents('pvp_attack');
+
+  async function startDuel(options: Parameters<typeof enterRunningGame>[0] = {}) {
+    await enterRunningGame({ ...options, rival: { ...rivalSpot } });
+    await walkTo(pointAt(rivalSpot, 20, 180));
+    await waitUntil('se abre el duelo', inDuel);
+    await advance(100);
+  }
+
+  async function rivalSends(event: string, payload: Record<string, unknown>) {
+    await act(async () => server.receive(event, payload));
+    await advance(100);
+  }
+  const rivalHits = (damage: number, seq: number) =>
+    rivalSends('pvp_attack', { attackerId: row(RIVAL).id, damage, weaponId: 'x', seq, timestamp: 1 });
+  const rivalReports = (hp: number, ackSeq: number) =>
+    rivalSends('pvp_sync_hp', { playerId: row(RIVAL).id, hp, maxHp: 300, ackSeq });
+
+  it('abatir al rival lo deja herido de muerte en la base de datos', async () => {
+    await startDuel();
+    for (let i = 0; i < 5; i++) await shoot(RIVAL);
+
+    expect(hits().map((h) => h.damage)).toEqual([DAMAGE, DAMAGE, DAMAGE, DAMAGE, DAMAGE]);
+    expect(row(RIVAL)).toMatchObject({ hp: 0, status: 'critically_wounded' });
+    expect(row(ME)).toMatchObject({ hp: 300, status: 'active' });
+    expect(isVisible(/VICTORIA EN DUELO/)).toBe(true);
+    await advance(2500);
+    expect(inDuel()).toBe(false);
+    expect(player(RIVAL)).toMatchObject({ hp: 0, status: 'critically_wounded' });
+  });
+
+  it('el daño recibido se guarda y se confirma al rival', async () => {
+    await startDuel();
+    await rivalHits(40, 1);
+    await rivalHits(40, 2);
+    await advance(2500);
+
+    expect(me().hp).toBe(220);
+    expect(row(ME).hp).toBe(220);
+    expect(server.sentEvents('pvp_sync_hp').at(-1)).toMatchObject({ hp: 220, ackSeq: 2 });
+  });
+
+  it('un impacto que se pierde por el camino no cuenta', async () => {
+    await startDuel();
+    await shoot(RIVAL);
+    await shoot(RIVAL);
+    expect(player(RIVAL).hp).toBe(300 - 2 * DAMAGE);
+
+    // El rival solo recibió el segundo
+    await rivalReports(300 - DAMAGE, 2);
+    expect(player(RIVAL).hp).toBe(300 - DAMAGE);
+  });
+
+  it('un impacto aún sin confirmar sigue contando', async () => {
+    await startDuel();
+    await shoot(RIVAL);
+    await shoot(RIVAL);
+
+    await rivalReports(300 - DAMAGE, 1);
+    expect(player(RIVAL).hp).toBe(300 - 2 * DAMAGE);
+  });
+
+  it('caer en el duelo queda guardado y un guardado atrasado no lo revive', async () => {
+    await startDuel();
+    await rivalHits(40, 1);
+    await rivalHits(300, 2);
+
+    expect(isVisible(/CAÍDO EN DUELO/)).toBe(true);
+    await advance(5000);
+    expect(inDuel()).toBe(false);
+    expect(row(ME)).toMatchObject({ hp: 0, status: 'critically_wounded' });
+    expect(me()).toMatchObject({ hp: 0, status: 'critically_wounded' });
+  });
+
+  it('si los dos se abaten a la vez gana quien llegó antes al servidor', async () => {
+    await startDuel();
+    for (let i = 0; i < 4; i++) await shoot(RIVAL);
+    // La petición del rival llega primero, pero el aviso aún no
+    Object.assign(row(ME), { hp: 0, status: 'critically_wounded' });
+    await shoot(RIVAL);
+
+    expect(isVisible(/CAÍDO EN DUELO/)).toBe(true);
+    expect(row(RIVAL).status).toBe('active');
+  });
+
+  it('una derrota ocurrida sin conexión se aplica al leerla de la base de datos', async () => {
+    await startDuel();
+    await act(async () => server.downPlayer(row(ME)));
+    await waitUntil('se cierra el duelo', () => !inDuel(), 3000);
+
+    expect(me()).toMatchObject({ hp: 0, status: 'critically_wounded' });
+  });
+
+  it('al reconectar, una derrota registrada manda sobre la copia local', async () => {
+    const snapshot = { hp: 300, status: 'active', isCriticallyWounded: false };
+    localStorage.setItem('utopia_player_session_games-1', JSON.stringify(snapshot));
+    await enterRunningGame({ rival: true, me: { hp: 0, status: 'critically_wounded' } });
+
+    expect(me()).toMatchObject({ hp: 1, status: 'critically_wounded', isCriticallyWounded: true });
+  });
+
+  it('si el rival huye hay 8 s de tregua', async () => {
+    await startDuel();
+    await rivalSends('pvp_flee', { fleeingPlayerId: row(RIVAL).id });
+    await advance(2000);
+    expect(inDuel()).toBe(false);
+
+    await walkTo(pointAt(rivalSpot, 18, 180));
+    expect(inDuel()).toBe(false);
+    await advance(8000);
+    await walkTo(pointAt(rivalSpot, 16, 180));
+    expect(inDuel()).toBe(true);
   });
 });
