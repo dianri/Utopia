@@ -74,7 +74,7 @@ import { useHostElection } from './hooks/useHostElection';
 import { useMonsterAI } from './hooks/useMonsterAI';
 import { PVP_TRIGGER_RADIUS_METERS } from './hooks/usePvPCombat';
 
-import { GameMap } from './components/GameMap';
+import { GameMap } from './components/LazyMap';
 import { TacticalHeader } from './components/HUD/TacticalHeader';
 import { WeaponWheel } from './components/HUD/WeaponWheel';
 import { RoleSkillButton } from './components/HUD/RoleSkillButton';
@@ -84,7 +84,6 @@ import { GhostOverlay } from './components/HUD/GhostOverlay';
 import { CriticallyWoundedOverlay } from './components/HUD/CriticallyWoundedOverlay';
 import { IndoorStatusBanner } from './components/HUD/IndoorStatusBanner';
 import { BackpackModal } from './components/HUD/BackpackModal';
-import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { CreateRoomModal } from './components/Lobby/CreateRoomModal';
 import { JoinRoomModal } from './components/Lobby/JoinRoomModal';

@@ -5,6 +5,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.1.3 · Primera descarga de 11,3 MB a 1,4 MB (`public/assets/icons/`, `src/components/LazyMap.tsx`, `scripts/optimize_icons.py`):**
+  - Los 50 iconos pasan de 512×512 a 256×256 con paleta de 256 colores (de 10,8 MB a 0,9 MB). Mismos nombres y rutas. `scripts/extract_icons.py` ya los genera así.
+  - `GameMap` y `LocationPickerModal` se cargan aparte mediante `LazyMap.tsx`, por lo que la pantalla de inicio ya no espera a MapLibre. Se adelantan en segundo plano tras cargar la página.
+  - El CSS de MapLibre se importa una sola vez (`src/index.css`); antes iba duplicado.
+  - La PWA sigue guardando todo para uso sin conexión: 2,8 MB sin comprimir en lugar de 12,8 MB.
 - **v1.1.2 · Despliegues limitados en Vercel (`vercel.json`, `AGENTS.md`, `README.md`):** solo se despliegan automáticamente `main` (producción) y `develop` (pre-producción). Las ramas de trabajo y de Dependabot dejan de crear previews, que agotaban el límite de 100 despliegues diarios de la cuenta gratuita y bloqueaban la publicación.
 
 ### Security

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { MovementMode, PlayerRole, Coordinates, PlayerSpeed } from '../../types/game';
 import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map } from 'lucide-react';
 import { RoleSelectorGrid } from './RoleSelectionModal';
-import { LocationPickerModal } from './LocationPickerModal';
+import { LocationPickerModal } from '../LazyMap';
 
 interface CreateRoomModalProps {
   onConfirm: (config: {
