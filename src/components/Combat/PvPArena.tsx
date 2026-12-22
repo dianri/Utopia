@@ -4,7 +4,7 @@ import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '
 import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
-import { supabase } from '../../lib/supabase';
+import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
 import { Swords, ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
 
 interface PvPArenaProps {
@@ -73,6 +73,13 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
   const lastAttackTimeRef = useRef<number>(0);
 
+  // Impactos enviados sin confirmar y último impacto recibido del rival
+  const attackSeqRef = useRef<number>(0);
+  const pendingHitsRef = useRef<PendingHit[]>([]);
+  const lastReceivedSeqRef = useRef<number>(0);
+  // true mientras la base de datos decide el desenlace del duelo
+  const isResolvingRef = useRef<boolean>(false);
+
   // Motor de Evasión Procedimental del Adversario (PvP - Puntería Activa y Escala Dinámica)
   const isCombatFinished = !isOpen || duelOutcome !== 'ongoing' || opponentHp <= 0;
   const { targetOffset, targetScale, isHitReaction, evasionSpeedClass, triggerHitReaction } = useEnemyEvasion({
@@ -85,7 +92,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   const isMarksmanBoosted = isRoleSkillActive && myPlayer.role === 'marksman';
   const effectiveDamage = isMarksmanBoosted ? Math.round(weaponStats.damage * 1.25) : weaponStats.damage;
 
-  // Sound upon entering arena
+  // Preparar el duelo al abrir la arena o cambiar de rival. No depende de la salud: cada impacto
+  // la modifica y reiniciaría el duelo, borrando el desenlace.
   useEffect(() => {
     if (isOpen) {
       soundEffects.playAlarm();
@@ -98,157 +106,128 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
       myHpRef.current = initialMyHp;
       duelOutcomeRef.current = 'ongoing';
       setDuelOutcome('ongoing');
+      attackSeqRef.current = 0;
+      pendingHitsRef.current = [];
+      lastReceivedSeqRef.current = 0;
+      isResolvingRef.current = false;
     }
-  }, [isOpen, opponentPlayer.hp, opponentPlayer.maxHp, myPlayer.hp, myPlayer.maxHp]);
+  }, [isOpen, combatId]);
+
+  const showDamageNumber = (item: Omit<PvPDamageItem, 'id'>) => {
+    const id = Date.now() + Math.random();
+    setDamageNumbers((prev) => [...prev, { id, ...item }]);
+    setTimeout(() => {
+      setDamageNumbers((prev) => prev.filter((n) => n.id !== id));
+    }, 900);
+  };
+
+  const declareVictory = () => {
+    if (duelOutcomeRef.current !== 'ongoing') return;
+    const opponent = opponentPlayerRef.current;
+    duelOutcomeRef.current = 'victory';
+    setDuelOutcome('victory');
+    setOpponentHp(0);
+    opponentHpRef.current = 0;
+    soundEffects.playVictoryFanfare();
+    soundEffects.vibrate([150, 100, 200]);
+    setTimeout(() => {
+      onPvPVictory(opponent);
+    }, 1800);
+  };
+
+  const declareDefeat = () => {
+    if (duelOutcomeRef.current !== 'ongoing') return;
+    const opponent = opponentPlayerRef.current;
+    duelOutcomeRef.current = 'defeat';
+    setDuelOutcome('defeat');
+    setMyHp(0);
+    myHpRef.current = 0;
+    onPlayerDamaged(0, opponent.nickname);
+    setTimeout(() => {
+      onPvPDefeat(opponent);
+    }, 1500);
+  };
+
+  // Ambos duelistas vivos y duelo sin decidir. Descarta los impactos póstumos (anti doble KO).
+  const isDuelLive = () =>
+    isOpen &&
+    duelOutcomeRef.current === 'ongoing' &&
+    !isResolvingRef.current &&
+    opponentHpRef.current > 0 &&
+    myHpRef.current > 0;
+
+  const receiveHit = (damage: number, seq?: number) => {
+    const nextHp = Math.max(0, myHpRef.current - damage);
+    setMyHp(nextHp);
+    myHpRef.current = nextHp;
+    if (seq !== undefined) {
+      lastReceivedSeqRef.current = Math.max(lastReceivedSeqRef.current, seq);
+    }
+
+    if (nextHp <= 0) {
+      sendDefeat(opponentPlayerRef.current.id, myPlayerRef.current.id);
+      declareDefeat();
+      return;
+    }
+    onPlayerDamaged(nextHp, opponentPlayerRef.current.nickname);
+    sendMyHp();
+  };
 
   // Hook de combate PvP sincronizado
   const { sendAttack, sendPetAttack, sendHpSync, sendDefeat, sendFlee, isConnected } = usePvPCombat({
     combatId,
     myPlayerId: myPlayer.id,
     isOpen,
+    onConnected: () => sendMyHp(true),
     onReceiveAttack: (payload) => {
-      // Mitigación estricta de bajas simultáneas / doble KO:
-      // Si el duelo ya concluyó o el oponente/nosotros ya estamos a 0 HP, cancelar cualquier daño póstumo
-      if (
-        !isOpen ||
-        duelOutcomeRef.current !== 'ongoing' ||
-        opponentHpRef.current <= 0 ||
-        myHpRef.current <= 0
-      ) {
-        return;
-      }
-      const dmg = payload.damage;
-      const nextHp = Math.max(0, myHpRef.current - dmg);
-      setMyHp(nextHp);
-      myHpRef.current = nextHp;
+      if (!isDuelLive()) return;
 
-      // Animación de impacto recibido
+      // Animación, sonido y vibración de impacto recibido
       setScreenShake(true);
       setTimeout(() => setScreenShake(false), 300);
-
-      // Sonido y vibración de daño
       soundEffects.playDefeat();
       soundEffects.vibrate([120, 80, 150]);
+      const label = `-${payload.damage}`;
+      showDamageNumber({ label, text: label, isCrit: payload.damage > 25, isIncoming: true });
 
-      // Número de daño flotante entrante
-      const numId = Date.now() + Math.random();
-      setDamageNumbers((prev) => [
-        ...prev,
-        { id: numId, label: `-${dmg}`, text: `-${dmg}`, isCrit: dmg > 25, isIncoming: true },
-      ]);
-      setTimeout(() => {
-        setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-      }, 900);
-
-      onPlayerDamaged(nextHp, opponentPlayerRef.current.nickname);
-
-      if (nextHp <= 0) {
-        duelOutcomeRef.current = 'defeat';
-        setDuelOutcome('defeat');
-        const winnerId = opponentPlayerRef.current.id;
-        const loserId = myPlayerRef.current.id;
-        sendDefeat(winnerId, loserId);
-
-        // Persistir inmediatamente estado abatido en Supabase
-        supabase
-          .from('players')
-          .update({
-            hp: 0,
-            status: 'critically_wounded',
-          })
-          .eq('id', loserId)
-          .then();
-
-        setTimeout(() => {
-          onPvPDefeat(opponentPlayerRef.current);
-        }, 1500);
-      }
+      receiveHit(payload.damage, payload.seq);
     },
     onReceivePetAttack: (payload) => {
-      // Mitigación estricta de bajas simultáneas / doble KO en ataques de mascotas
-      if (
-        !isOpen ||
-        duelOutcomeRef.current !== 'ongoing' ||
-        opponentHpRef.current <= 0 ||
-        myHpRef.current <= 0
-      ) {
-        return;
-      }
-      const dmg = payload.damage;
-      const nextHp = Math.max(0, myHpRef.current - dmg);
-      setMyHp(nextHp);
-      myHpRef.current = nextHp;
+      if (!isDuelLive()) return;
 
       soundEffects.vibrate(80);
-      const cleanIcon = payload.petIcon ? payload.petIcon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
-      const petLabel = payload.petName ? `${payload.petName}: -${dmg} HP` : `-${dmg} HP`;
-      const numId = Date.now() + Math.random();
-      setDamageNumbers((prev) => [
-        ...prev,
-        {
-          id: numId,
-          icon: cleanIcon,
-          label: petLabel,
-          text: `🐾 ${petLabel}`,
-          isCrit: false,
-          isPet: true,
-          isIncoming: true,
-        },
-      ]);
-      setTimeout(() => {
-        setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-      }, 900);
+      const label = payload.petName ? `${payload.petName}: -${payload.damage} HP` : `-${payload.damage} HP`;
+      showDamageNumber({
+        icon: payload.petIcon ? payload.petIcon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png',
+        label,
+        text: `🐾 ${label}`,
+        isCrit: false,
+        isPet: true,
+        isIncoming: true,
+      });
 
-      onPlayerDamaged(nextHp, opponentPlayerRef.current.nickname);
-
-      if (nextHp <= 0) {
-        duelOutcomeRef.current = 'defeat';
-        setDuelOutcome('defeat');
-        const winnerId = opponentPlayerRef.current.id;
-        const loserId = myPlayerRef.current.id;
-        sendDefeat(winnerId, loserId);
-
-        supabase
-          .from('players')
-          .update({
-            hp: 0,
-            status: 'critically_wounded',
-          })
-          .eq('id', loserId)
-          .then();
-
-        setTimeout(() => {
-          onPvPDefeat(opponentPlayerRef.current);
-        }, 1500);
-      }
+      receiveHit(payload.damage, payload.seq);
     },
     onReceiveHpSync: (payload) => {
-      if (payload.playerId === opponentPlayerRef.current.id) {
-        setOpponentHp(payload.hp);
-        opponentHpRef.current = payload.hp;
-        if (payload.hp <= 0 && duelOutcomeRef.current === 'ongoing') {
-          duelOutcomeRef.current = 'victory';
-          setDuelOutcome('victory');
-          soundEffects.playVictoryFanfare();
-          setTimeout(() => {
-            onPvPVictory(opponentPlayerRef.current);
-          }, 1800);
-        }
-      }
+      if (payload.playerId !== opponentPlayerRef.current.id) return;
+      if (duelOutcomeRef.current !== 'ongoing' || isResolvingRef.current) return;
+
+      // Si el rival acaba de entrar en el canal, los impactos anteriores no le llegaron
+      const ackSeq = payload.hello ? attackSeqRef.current : payload.ackSeq;
+      const { hp, pending } = reconcileOpponentHp(payload.hp, ackSeq, pendingHitsRef.current);
+      pendingHitsRef.current = pending;
+      setOpponentHp(hp);
+      opponentHpRef.current = hp;
+      onOpponentDamaged?.(hp);
+
+      if (payload.hello) sendMyHp();
+      if (hp <= 0) finishOpponent();
     },
     onOpponentDefeated: (payload) => {
-      if (payload.winnerId === myPlayerRef.current.id) {
-        setOpponentHp(0);
-        opponentHpRef.current = 0;
-        if (duelOutcomeRef.current === 'ongoing') {
-          duelOutcomeRef.current = 'victory';
-          setDuelOutcome('victory');
-          soundEffects.playVictoryFanfare();
-          soundEffects.vibrate([150, 100, 200]);
-          setTimeout(() => {
-            onPvPVictory(opponentPlayerRef.current);
-          }, 1800);
-        }
+      if (payload.loserId === opponentPlayerRef.current.id) {
+        declareVictory();
+      } else if (payload.loserId === myPlayerRef.current.id) {
+        declareDefeat();
       }
     },
     onOpponentFlee: () => {
@@ -262,6 +241,76 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
       }
     },
   });
+
+  const sendMyHp = (hello = false) => {
+    const me = myPlayerRef.current;
+    const maxHp = me.maxHp || (me.role === 'tank' ? 450 : 300);
+    sendHpSync(myHpRef.current, maxHp, lastReceivedSeqRef.current, hello);
+  };
+
+  // El rival ha llegado a 0 HP: la base de datos registra su derrota y decide el ganador
+  // si los dos nos abatimos a la vez.
+  const finishOpponent = async () => {
+    if (isResolvingRef.current || duelOutcomeRef.current !== 'ongoing') return;
+    isResolvingRef.current = true;
+    const winnerId = myPlayerRef.current.id;
+    const loserId = opponentPlayerRef.current.id;
+
+    const result = await resolvePvPDuel(loserId);
+    // El rival pudo confirmar su propia derrota, o huir, mientras se esperaba la respuesta
+    if (duelOutcomeRef.current !== 'ongoing') return;
+
+    if (result === 'lost') {
+      declareDefeat();
+    } else {
+      // Con 'error' (sin red) se mantiene el resultado local y se avisa igualmente al rival
+      sendDefeat(winnerId, loserId);
+      declareVictory();
+    }
+  };
+
+  // Aplica un impacto propio solo si ha podido enviarse; devuelve false si no hay canal.
+  const strikeOpponent = (damage: number, send: (seq: number) => boolean): boolean => {
+    const seq = attackSeqRef.current + 1;
+    if (!send(seq)) return false;
+    attackSeqRef.current = seq;
+    pendingHitsRef.current.push({ seq, damage });
+
+    const nextOpponentHp = Math.max(0, opponentHpRef.current - damage);
+    setOpponentHp(nextOpponentHp);
+    opponentHpRef.current = nextOpponentHp;
+    onOpponentDamaged?.(nextOpponentHp);
+    if (nextOpponentHp <= 0) finishOpponent();
+    return true;
+  };
+
+  // Ataque de mascota siempre con el estado actual, sin reiniciar sus temporizadores en cada render
+  const petStrike = (pet: Pet) => {
+    if (!isDuelLive()) return;
+    const icon = pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
+    if (!strikeOpponent(pet.damage, (seq) => sendPetAttack(pet.damage, pet.id, pet.name, icon, seq))) return;
+    const label = `${pet.name}: -${pet.damage} HP`;
+    showDamageNumber({ icon, label, text: `🐾 ${label}`, isCrit: false, isPet: true, isIncoming: false });
+  };
+  const isMyPlayerDowned = myPlayer.status === 'critically_wounded';
+  const isOpponentDowned = opponentPlayer.status === 'critically_wounded';
+
+  // Me abatieron durante un corte de red: la app lo ha leído de la base de datos
+  useEffect(() => {
+    if (isOpen && isMyPlayerDowned) declareDefeat();
+  }, [isOpen, isMyPlayerDowned]);
+
+  // El rival ya estaba abatido al abrirse la arena: no hay duelo posible
+  useEffect(() => {
+    if (!isOpen || !isOpponentDowned) return;
+    const timer = setTimeout(() => {
+      if (duelOutcomeRef.current === 'ongoing' && !isResolvingRef.current) onClose();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [isOpen, isOpponentDowned]);
+
+  const petStrikeRef = useRef(petStrike);
+  petStrikeRef.current = petStrike;
 
   const getRoleAvatar = (role?: string) => {
     switch (role) {
@@ -283,8 +332,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   // ==========================================
   // IMPACTO ACERTADO: DISPARO DIRECTO SOBRE EL RIVAL
   // ==========================================
-  const handleDirectTargetStrike = useCallback(() => {
-    if (!isOpen || duelOutcomeRef.current !== 'ongoing' || opponentHpRef.current <= 0 || myHpRef.current <= 0) return;
+  const handleDirectTargetStrike = () => {
+    if (!isDuelLive()) return;
 
     const now = Date.now();
     const fireInterval = equippedWeapon.cadenceMs || equippedWeapon.fireRateMs || 400;
@@ -294,6 +343,12 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     }
 
     if (equippedWeapon.ammo !== -1 && equippedWeapon.ammo <= 0) {
+      soundEffects.vibrate(20);
+      return;
+    }
+
+    const dmg = effectiveDamage;
+    if (!strikeOpponent(dmg, (seq) => sendAttack(dmg, equippedWeapon.id, seq))) {
       soundEffects.vibrate(20);
       return;
     }
@@ -313,54 +368,14 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     soundEffects.playGunshot(soundType);
     soundEffects.vibrate(50);
 
-    const dmg = effectiveDamage;
-    const nextOpponentHp = Math.max(0, opponentHpRef.current - dmg);
-    setOpponentHp(nextOpponentHp);
-    opponentHpRef.current = nextOpponentHp;
-
     // Daño flotante saliente
-    const numId = Date.now() + Math.random();
-    setDamageNumbers((prev) => [
-      ...prev,
-      { id: numId, label: `-${dmg}`, text: `-${dmg}`, isCrit: dmg > 25, isIncoming: false },
-    ]);
-    setTimeout(() => {
-      setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-    }, 900);
-
-    // Emitir por Realtime
-    sendAttack(dmg, equippedWeapon.id);
-    onOpponentDamaged?.(nextOpponentHp);
-
-    if (nextOpponentHp <= 0) {
-      duelOutcomeRef.current = 'victory';
-      setDuelOutcome('victory');
-      const winnerId = myPlayerRef.current.id;
-      const loserId = opponentPlayerRef.current.id;
-      sendDefeat(winnerId, loserId);
-
-      // Persistir de forma atómica en Supabase para el oponente derrotado
-      supabase
-        .from('players')
-        .update({
-          hp: 0,
-          status: 'critically_wounded',
-        })
-        .eq('id', loserId)
-        .then();
-
-      soundEffects.playVictoryFanfare();
-      soundEffects.vibrate([150, 100, 200]);
-      setTimeout(() => {
-        onPvPVictory(opponentPlayerRef.current);
-      }, 1800);
-    }
+    showDamageNumber({ label: `-${dmg}`, text: `-${dmg}`, isCrit: dmg > 25, isIncoming: false });
 
     setTimeout(() => {
       setIsAttacking(false);
       setCardHitAnim(false);
     }, 200);
-  }, [isOpen, equippedWeapon, effectiveDamage, triggerHitReaction, sendAttack, onOpponentDamaged, sendDefeat, onPvPVictory]);
+  };
 
   // ==========================================
   // DISPARO FALLIDO: TOQUE EN EL ÁREA VACÍA DE LA ARENA PVP
@@ -422,71 +437,21 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
   // Ataque automático de mascotas activas
   useEffect(() => {
-    if (!isOpen || duelOutcomeRef.current !== 'ongoing' || opponentHpRef.current <= 0 || myHpRef.current <= 0) return;
+    if (!isOpen) return;
 
     const activePets = (myPlayer.pets || []).filter((p) => !p.isWounded && p.hp > 0);
-    if (activePets.length === 0) return;
-
-    const intervals = activePets.map((pet) => {
-      return setInterval(() => {
-        if (!isOpen || duelOutcomeRef.current !== 'ongoing' || opponentHpRef.current <= 0 || myHpRef.current <= 0) return;
-        const dmg = pet.damage;
-        const nextOpponentHp = Math.max(0, opponentHpRef.current - dmg);
-        setOpponentHp(nextOpponentHp);
-        opponentHpRef.current = nextOpponentHp;
-
-        // Daño flotante de mascota
-        const cleanIcon = pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
-        const numId = Date.now() + Math.random();
-        setDamageNumbers((prev) => [
-          ...prev,
-          {
-            id: numId,
-            icon: cleanIcon,
-            label: `${pet.name}: -${dmg} HP`,
-            text: `🐾 ${pet.name}: -${dmg} HP`,
-            isCrit: false,
-            isPet: true,
-            isIncoming: false,
-          },
-        ]);
-        setTimeout(() => {
-          setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-        }, 900);
-
-        sendPetAttack(dmg, pet.id, pet.name, cleanIcon);
-        onOpponentDamaged?.(nextOpponentHp);
-
-        if (nextOpponentHp <= 0) {
-          duelOutcomeRef.current = 'victory';
-          setDuelOutcome('victory');
-          const winnerId = myPlayerRef.current.id;
-          const loserId = opponentPlayerRef.current.id;
-          sendDefeat(winnerId, loserId);
-
-          supabase
-            .from('players')
-            .update({
-              hp: 0,
-              status: 'critically_wounded',
-            })
-            .eq('id', loserId)
-            .then();
-
-          soundEffects.playVictoryFanfare();
-          setTimeout(() => {
-            onPvPVictory(opponentPlayerRef.current);
-          }, 1800);
-        }
-      }, pet.attackIntervalMs || 2200);
-    });
+    const intervals = activePets.map((pet) =>
+      setInterval(() => petStrikeRef.current(pet), pet.attackIntervalMs || 2200)
+    );
 
     return () => {
       intervals.forEach((id) => clearInterval(id));
     };
-  }, [isOpen, myPlayer.pets, sendPetAttack, onOpponentDamaged, sendDefeat, onPvPVictory]);
+  }, [isOpen, combatId, myPlayer.pets]);
 
   const handleFlee = () => {
+    if (duelOutcomeRef.current !== 'ongoing' || isResolvingRef.current) return;
+    duelOutcomeRef.current = 'fled';
     sendFlee();
     setDuelOutcome('fled');
     soundEffects.vibrate(100);
@@ -716,7 +681,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                 <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border border-red-500/30 bg-slate-950/85 shadow-md text-[10px] sm:text-[11px] font-mono font-bold tracking-wider text-red-300 uppercase max-w-full truncate animate-pulse">
                   <Target className="w-3.5 h-3.5 text-red-400 shrink-0" />
                   <span className="truncate">
-                    {attackCooldown > 0 ? 'RECARGANDO ARMA...' : 'TOCA AL RIVAL PARA DISPARAR'}
+                    {!isConnected ? 'CONECTANDO CON EL RIVAL...' : attackCooldown > 0 ? 'RECARGANDO ARMA...' : 'TOCA AL RIVAL PARA DISPARAR'}
                   </span>
                 </span>
               </div>

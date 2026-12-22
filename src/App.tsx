@@ -413,7 +413,7 @@ export const App: React.FC = () => {
     async (player: Player, immediate = false) => {
       if (!player || !player.id) return;
 
-      const doSync = async () => {
+      const doSync = async (player: Player) => {
         try {
           const updatePayload: Record<string, any> = {
             lat: player.lat,
@@ -443,7 +443,7 @@ export const App: React.FC = () => {
           dbSyncTimeoutRef.current = null;
         }
         lastDbSyncTimeRef.current = Date.now();
-        await doSync();
+        await doSync(player);
         return;
       }
 
@@ -454,14 +454,15 @@ export const App: React.FC = () => {
           clearTimeout(dbSyncTimeoutRef.current);
           dbSyncTimeoutRef.current = null;
         }
-        doSync();
+        doSync(player);
       } else {
         if (!dbSyncTimeoutRef.current) {
           dbSyncTimeoutRef.current = setTimeout(() => {
             dbSyncTimeoutRef.current = null;
             lastDbSyncTimeRef.current = Date.now();
+            // Estado actual, no el de cuando se programó: podría revivir a un jugador ya abatido
             if (myPlayerRef.current) {
-              doSync();
+              doSync(myPlayerRef.current);
             }
           }, 2000);
         }
@@ -469,6 +470,20 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  // Última derrota en duelo registrada en la base de datos que este cliente ya ha aplicado
+  const lastPvPDownedAtRef = useRef<string | null>(null);
+
+  // El jugador local cae en un duelo PvP: 0 HP, herido grave y guardado inmediato
+  const markMyselfDowned = useCallback(() => {
+    const me = myPlayerRef.current;
+    if (!me) return;
+    const downed = { hp: 0, isAlive: true, isCriticallyWounded: true, status: 'critically_wounded' as PlayerStatus };
+    myPlayerRef.current = { ...me, ...downed };
+    setMyPlayer((prev) => (prev ? { ...prev, ...downed } : null));
+    setPlayers((prev) => prev.map((p) => (p.id === me.id ? { ...p, ...downed } : p)));
+    syncPlayerToSupabase(myPlayerRef.current, true);
+  }, [syncPlayerToSupabase]);
 
   const syncRoomEntitiesToSupabase = useCallback(
     async (
@@ -1803,11 +1818,16 @@ export const App: React.FC = () => {
         );
 
         if (myPlayerRef.current?.id === loserId) {
-          setMyPlayer((prev) =>
-            prev
-              ? { ...prev, hp: 0, isCriticallyWounded: true, status: 'critically_wounded' }
-              : null
-          );
+          markMyselfDowned();
+          // Si el canal del duelo falló, la arena seguiría abierta contra un duelo ya perdido
+          if (pvpOpponentPlayerIdRef.current === winnerId) {
+            setIsPvPModalOpen(false);
+            isPvPModalOpenRef.current = false;
+            setPvpCombatId(null);
+            pvpCombatIdRef.current = null;
+            setPvpOpponentPlayerId(null);
+            pvpOpponentPlayerIdRef.current = null;
+          }
         }
 
         // Si el usuario local estaba combatiendo contra este rival, cerrar la arena y declarar victoria de duelo
@@ -2220,6 +2240,73 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!room?.id) return;
 
+    // Recargar lista de jugadores cuando alguien se une o actualiza, y al (re)conectar el canal
+    const reloadPlayers = async () => {
+      const { data } = await (supabase.from('players') as any)
+        .select('*')
+        .eq('game_id', room.id);
+      if (data) {
+        // Derrota en duelo registrada por el rival cuyo aviso en tiempo real no llegó
+        const myRow = (data as any[]).find((d) => d.id === myPlayerRef.current?.id);
+        if (myRow?.pvp_downed_at && myRow.pvp_downed_at !== lastPvPDownedAtRef.current) {
+          lastPvPDownedAtRef.current = myRow.pvp_downed_at;
+          if (myPlayerRef.current?.status !== 'critically_wounded') {
+            markMyselfDowned();
+            addLog('Has caído en duelo. Corre al Hospital para reanimarte.', 'warning');
+          }
+        }
+        setPlayers((prev) =>
+          (data as any[]).map((d) => {
+            if (myPlayerRef.current && (d.id === myPlayerRef.current.id || d.user_id === myPlayerRef.current.userId)) {
+              return myPlayerRef.current;
+            }
+            const existing = prev.find(
+              (p) => p.id === d.id || (d.user_id && p.userId === d.user_id)
+            );
+            const teammateRole = (d.role as PlayerRole) || existing?.role || 'medic';
+            const dbStatus = (d.status as PlayerStatus) || (d.hp <= 0 ? 'critically_wounded' : 'active');
+            const isHealedInDb = dbStatus === 'active' && d.hp > 1;
+            // La base de datos manda: un aviso atrasado del propio jugador podría darlo aún por sano
+            const isDownedInDb = dbStatus === 'critically_wounded';
+            const teammateStatus = isHealedInDb ? 'active' : isDownedInDb ? dbStatus : (existing?.status || dbStatus);
+            const teammateHp = isHealedInDb
+              ? Math.max(existing?.hp || 0, d.hp)
+              : isDownedInDb
+              ? d.hp
+              : (existing ? existing.hp : d.hp);
+            const teammateCriticallyWounded = isHealedInDb
+              ? false
+              : isDownedInDb || (existing?.isCriticallyWounded ?? (teammateStatus === 'critically_wounded' || teammateHp <= 1));
+            return {
+              id: d.id,
+              userId: d.user_id,
+              gameId: d.game_id,
+              nickname: d.nickname,
+              role: teammateRole,
+              hp: teammateHp,
+              maxHp: d.max_hp,
+              isAlive: existing ? existing.isAlive : d.is_alive,
+              status: teammateStatus,
+              isCriticallyWounded: teammateCriticallyWounded,
+              lat: existing?.lat ?? d.lat ?? room.centerLat,
+              lng: existing?.lng ?? d.lng ?? room.centerLng,
+              damageDealt: existing ? existing.damageDealt : d.damage_dealt,
+              revivesDone: existing ? existing.revivesDone : d.revives_done,
+              cratesOpened: existing ? existing.cratesOpened : d.crates_opened,
+              monsterKills: existing ? existing.monsterKills : d.monster_kills,
+              chestsOpened: d.chests_opened ?? existing?.chestsOpened ?? existing?.chests_opened ?? 0,
+              chests_opened: d.chests_opened ?? existing?.chests_opened ?? existing?.chestsOpened ?? 0,
+              isHost: d.user_id === (roomRef.current?.hostId || room.hostId),
+              pets: existing?.pets ?? d.pets ?? [],
+              inventory: existing?.inventory ?? d.inventory ?? [],
+              equippedWeapon: existing?.equippedWeapon,
+              equippedItemId: existing?.equippedItemId,
+            };
+          })
+        );
+      }
+    };
+
     const channel = supabase
       .channel(`db_sync:${room.id}`)
       .on(
@@ -2320,59 +2407,14 @@ export const App: React.FC = () => {
       .on(
         'postgres_changes',
         { event: '*', schema: supabaseSchema, table: 'players', filter: `game_id=eq.${room.id}` },
-        async () => {
-          // Recargar lista de jugadores cuando alguien se une o actualiza
-          const { data } = await (supabase.from('players') as any)
-            .select('*')
-            .eq('game_id', room.id);
-          if (data) {
-            setPlayers((prev) =>
-              (data as any[]).map((d) => {
-                if (myPlayerRef.current && (d.id === myPlayerRef.current.id || d.user_id === myPlayerRef.current.userId)) {
-                  return myPlayerRef.current;
-                }
-                const existing = prev.find(
-                  (p) => p.id === d.id || (d.user_id && p.userId === d.user_id)
-                );
-                const teammateRole = (d.role as PlayerRole) || existing?.role || 'medic';
-                const dbStatus = (d.status as PlayerStatus) || (d.hp <= 0 ? 'critically_wounded' : 'active');
-                const isHealedInDb = dbStatus === 'active' && d.hp > 1;
-                const teammateStatus = isHealedInDb ? 'active' : (existing?.status || dbStatus);
-                const teammateHp = isHealedInDb ? Math.max(existing?.hp || 0, d.hp) : (existing ? existing.hp : d.hp);
-                const teammateCriticallyWounded = isHealedInDb
-                  ? false
-                  : (existing?.isCriticallyWounded ?? (teammateStatus === 'critically_wounded' || teammateHp <= 1));
-                return {
-                  id: d.id,
-                  userId: d.user_id,
-                  gameId: d.game_id,
-                  nickname: d.nickname,
-                  role: teammateRole,
-                  hp: teammateHp,
-                  maxHp: d.max_hp,
-                  isAlive: existing ? existing.isAlive : d.is_alive,
-                  status: teammateStatus,
-                  isCriticallyWounded: teammateCriticallyWounded,
-                  lat: existing?.lat ?? d.lat ?? room.centerLat,
-                  lng: existing?.lng ?? d.lng ?? room.centerLng,
-                  damageDealt: existing ? existing.damageDealt : d.damage_dealt,
-                  revivesDone: existing ? existing.revivesDone : d.revives_done,
-                  cratesOpened: existing ? existing.cratesOpened : d.crates_opened,
-                  monsterKills: existing ? existing.monsterKills : d.monster_kills,
-                  chestsOpened: d.chests_opened ?? existing?.chestsOpened ?? existing?.chests_opened ?? 0,
-                  chests_opened: d.chests_opened ?? existing?.chests_opened ?? existing?.chestsOpened ?? 0,
-                  isHost: d.user_id === (roomRef.current?.hostId || room.hostId),
-                  pets: existing?.pets ?? d.pets ?? [],
-                  inventory: existing?.inventory ?? d.inventory ?? [],
-                  equippedWeapon: existing?.equippedWeapon,
-                  equippedItemId: existing?.equippedItemId,
-                };
-              })
-            );
-          }
+        () => {
+          reloadPlayers();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        // Lo ocurrido durante un corte de red no se reenvía: hay que releerlo
+        if (status === 'SUBSCRIBED') reloadPlayers();
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -3087,17 +3129,7 @@ export const App: React.FC = () => {
         loserId: opponent.id,
       });
 
-      // 3. Persistir de forma atómica en Supabase
-      if (roomRef.current?.id && opponent.id) {
-        supabase
-          .from('players')
-          .update({
-            hp: 0,
-            status: 'critically_wounded',
-          })
-          .eq('id', opponent.id)
-          .then();
-      }
+      // La derrota ya quedó guardada en Supabase por la RPC resolve_pvp_duel (PvPArena)
 
       soundEffects.playVictoryFanfare();
       addLog(`¡Victoria en duelo táctico! Has neutralizado a ${opponent.nickname}.`, 'combat');
@@ -3142,29 +3174,7 @@ export const App: React.FC = () => {
       setQueuedMonster(null);
 
       // El perdedor queda abatido con 0 HP y estado críticamente herido
-      setMyPlayer((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          hp: 0,
-          isAlive: true,
-          isCriticallyWounded: true,
-          status: 'critically_wounded',
-        };
-      });
-      if (myPlayerRef.current) {
-        myPlayerRef.current.hp = 0;
-        myPlayerRef.current.isCriticallyWounded = true;
-        myPlayerRef.current.status = 'critically_wounded';
-      }
-
-      setPlayers((prev) =>
-        prev.map((p) =>
-          p.id === myPlayerRef.current?.id
-            ? { ...p, hp: 0, isCriticallyWounded: true, status: 'critically_wounded' }
-            : p
-        )
-      );
+      markMyselfDowned();
 
       // Difundir broadcast de derrota a toda la sala
       realtimeRef.current.broadcastPvPPlayerDefeated({
@@ -3172,15 +3182,9 @@ export const App: React.FC = () => {
         loserId: myPlayerRef.current?.id || '',
       });
 
-      if (room?.id && myPlayerRef.current?.id) {
-        (supabase.from('players') as any)
-          .update({ hp: 0, status: 'critically_wounded' })
-          .eq('id', myPlayerRef.current.id);
-      }
-
       addLog(`Has caído en duelo ante ${opponent.nickname}. Corre al Hospital para reanimarte.`, 'warning');
     },
-    [room?.id, addLog]
+    [markMyselfDowned, addLog]
   );
 
   const handlePvPFlee = useCallback(() => {
@@ -5448,9 +5452,12 @@ export const App: React.FC = () => {
     }
 
     // Recuperar salud y estado crítico (con escalado a la nueva escala de 300 HP base)
-    const rawHp = localSnapshot?.hp ?? playerData.hp;
+    // Si un rival lo abatió mientras estaba desconectado, la copia local aún lo da por sano
+    const isDownedInDb = (playerData.status as PlayerStatus) === 'critically_wounded';
+    lastPvPDownedAtRef.current = playerData.pvp_downed_at ?? null;
+    const rawHp = isDownedInDb ? playerData.hp : localSnapshot?.hp ?? playerData.hp;
     const isWoundedState =
-      (playerData.status as PlayerStatus) === 'critically_wounded' ||
+      isDownedInDb ||
       (rawHp != null && rawHp <= 1) ||
       localSnapshot?.isCriticallyWounded;
     const wasFullHealth =
@@ -5463,11 +5470,11 @@ export const App: React.FC = () => {
       ? finalMaxHp
       : Math.min(finalMaxHp, rawHp ?? finalMaxHp);
     const restoredStatus: PlayerStatus =
-      localSnapshot?.status ||
+      (isDownedInDb ? 'critically_wounded' : localSnapshot?.status) ||
       (playerData.status as PlayerStatus) ||
       (restoredHp <= 0 ? 'critically_wounded' : 'active');
     const restoredIsCriticallyWounded: boolean =
-      localSnapshot?.isCriticallyWounded ??
+      (isDownedInDb || localSnapshot?.isCriticallyWounded) ??
       (restoredStatus === 'critically_wounded' || restoredHp <= 0);
 
     // Recuperar arma equipada
@@ -6271,17 +6278,17 @@ export const App: React.FC = () => {
           queuedMonster={queuedMonster}
           isRoleSkillActive={isRoleSkillActive}
           onPlayerDamaged={(newHp) => {
-            setMyPlayer((prev) => (prev ? { ...prev, hp: newHp } : null));
-            if (myPlayerRef.current) {
-              myPlayerRef.current.hp = newHp;
+            if (newHp <= 0) {
+              markMyselfDowned();
+              return;
             }
+            setMyPlayer((prev) => (prev ? { ...prev, hp: newHp } : null));
             setPlayers((prev) =>
               prev.map((p) => (p.id === myPlayer.id ? { ...p, hp: newHp } : p))
             );
-            if (room?.id) {
-              (supabase.from('players') as any)
-                .update({ hp: newHp })
-                .eq('id', myPlayer.id);
+            if (myPlayerRef.current) {
+              myPlayerRef.current.hp = newHp;
+              syncPlayerToSupabase(myPlayerRef.current);
             }
           }}
           onOpponentDamaged={(newHp) => {
@@ -6295,6 +6302,10 @@ export const App: React.FC = () => {
           onClose={() => {
             setIsPvPModalOpen(false);
             isPvPModalOpenRef.current = false;
+            // El rival ha huido: respetar su inmunidad en vez de reabrir el duelo al instante
+            const truceEnd = Date.now() + 8000;
+            setFleeImmunityUntil(truceEnd);
+            fleeImmunityUntilRef.current = truceEnd;
           }}
         />
       )}

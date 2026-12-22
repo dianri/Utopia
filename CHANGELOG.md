@@ -8,6 +8,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.1.5 · Duelos entre jugadores (`src/components/Combat/PvPArena.tsx`, `src/hooks/usePvPCombat.ts`, `src/services/pvpSync.ts`, `src/App.tsx`):**
+  - La derrota del rival se guarda con la RPC `resolve_pvp_duel`; antes RLS la descartaba sin error. Si ambos se abaten a la vez, solo gana uno.
+  - La vida perdida en un duelo se guarda (la consulta no llegaba a enviarse) y un guardado atrasado ya no revive a un jugador abatido.
+  - Cada impacto se confirma: si uno se pierde, la barra del rival se corrige. Sin canal conectado no se puede disparar.
+  - La arena ya no se reinicia con cada impacto, lo que borraba la pantalla de victoria o derrota, y las mascotas atacan a su ritmo.
+  - Quien es abatido sin conexión lo descubre al volver o al recargar, y la arena se cierra si el rival ya estaba caído.
+  - Al huir un jugador, su rival también respeta los 8 s de tregua; antes el duelo podía reabrirse al instante.
+- **v1.1.5 · Identidad al entrar (`src/lib/supabase.ts`):** pedir dos sesiones anónimas a la vez podía dejar al jugador con un id distinto al de su sesión, y no podía unirse a la sala.
 - **v1.1.4 · Secuencia de luces del cofre (`src/components/Chest/ChestLockModal.tsx`):** al pasar al segundo cerrojo de la fase 2, la última luz pulsada se quedaba encendida. Si la nueva secuencia empezaba por ese color, no se distinguía la primera luz.
 
 ### Changed
@@ -32,6 +40,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.1 · Errores de RPC silenciados (`src/App.tsx`):** `supabase.rpc()` no lanza excepciones, así que los `try/catch` nunca veían los fallos. Ahora se comprueba `error` y se eliminan los planes B que escribían directamente en `games`. Iniciar partida avisa si falla.
 
 ### Database
+- **`20261222013437_add_resolve_pvp_duel`** (aplicada en `staging`; pendiente en `public`): columna `players.pvp_downed_at` y función `resolve_pvp_duel`.
 - **`20261221013744_secure_games_and_cleanup`** y **`20261221013913_fix_record_match_stats`** (aplicadas en `staging`; pendientes en `public`). Sustituyen a `20261026040000_cleanup_stale_games.sql`, que nunca se aplicó y **no debe aplicarse** (borraba partidas terminadas y, por el `ON DELETE CASCADE`, la clasificación).
 
 ### Added

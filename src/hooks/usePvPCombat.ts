@@ -11,6 +11,7 @@ export interface PvPPetAttackPayload {
   petName: string;
   petIcon: string;
   damage: number;
+  seq?: number;
   timestamp: number;
 }
 
@@ -18,6 +19,10 @@ export interface PvPHpSyncPayload {
   playerId: string;
   hp: number;
   maxHp: number;
+  /** Último impacto recibido por quien envía su salud. */
+  ackSeq: number;
+  /** true al entrar en el canal: pide al rival que responda con la suya. */
+  hello?: boolean;
 }
 
 export interface PvPDefeatPayload {
@@ -39,6 +44,8 @@ interface UsePvPCombatOptions {
   onReceiveHpSync?: (payload: PvPHpSyncPayload) => void;
   onOpponentDefeated?: (payload: PvPDefeatPayload) => void;
   onOpponentFlee?: (payload: PvPFleePayload) => void;
+  /** El canal del duelo está listo (también tras una reconexión). */
+  onConnected?: () => void;
 }
 
 export function usePvPCombat({
@@ -50,6 +57,7 @@ export function usePvPCombat({
   onReceiveHpSync,
   onOpponentDefeated,
   onOpponentFlee,
+  onConnected,
 }: UsePvPCombatOptions) {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const isSubscribedRef = useRef<boolean>(false);
@@ -61,6 +69,7 @@ export function usePvPCombat({
     onReceiveHpSync,
     onOpponentDefeated,
     onOpponentFlee,
+    onConnected,
   });
 
   callbacksRef.current = {
@@ -69,6 +78,7 @@ export function usePvPCombat({
     onReceiveHpSync,
     onOpponentDefeated,
     onOpponentFlee,
+    onConnected,
   };
 
   useEffect(() => {
@@ -129,6 +139,7 @@ export function usePvPCombat({
       if (status === 'SUBSCRIBED') {
         isSubscribedRef.current = true;
         setIsConnected(true);
+        callbacksRef.current.onConnected?.();
       } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
         isSubscribedRef.current = false;
         setIsConnected(false);
@@ -147,10 +158,10 @@ export function usePvPCombat({
     };
   }, [isOpen, combatId, myPlayerId]);
 
-  // Método de envío de ataque individual
+  // Método de envío de ataque individual. Devuelve false si el canal aún no está listo.
   const sendAttack = useCallback(
-    (damage: number, weaponId: string) => {
-      if (!channelRef.current || !isSubscribedRef.current) return;
+    (damage: number, weaponId: string, seq: number): boolean => {
+      if (!channelRef.current || !isSubscribedRef.current) return false;
       channelRef.current.send({
         type: 'broadcast',
         event: 'pvp_attack',
@@ -158,17 +169,19 @@ export function usePvPCombat({
           attackerId: myPlayerId,
           damage,
           weaponId,
+          seq,
           timestamp: Date.now(),
         },
       });
+      return true;
     },
     [myPlayerId]
   );
 
   // Método de ataque por mascota activa
   const sendPetAttack = useCallback(
-    (damage: number, petId: string, petName: string, petIcon: string) => {
-      if (!channelRef.current || !isSubscribedRef.current) return;
+    (damage: number, petId: string, petName: string, petIcon: string, seq: number): boolean => {
+      if (!channelRef.current || !isSubscribedRef.current) return false;
       channelRef.current.send({
         type: 'broadcast',
         event: 'pvp_pet_attack',
@@ -178,16 +191,18 @@ export function usePvPCombat({
           petName,
           petIcon,
           damage,
+          seq,
           timestamp: Date.now(),
         },
       });
+      return true;
     },
     [myPlayerId]
   );
 
   // Sincronizar HP actual
   const sendHpSync = useCallback(
-    (hp: number, maxHp: number) => {
+    (hp: number, maxHp: number, ackSeq: number, hello = false) => {
       if (!channelRef.current || !isSubscribedRef.current) return;
       channelRef.current.send({
         type: 'broadcast',
@@ -196,6 +211,8 @@ export function usePvPCombat({
           playerId: myPlayerId,
           hp,
           maxHp,
+          ackSeq,
+          hello,
         },
       });
     },
