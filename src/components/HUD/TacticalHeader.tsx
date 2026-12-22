@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Player, Monster, PlayerRole } from '../../types/game';
 import {
   Volume2,
@@ -26,6 +27,8 @@ interface TacticalHeaderProps {
   distToMonster: number;
   onCancelGame?: () => void;
   onLeaveGame?: () => void;
+  /** Avisos de la partida. Se apilan debajo de las barras, así que ninguno puede tapar a otro. */
+  children?: React.ReactNode;
 }
 
 export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
@@ -40,6 +43,7 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
   distToMonster,
   onCancelGame,
   onLeaveGame,
+  children,
 }) => {
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
@@ -116,14 +120,14 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
         )}
 
         {/* FILA SUPERIOR: SALA, ROL, SIGILO Y CONECTADOS */}
-        <div className="flex items-center justify-between bg-hud-dark/90 border border-hud-border/80 backdrop-blur-md px-3 py-1.5 rounded-lg shadow-xl pointer-events-auto">
+        <div className="flex items-center justify-between gap-2 bg-hud-dark/90 border border-hud-border/80 backdrop-blur-md px-2 min-[400px]:px-3 py-1.5 rounded-lg shadow-xl pointer-events-auto">
           {/* CÓDIGO DE SALA Y VIVOS */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-3 shrink-0">
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-[10px] uppercase font-mono text-hud-muted tracking-wider">
+              <span className="hidden min-[480px]:inline text-[10px] uppercase font-mono text-hud-muted tracking-wider">
                 SALA
               </span>
-              <span className="text-sm font-black font-mono text-hud-cyan tracking-widest bg-hud-cyan/10 border border-hud-cyan/30 px-1.5 py-0.2 rounded">
+              <span className="text-sm font-black font-mono text-hud-cyan tracking-wide min-[400px]:tracking-widest bg-hud-cyan/10 border border-hud-cyan/30 px-1.5 py-0.2 rounded">
                 {roomCode}
               </span>
             </div>
@@ -161,7 +165,7 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
           </div>
 
           {/* ROL DEL JUGADOR */}
-          <div className={`px-2 py-0.5 rounded text-[11px] font-black tracking-wider border shrink-0 ${roleColors[myPlayer.role]}`}>
+          <div className={`px-1.5 min-[400px]:px-2 py-0.5 rounded text-[10px] min-[400px]:text-[11px] font-black tracking-normal min-[400px]:tracking-wider border min-w-0 truncate ${roleColors[myPlayer.role]}`}>
             {roleLabels[myPlayer.role]}
           </div>
 
@@ -211,7 +215,7 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
             </span>
           </div>
 
-          <div className="flex-1 h-3 bg-gray-900 border border-gray-700/80 rounded-full overflow-hidden relative">
+          <div className="flex-1 h-3.5 bg-gray-900 border border-gray-700/80 rounded-full overflow-hidden relative">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
                 myPlayer.isAlive
@@ -223,52 +227,58 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
               style={{ width: `${hpPercent}%` }}
             />
             {hpPercent < 30 && myPlayer.isAlive && (
-              <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black tracking-widest text-white uppercase drop-shadow animate-ping">
+              <span className="absolute inset-0 flex items-center justify-center text-[9px] leading-none font-black tracking-widest text-white uppercase drop-shadow animate-pulse">
                 CRÍTICO
               </span>
             )}
           </div>
         </div>
 
-        {/* ALERTA DE PROXIMIDAD DEL MONSTRUO */}
-        {distToMonster <= 100 && monster.state !== 'dead' && (
-          <div
-            className={`border backdrop-blur-md px-3 py-1 rounded-lg shadow-xl flex items-center justify-between pointer-events-auto transition-all ${
-              distToMonster <= 30
-                ? 'bg-red-950/80 border-red-500 text-red-200 animate-pulse'
-                : 'bg-hud-dark/90 border-purple-500/50 text-purple-200'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <Skull className={`w-4 h-4 ${distToMonster <= 30 ? 'text-red-400 animate-bounce' : 'text-purple-400'}`} />
-              <span className="text-xs font-mono font-black uppercase tracking-wider">
-                {distToMonster <= 30 ? '¡PELIGRO INMEDIATO!' : 'Monstruo detectado'}
-              </span>
+        {/* AVISOS: una sola columna, en el orden en que deben leerse */}
+        <div className="hud-alerts w-full max-w-md mx-auto flex flex-col gap-1.5">
+          {/* ALERTA DE PROXIMIDAD DEL MONSTRUO */}
+          {distToMonster <= 100 && monster.state !== 'dead' && (
+            <div
+              className={`border backdrop-blur-md px-3 py-1 rounded-lg shadow-xl flex items-center justify-between pointer-events-auto transition-all ${
+                distToMonster <= 30
+                  ? 'bg-red-950/80 border-red-500 text-red-200 animate-pulse'
+                  : 'bg-hud-dark/90 border-purple-500/50 text-purple-200'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Skull className={`w-4 h-4 ${distToMonster <= 30 ? 'text-red-400 animate-bounce' : 'text-purple-400'}`} />
+                <span className="text-xs font-mono font-black uppercase tracking-wider">
+                  {distToMonster <= 30 ? '¡PELIGRO INMEDIATO!' : 'Monstruo detectado'}
+                </span>
+              </div>
+              <div className="text-xs font-mono font-bold">
+                {Math.round(distToMonster)} m
+              </div>
             </div>
-            <div className="text-xs font-mono font-bold">
-              {Math.round(distToMonster)} m
-            </div>
-          </div>
-        )}
+          )}
 
-        {/* BANNER RADAR ACTIVO */}
-        {isRadarActive && (
-          <div className="bg-hud-cyan/20 border border-hud-cyan backdrop-blur-md px-3 py-1 rounded-lg shadow-lg shadow-hud-cyan/20 flex items-center justify-between text-hud-cyan pointer-events-auto animate-pulse">
-            <div className="flex items-center gap-2">
-              <Radio className="w-4 h-4 text-hud-cyan" />
-              <span className="text-xs font-mono font-black uppercase tracking-widest">
-                RADAR TÁCTICO ACTIVO
+          {/* BANNER RADAR ACTIVO */}
+          {isRadarActive && (
+            <div className="bg-cyan-950/90 border border-hud-cyan backdrop-blur-md px-3 py-1 rounded-lg shadow-lg shadow-hud-cyan/20 flex items-center justify-between text-hud-cyan pointer-events-auto animate-pulse">
+              <div className="flex items-center gap-2">
+                <Radio className="w-4 h-4 text-hud-cyan" />
+                <span className="text-xs font-mono font-black uppercase tracking-widest">
+                  RADAR TÁCTICO ACTIVO
+                </span>
+              </div>
+              <span className="text-xs font-mono font-black">
+                {radarTimeRemaining}s
               </span>
             </div>
-            <span className="text-xs font-mono font-black">
-              {radarTimeRemaining}s
-            </span>
-          </div>
-        )}
+          )}
+
+          {children}
+        </div>
       </div>
 
-      {/* MODAL DE CONFIRMACIÓN: CANCELAR O ABANDONAR OPERACIÓN */}
-      {showConfirmModal && (
+      {/* MODAL DE CONFIRMACIÓN: CANCELAR O ABANDONAR OPERACIÓN.
+          En <body>: dentro de la cabecera, la barra de acciones inferior quedaba por encima. */}
+      {showConfirmModal && createPortal(
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
           <div className="bg-hud-dark border border-hud-border/90 w-full max-w-md rounded-2xl shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-hud-border/70 pb-3">
@@ -320,7 +330,8 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </header>
   );

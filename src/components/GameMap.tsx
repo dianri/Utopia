@@ -577,6 +577,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
 
   // Refs para desacoplar arrastre de cámara (drag) de clic de movimiento (tap-to-move)
   const isDraggingRef = useRef<boolean>(false);
+  const pressedPointersRef = useRef<Set<number>>(new Set());
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const dragEndTimeRef = useRef<number>(0);
   const onMapClickRef = useRef(onMapClick);
@@ -1849,6 +1850,18 @@ const GameMapComponent: React.FC<GameMapProps> = ({
     };
     map.on('styledata', handleStyleData);
 
+    // Dedos (o ratón) apoyados en el mapa. Se sueltan en window y en captura para no perder ninguno.
+    const canvasContainer = map.getCanvasContainer();
+    const handlePointerDown = (e: PointerEvent) => {
+      pressedPointersRef.current.add(e.pointerId);
+    };
+    const handlePointerRelease = (e: PointerEvent) => {
+      pressedPointersRef.current.delete(e.pointerId);
+    };
+    canvasContainer.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('pointerup', handlePointerRelease, true);
+    window.addEventListener('pointercancel', handlePointerRelease, true);
+
     // Control de interacción de puntero y arrastre
     map.on('mousedown', (e) => {
       pointerDownPosRef.current = { x: e.point.x, y: e.point.y };
@@ -1958,6 +1971,10 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       map.off('render', handleRender);
       map.off('idle', handleIdle);
       map.off('styledata', handleStyleData);
+      canvasContainer.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('pointerup', handlePointerRelease, true);
+      window.removeEventListener('pointercancel', handlePointerRelease, true);
+      pressedPointersRef.current.clear();
       map.remove();
       mapRef.current = null;
       isMapLoadedRef.current = false;
@@ -1972,7 +1989,9 @@ const GameMapComponent: React.FC<GameMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoadedRef.current || !followPlayerRef.current) return;
-    if (isDraggingRef.current) return; // Nunca interrumpir el arrastre del usuario
+    // Nunca interrumpir el arrastre del usuario. Mover la cámara con un dedo apoyado anula su gesto,
+    // así que con el personaje andando no se podría arrastrar el mapa.
+    if (isDraggingRef.current || pressedPointersRef.current.size > 0) return;
 
     if (myPlayer.lat != null && myPlayer.lng != null) {
       if (lastCameraPosRef.current) {
@@ -2428,13 +2447,13 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           </div>
         `;
 
+        // Solo 'click': si se corta el 'touchend', MapLibre cree que el dedo sigue apoyado aquí y,
+        // en el siguiente toque, arrastra el mapa desde esta estructura hasta el punto tocado.
         const handleStructureTap = (ev: Event) => {
           ev.stopPropagation();
-          ev.preventDefault();
           onMapClickRef.current?.({ lat: structure.lat, lng: structure.lng });
         };
         el.addEventListener('click', handleStructureTap);
-        el.addEventListener('touchend', handleStructureTap, { passive: false });
 
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat([structure.lng, structure.lat])
@@ -2555,6 +2574,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           </div>
         `;
 
+        // Solo 'click', por el mismo motivo que en las estructuras
         const handleDroppedItemTap = (e: Event) => {
           e.stopPropagation();
           const myPos = {
@@ -2571,10 +2591,6 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         };
 
         el.addEventListener('click', handleDroppedItemTap);
-        el.addEventListener('touchend', (e) => {
-          e.stopPropagation();
-          handleDroppedItemTap(e);
-        }, { passive: true });
 
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat([dropped.lng, dropped.lat])
@@ -3460,59 +3476,55 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         />
       </svg>
 
-      {/* BOTÓN DE CENTRAR CÁMARA */}
-      <button
-        onClick={() => {
-          followPlayerRef.current = true;
-          setFollowPlayer(true);
-          if (mapRef.current && myPlayer.lat && myPlayer.lng) {
-            mapRef.current.flyTo({
-              center: [myPlayer.lng, myPlayer.lat],
-              zoom: 17,
-              duration: 800,
-            });
-          }
-        }}
-        className={`absolute bottom-28 right-4 z-20 p-2.5 rounded-full border shadow-xl backdrop-blur-md transition-all flex items-center justify-center ${
-          followPlayer
-            ? 'bg-hud-cyan/20 border-hud-cyan text-hud-cyan shadow-hud-cyan/30'
-            : 'bg-hud-card/80 border-hud-border text-hud-muted hover:text-white'
-        }`}
-        title="Centrar en mi posición"
-      >
-        <img src="/assets/icons/hud/hud-locate-center.png" alt="Centrar" className="w-6 h-6 object-contain" />
-      </button>
-
-      {/* CONTROLES TÁCTICOS SUPERIOR DERECHA (BRÚJULA + SELECTOR DE MAPA EN COLUMNA ORDENADA) */}
-      <div className="fixed top-20 right-4 z-30 flex flex-col items-center gap-3 pointer-events-auto">
-        {/* 1. Botón Circular Brújula / Norte */}
+      {/* BOTONES DEL MAPA: una columna sobre la barra de acciones, lejos de los avisos de arriba.
+          `fixed` y no `absolute`: en el móvil 100vh es más alto que la pantalla visible. */}
+      <div className="hud-map-controls fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0.5rem))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom,0.5rem))] z-40 flex flex-col items-center gap-2 pointer-events-auto">
         <button
           type="button"
           onClick={handleResetNorth}
-          className="w-10 h-10 rounded-full bg-slate-950/85 border-2 border-cyan-400 flex items-center justify-center p-1 text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
+          className="w-12 h-12 rounded-full bg-slate-950/85 border-2 border-cyan-400 flex items-center justify-center text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
           title="Orientar al Norte"
         >
-          <img src="/assets/icons/hud/hud-compass.png" alt="Norte" className="w-7 h-7 object-contain" />
+          <img src="/assets/icons/hud/hud-compass.png" alt="Norte" className="w-8 h-8 object-contain" />
         </button>
 
-        {/* 2. Botón Selector Satélite / Táctico */}
         <button
           type="button"
           onClick={handleToggleMapStyle}
-          className="px-3 py-1.5 rounded-lg bg-slate-950/85 border border-cyan-400/80 text-cyan-400 text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:bg-cyan-950/60 transition-all whitespace-nowrap active:scale-95 cursor-pointer"
+          className="w-12 h-12 rounded-xl bg-slate-950/85 border border-cyan-400/80 text-cyan-400 flex flex-col items-center justify-center shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
           title="Cambiar vista de mapa"
         >
-          {isSatelliteView ? (
-            <>
-              <img src="/assets/icons/hud/hud-map-tactical.png" alt="Táctico" className="w-5 h-5 object-contain" />
-              <span>TÁCTICO</span>
-            </>
-          ) : (
-            <>
-              <img src="/assets/icons/hud/hud-map-satellite.png" alt="Satélite" className="w-5 h-5 object-contain" />
-              <span>SATÉLITE</span>
-            </>
-          )}
+          <img
+            src={`/assets/icons/hud/${isSatelliteView ? 'hud-map-tactical' : 'hud-map-satellite'}.png`}
+            alt=""
+            className="w-5 h-5 object-contain"
+          />
+          <span className="text-[8px] font-mono font-bold tracking-tighter mt-0.5">
+            {isSatelliteView ? 'TÁCTICO' : 'SATÉLITE'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            followPlayerRef.current = true;
+            setFollowPlayer(true);
+            if (mapRef.current && myPlayer.lat && myPlayer.lng) {
+              mapRef.current.flyTo({
+                center: [myPlayer.lng, myPlayer.lat],
+                zoom: 17,
+                duration: 800,
+              });
+            }
+          }}
+          className={`w-12 h-12 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 flex items-center justify-center ${
+            followPlayer
+              ? 'bg-hud-cyan/20 border-hud-cyan text-hud-cyan shadow-hud-cyan/30'
+              : 'bg-hud-card/80 border-hud-border text-hud-muted hover:text-white'
+          }`}
+          title="Centrar en mi posición"
+        >
+          <img src="/assets/icons/hud/hud-locate-center.png" alt="Centrar" className="w-6 h-6 object-contain" />
         </button>
       </div>
     </div>
