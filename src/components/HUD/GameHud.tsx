@@ -10,10 +10,10 @@ import {
 } from '../../services/combatEngine';
 import { RoleSkillButton } from './RoleSkillButton';
 import { BackpackModal } from './BackpackModal';
-import { CriticallyWoundedOverlay } from './CriticallyWoundedOverlay';
+import { CriticallyWoundedAlert, CriticallyWoundedVignette } from './CriticallyWoundedOverlay';
 import { IndoorStatusBanner } from './IndoorStatusBanner';
 import { CombatLog } from './CombatLog';
-import { GhostOverlay } from './GhostOverlay';
+import { GhostBanner, GhostPingPanel, GhostVignette } from './GhostOverlay';
 import type { Game } from '../../hooks/game/useGame';
 import type { GameRoom, Player } from '../../types/game';
 
@@ -34,6 +34,7 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
     setIsHospitalModalOpen, cancelMovementRef, isOutOfPlayArea, outOfAreaMeters, fleeImmunityUntil,
     combatLogs, handleDismissLog, reviveProgress, revivingPlayerId, handleGhostPing,
   } = game;
+  const isWounded = Boolean(myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded');
 
   return (
     <>
@@ -53,67 +54,31 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
         distToMonster={distToMonster}
         onCancelGame={handleCancelGame}
         onLeaveGame={handleLeaveGame}
-      />
+      >
+        {!myPlayer.isAlive && (
+          <GhostBanner
+            reviveProgressSeconds={reviveProgress}
+            reviveRequiredSeconds={getReviveDurationSeconds(myPlayer.role)}
+            isBeingRevived={revivingPlayerId === myPlayer.id}
+            isMonsterNearby={distToMonster < 40}
+          />
+        )}
 
-      {/* BARRA DE ACCIONES INFERIOR ORGANIZADA (MOCHILA + ARMA + HABILIDAD/CURA) */}
-      <div className="hud-bottom-bar fixed bottom-4 left-3 right-3 flex items-center gap-2 z-50 pointer-events-none pb-[env(safe-area-inset-bottom,0.5rem)]">
-        <WeaponWheel
-          weapon={myPlayer.equippedWeapon || DEFAULT_WEAPONS_BY_ROLE[myPlayer.role]}
-          distToMonster={distToMonster}
-          isInRange={
-            distToMonster <=
-            ((myPlayer.equippedWeapon?.rangeMeters ?? 25) *
-              (isRoleSkillActive && myPlayer.role === 'marksman' ? 1.5 : 1))
-          }
-          isFiring={isFiringWeapon || isMapShooting}
-          isCriticallyWounded={myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded'}
-          backpackItemCount={myPlayer.inventory?.length ?? 2}
-          onOpenBackpack={() => setIsBackpackOpen(true)}
-          onAttack={manualAttack}
-        />
+        {isWounded && (
+          <CriticallyWoundedAlert
+            playerCoord={{
+              lat: myPlayer.lat ?? room.centerLat,
+              lng: myPlayer.lng ?? room.centerLng,
+            }}
+            hospital={nearestHospital || hospitalStructure}
+          />
+        )}
 
-        <RoleSkillButton
-          role={myPlayer.role}
-          cooldownRemaining={roleSkillCooldown}
-          isActive={isRoleSkillActive || isRadarActive}
-          onActivate={handleActivateRoleSkill}
-          isAlive={myPlayer.isAlive}
-          isCriticallyWounded={myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded'}
-        />
-      </div>
-
-      {/* MODAL DE MOCHILA E INVENTARIO */}
-      <BackpackModal
-        isOpen={isBackpackOpen}
-        onClose={() => setIsBackpackOpen(false)}
-        inventory={myPlayer.inventory || getDefaultInventoryForRole(myPlayer.role)}
-        pets={myPlayer.pets || []}
-        equippedItemId={myPlayer.equippedItemId || myPlayer.equippedWeapon?.id}
-        onEquipItem={handleEquipItem}
-        onDropItem={handleDropItem}
-        nearbyDroppedItems={nearbyDroppedItems}
-        onPickDroppedItem={handlePickDroppedItem}
-      />
-
-      {/* OVERLAY DE ESTADO HERIDO DE MUERTE (VIGNETTE ROJA Y BRÚJULA AL HOSPITAL) */}
-      {(myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded') && (
-        <CriticallyWoundedOverlay
-          playerCoord={{
-            lat: myPlayer.lat ?? room.centerLat,
-            lng: myPlayer.lng ?? room.centerLng,
-          }}
-          hospital={nearestHospital || hospitalStructure}
-        />
-      )}
-
-      {/* CONTENEDOR FLEXBOX VERTICAL PARA ALERTAS CENTRALES (Prioridad z-40, centro superior despejado) */}
-      <div className="fixed top-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-40 pointer-events-none w-full max-w-sm px-4">
         {/* BANNER DE ESTADO EN INTERIOR DE ESTRUCTURA (HOSPITAL O REFUGIO) */}
         {currentBuilding &&
           !isHospitalModalOpen &&
           !isCombatArenaOpen &&
-          (currentBuilding.type === 'shelter' ||
-            !(myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded')) && (
+          (currentBuilding.type === 'shelter' || !isWounded) && (
             <IndoorStatusBanner
               building={currentBuilding}
               isFullyHealed={isSquadFullyHealed}
@@ -132,7 +97,7 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
               <span className="font-bold text-red-400 block uppercase tracking-wider truncate">
                 Fuera de Operaciones
               </span>
-              <span className="text-[11px] leading-tight block text-red-200 truncate">
+              <span className="text-[11px] leading-tight block text-red-200">
                 Estás a <strong className="text-white">{outOfAreaMeters}m</strong> del perímetro.
                 {room.movementMode === 'gps'
                   ? ' Acércate a la zona para combatir.'
@@ -156,20 +121,57 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
             </span>
           </div>
         )}
+      </TacticalHeader>
+
+      {/* PARTE INFERIOR EN COLUMNA: MENSAJES, PINGS Y ACCIONES. mr-14 deja libre la columna de
+          botones del mapa (GameMap.tsx), que se apoya sobre la barra de acciones. */}
+      <div className="hud-bottom-bar fixed bottom-4 left-3 right-3 flex flex-col gap-3 z-50 pointer-events-none pb-[env(safe-area-inset-bottom,0.5rem)]">
+        {!isHospitalModalOpen && <CombatLog messages={combatLogs} onDismiss={handleDismissLog} />}
+        {!myPlayer.isAlive && <GhostPingPanel onSendPing={handleGhostPing} />}
+
+        {/* BARRA DE ACCIONES INFERIOR ORGANIZADA (MOCHILA + ARMA + HABILIDAD/CURA) */}
+        <div className="flex items-center gap-2">
+          <WeaponWheel
+            weapon={myPlayer.equippedWeapon || DEFAULT_WEAPONS_BY_ROLE[myPlayer.role]}
+            distToMonster={distToMonster}
+            isInRange={
+              distToMonster <=
+              ((myPlayer.equippedWeapon?.rangeMeters ?? 25) *
+                (isRoleSkillActive && myPlayer.role === 'marksman' ? 1.5 : 1))
+            }
+            isFiring={isFiringWeapon || isMapShooting}
+            isCriticallyWounded={isWounded}
+            backpackItemCount={myPlayer.inventory?.length ?? 2}
+            onOpenBackpack={() => setIsBackpackOpen(true)}
+            onAttack={manualAttack}
+          />
+
+          <RoleSkillButton
+            role={myPlayer.role}
+            cooldownRemaining={roleSkillCooldown}
+            isActive={isRoleSkillActive || isRadarActive}
+            onActivate={handleActivateRoleSkill}
+            isAlive={myPlayer.isAlive}
+            isCriticallyWounded={isWounded}
+          />
+        </div>
       </div>
 
-      {!isHospitalModalOpen && <CombatLog messages={combatLogs} onDismiss={handleDismissLog} />}
+      {/* MODAL DE MOCHILA E INVENTARIO */}
+      <BackpackModal
+        isOpen={isBackpackOpen}
+        onClose={() => setIsBackpackOpen(false)}
+        inventory={myPlayer.inventory || getDefaultInventoryForRole(myPlayer.role)}
+        pets={myPlayer.pets || []}
+        equippedItemId={myPlayer.equippedItemId || myPlayer.equippedWeapon?.id}
+        onEquipItem={handleEquipItem}
+        onDropItem={handleDropItem}
+        nearbyDroppedItems={nearbyDroppedItems}
+        onPickDroppedItem={handlePickDroppedItem}
+      />
 
-      {/* OVERLAY DE MODO FANTASMA CUANDO EL JUGADOR ESTÁ MUERTO */}
-      {!myPlayer.isAlive && (
-        <GhostOverlay
-          reviveProgressSeconds={reviveProgress}
-          reviveRequiredSeconds={getReviveDurationSeconds(myPlayer.role)}
-          isBeingRevived={revivingPlayerId === myPlayer.id}
-          isMonsterNearby={distToMonster < 40}
-          onSendPing={handleGhostPing}
-        />
-      )}
+      {isWounded && <CriticallyWoundedVignette />}
+      {!myPlayer.isAlive && <GhostVignette />}
     </>
   );
 };

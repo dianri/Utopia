@@ -53,7 +53,7 @@ export const CombatLog: React.FC<CombatLogProps> = ({ messages, onDismiss }) => 
   const visibleMessages = messages.slice(-2);
 
   return (
-    <div className="fixed bottom-32 left-2 sm:bottom-28 sm:left-4 z-40 pointer-events-none max-w-[calc(100vw-1rem)] sm:max-w-xs flex flex-col-reverse gap-1.5">
+    <div className="combat-log mr-14 self-start pointer-events-none max-w-[calc(100%-3.5rem)] sm:max-w-xs flex flex-col-reverse gap-1.5">
       {visibleMessages.map((msg) => {
         const isFading = fadingIds.has(msg.id);
         return (
