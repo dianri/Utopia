@@ -13,6 +13,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.2.4 · Iconos de los pings del modo fantasma (`public/assets/icons/hud/ping-*.png`, `scripts/extract_icons.py`):** PELIGRO salía sin icono, AYUDA mostraba el de peligro y BOTÍN el de ayuda. El script recortaba la última fila del atlas con un ancho menor que el real y los iconos quedaban corridos un puesto.
 - **v1.2.3 · Avisos y botones que se tapaban (`src/components/HUD/`, `GameMap.tsx`, `index.css`):**
   - Todos los avisos de arriba (monstruo cerca, radar, herido, modo fantasma, refugio u hospital, fuera de zona, huida) van en una sola columna debajo de la barra de vida. Antes cada grupo tenía su posición fija y se dibujaban unos encima de otros.
   - Brújula, Táctico/Satélite y centrar forman una columna sobre el botón de habilidad. El de centrar quedaba en parte debajo de RADAR porque se colocaba según `100vh`, que en el móvil es más alto que la pantalla visible.
