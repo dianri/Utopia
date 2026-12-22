@@ -112,6 +112,7 @@ Datos objetivos del repositorio que el agente debe tener presentes:
 - **Comando de build:** `npm run build` (`tsc && vite build`). El Quality Gate se ejecuta obligatoriamente antes de cada commit y merge asegurando 0 errores y 0 advertencias.
 
 - **Tests:** `npm test` (Vitest, carpeta `tests/`). Montan `App` entera y solo sustituyen el mapa, el GPS, el reloj, el azar y Supabase. `tests/support/fakeSupabase.ts` imita RLS y RPC: si una migración cambia una regla o añade una RPC que usa la app, se refleja también ahí.
+- **Marcadores del mapa:** se escucha `click`, nunca `touchend` con `stopPropagation()`: MapLibre necesita ver cada `touchend` para no arrastrar el mapa en el siguiente toque (`tests/map-touch.test.tsx`).
 
 ### Secretos
 - **Nunca** commitear: tokens `sbp_…`, claves `service_role`, `.env` / `.env.*` ni credenciales de base de datos.
