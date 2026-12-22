@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { MonsterAIController } from '../../services/monsterAI';
+import type { MonsterAIController, MonsterTaunt } from '../../services/monsterAI';
 import { soundEffects } from '../../services/soundEffects';
 import { useGameRealtime } from '../useGameRealtime';
 import type {
@@ -57,7 +57,9 @@ export function useGameState() {
   const [activeCombatMonsterId, setActiveCombatMonsterId] = useState<string | null>(null);
   const activeCombatMonsterIdRef = useRef<string | null>(null);
   activeCombatMonsterIdRef.current = activeCombatMonsterId;
+  // Controladores de IA por monstruo: los crea useMonsterAI y aquí se les indica a quién perseguir
   const monsterAIsRef = useRef<Map<string, MonsterAIController>>(new Map());
+  const monsterTauntRef = useRef<MonsterTaunt | null>(null);
 
   const [crates, setCrates] = useState<SupplyCrate[]>([]);
   const [wildPets, setWildPets] = useState<WildPet[]>([]);
@@ -156,6 +158,8 @@ export function useGameState() {
       isChestTransitioningRef.current = false;
       setIsChestTransitioning(false);
       lastDecryptedChestLocationRef.current = null;
+      monsterAIsRef.current.clear();
+      monsterTauntRef.current = null;
       if (chestTransitionCooldownTimerRef.current) {
         clearTimeout(chestTransitionCooldownTimerRef.current);
       }
@@ -201,7 +205,6 @@ export function useGameState() {
   const handleMapClickRef = useRef<((coords: Coordinates) => void) | null>(null);
 
   // REF DE LA IA DEL MONSTRUO (HOST)
-  const monsterAIRef = useRef<MonsterAIController | null>(null);
   const monsterRef = useRef<Monster>(monster);
   monsterRef.current = monster;
 
@@ -235,7 +238,7 @@ export function useGameState() {
     cancelledAlertMessage,
     currentUserId, setCurrentUserId, room, setRoom, players, setPlayers, myPlayer, setMyPlayer,
     monster, setMonster, monsters, setMonsters, monstersRef, activeCombatMonsterId,
-    setActiveCombatMonsterId, activeCombatMonsterIdRef, monsterAIsRef, crates, setCrates, wildPets,
+    setActiveCombatMonsterId, activeCombatMonsterIdRef, monsterAIsRef, monsterTauntRef, crates, setCrates, wildPets,
     setWildPets, wildPetsRef, droppedItems, setDroppedItems, droppedItemsRef, isBackpackOpen,
     setIsBackpackOpen, ghostPings, setGhostPings, combatLogs, setCombatLogs, isRadarActive,
     setIsRadarActive, radarRemaining, setRadarRemaining, isRoleSkillActive, setIsRoleSkillActive,
@@ -257,7 +260,7 @@ export function useGameState() {
     joinModalInitialCode, setJoinModalInitialCode, targetPrivateGame, setTargetPrivateGame,
     showLeaderboard, setShowLeaderboard, stealthMode, setStealthMode, setCancelledAlertMessage,
     savedActiveRoomCode, setSavedActiveRoomCode, handleJoinRoomRef, handleMapClickRef,
-    monsterAIRef, monsterRef, playersRef, myPlayerRef, roomRef, cratesRef, chestCountdownRef,
+    monsterRef, playersRef, myPlayerRef, roomRef, cratesRef, chestCountdownRef,
     chestHoldersCountRef, lastPetCapacityWarningRef, isHostRef, droppedMonsterLootIdsRef,
     realtimeRef, cancelMovementRef, handleHostMonsterLootDropRef,
   };

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useMemo, useState } from 'react';
+import type { MutableRefObject } from 'react';
 import type { Monster, Player, Coordinates, GameRoom, PlayerStatus } from '../types/game';
 import { isMonsterAlive } from '../types/game';
 import { MonsterAIController } from '../services/monsterAI';
+import type { MonsterTaunt } from '../services/monsterAI';
 import { getDistanceMeters } from '../services/geoUtils';
 import { soundEffects } from '../services/soundEffects';
 import { supabase } from '../lib/supabase';
 
 export interface UseMonsterAIParams {
+  monsterAIsRef: MutableRefObject<Map<string, MonsterAIController>>;
+  monsterTauntRef: MutableRefObject<MonsterTaunt | null>;
   room: GameRoom | null;
   isHost: boolean;
   presenceState?: Record<string, any[]>;
@@ -33,6 +37,8 @@ export interface UseMonsterAIParams {
 }
 
 export function useMonsterAI({
+  monsterAIsRef,
+  monsterTauntRef,
   room,
   isHost,
   presenceState,
@@ -57,9 +63,6 @@ export function useMonsterAI({
   onMonsterDefeatedLootDrop,
   onLog,
 }: UseMonsterAIParams) {
-  const monsterAIsRef = useRef<Map<string, MonsterAIController>>(new Map());
-  const monsterAIRef = useRef<MonsterAIController | null>(null);
-
   // 1. Obtener todos los jugadores conectados actualmente según presence
   const activePresences = useMemo(() => {
     return Object.values(presenceState || {})
@@ -229,13 +232,6 @@ export function useMonsterAI({
       lng: room.centerLng,
     };
 
-    if (!monsterAIRef.current) {
-      monsterAIRef.current = new MonsterAIController(treasureCoords, centerCoords, room.playAreaRadius);
-    } else {
-      monsterAIRef.current.setTreasureLocation(treasureCoords);
-      monsterAIRef.current.setPlayArea(centerCoords, room.playAreaRadius);
-    }
-
     const interval = window.setInterval(() => {
       tickCountRef.current += 1;
 
@@ -265,6 +261,9 @@ export function useMonsterAI({
         isChestInteractedGloballyRef.current ||
         isChestLockModalOpenRef.current;
 
+      const taunt = monsterTauntRef.current;
+      const tauntingPlayerId = taunt && Date.now() < taunt.expiresAt ? taunt.playerId : null;
+
       const currentMonsters = monstersRef.current.length > 0 ? monstersRef.current : [monsterRef.current];
       const updatedMonsters: Monster[] = [];
 
@@ -288,7 +287,7 @@ export function useMonsterAI({
           m.state === 'wounded' ||
           m.state === 'defeated';
 
-        const result = ai.update(m, playersRef.current, isContest);
+        const result = ai.update(m, playersRef.current, isContest, tauntingPlayerId);
         updatedMonsters.push(result.updatedMonster);
 
         // Disparador soberano de botín táctico en el Host
@@ -325,10 +324,12 @@ export function useMonsterAI({
               continue;
             }
 
+            // La provocación lleva consigo el escudo del tanque, también si juega en otro móvil
             const isShielded =
-              isRoleSkillActiveRef.current &&
-              victim.id === myPlayerRef.current?.id &&
-              myPlayerRef.current?.role === 'tank';
+              victim.id === tauntingPlayerId ||
+              (isRoleSkillActiveRef.current &&
+                victim.id === myPlayerRef.current?.id &&
+                myPlayerRef.current?.role === 'tank');
             const damageApplied = isShielded ? Math.round(result.attackDamage * 0.5) : result.attackDamage;
 
             // Protección secuencial de mascotas en el mapa

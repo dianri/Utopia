@@ -8,6 +8,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.1.7 · Provocación del tanque (`src/services/monsterAI.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/game/useRoleSkill.ts`):**
+  - Al activarla, los monstruos cercanos van a por el tanque durante 8 s. Antes la orden no llegaba nunca a la IA, ni siquiera jugando como anfitrión. Funciona desde cualquier móvil con el nuevo evento `monster_taunted`.
+  - El escudo del 50 % también protege al tanque que no es el anfitrión.
+  - El monstruo vuelve a perseguir a quien le dispara, como ya decía el README; fallaba por la misma causa.
 - **v1.1.6 · Posición congelada junto a los cofres (`src/hooks/game/useMovement.ts`):** a menos de 15 m de un cofre custodiado, a menos de 25 m del cofre recién abierto y durante los 5 s de cambio de cofre, la posición del jugador no se movía en el mapa, no se guardaba y no llegaba a sus compañeros. Tampoco se comprobaba si había un rival cerca para iniciar un duelo.
 - **v1.1.5 · Duelos entre jugadores (`src/components/Combat/PvPArena.tsx`, `src/hooks/usePvPCombat.ts`, `src/services/pvpSync.ts`, `src/App.tsx`):**
   - La derrota del rival se guarda con la RPC `resolve_pvp_duel`; antes RLS la descartaba sin error. Si ambos se abaten a la vez, solo gana uno.

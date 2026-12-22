@@ -14,6 +14,7 @@ export function useHostMonsters({
   realtime, lastExternalMonsterTick, myPlayer, players, monsters, monster,
   isChestInteractedGlobally, isChestLockModalOpen, isCombatArenaOpen, isRoleSkillActive,
   activeCombatMonsterId, setMonsters, setMonster, setMyPlayer, myPlayerRef, setPlayers,
+  monsterAIsRef, monsterTauntRef,
 }: GameState & PlayerPersistenceApi & RealtimeSyncApi) {
   // ==========================================
   // GENERACIÓN DE BOTÍN TÁCTICO AL ABATIR AL MONSTRUO (ARMA + BOTIQUÍN)
@@ -52,6 +53,8 @@ export function useHostMonsters({
   // BUCLE DE IA DEL MONSTRUO (CON PROTOCOLO DE FAILOVER Y MIGRACIÓN DETERMINISTA DE HOST)
   // ==========================================
   useMonsterAI({
+    monsterAIsRef,
+    monsterTauntRef,
     room,
     isHost,
     presenceState: realtime.presenceState,

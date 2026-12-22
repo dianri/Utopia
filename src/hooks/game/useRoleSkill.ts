@@ -5,11 +5,13 @@ import type { GameState } from './useGameState';
 import type { RealtimeSyncApi } from './useRealtimeSync';
 import type { TacticalLogApi } from './useTacticalLog';
 
+const TAUNT_DURATION_MS = 8000;
+
 /** Habilidad activa de cada clase. */
 export function useRoleSkill({
   roleSkillCooldown, myPlayer, setIsRadarActive, setIsRoleSkillActive, setRadarRemaining,
   setRoleSkillRemaining, setRoleSkillCooldown, realtime, addLog, setMyPlayer, setPlayers, room,
-  monsterAIRef, monster,
+  monsterTauntRef,
 }: GameState & RealtimeSyncApi & TacticalLogApi) {
   // ==========================================
   // HABILIDADES ACTIVAS DE ROL / ACCIONES ESPECIALES
@@ -63,10 +65,8 @@ export function useRoleSkill({
       setRoleSkillRemaining(8);
       setRoleSkillCooldown(45);
 
-      if (monsterAIRef.current) {
-        monsterAIRef.current.setAggroTarget(myPlayer.id);
-      }
-      realtime.broadcastMonsterDamaged(1, monster.hp);
+      monsterTauntRef.current = { playerId: myPlayer.id, expiresAt: Date.now() + TAUNT_DURATION_MS };
+      realtime.broadcastMonsterTaunted(myPlayer.nickname, TAUNT_DURATION_MS);
       soundEffects.vibrate([150, 50, 150]);
       addLog('¡Provocación y Escudo defensivo activados! El Monstruo fija su furia en ti.', 'combat');
     } else if (myPlayer.role === 'marksman') {
@@ -102,7 +102,7 @@ export function useRoleSkill({
         return prev - 1;
       });
     }, 1000);
-  }, [roleSkillCooldown, myPlayer, realtime, addLog, room?.centerLat, room?.centerLng, monster.hp]);
+  }, [roleSkillCooldown, myPlayer, realtime, addLog, room?.centerLat, room?.centerLng]);
 
   return {
     handleActivateRoleSkill,
