@@ -378,7 +378,13 @@ npm run build
 ```
 Genera la carpeta `dist/` optimizada con división de módulos (`vendor`, `maplibre`, `supabase`) y Service Worker PWA activo.
 
-### 6. Despliegue en Vercel
+### 6. Tests
+```bash
+npm test
+```
+Ejecuta la app completa (Vitest y Testing Library) contra un Supabase simulado en memoria, sin tocar la base de datos. Cubre unirse, combatir y ganar.
+
+### 7. Despliegue en Vercel
 El repositorio incluye [`vercel.json`](./vercel.json) con la regla de reescritura para Single Page Applications (SPA) y `git.deploymentEnabled`, que limita los despliegues automáticos a las ramas `main` y `develop` (el plan gratuito de Vercel admite 100 despliegues al día por cuenta).
 1. Conecta el repositorio en Vercel.
 2. En **Settings > Environment Variables**, añade:
@@ -404,6 +410,6 @@ Una única base de datos de Supabase con dos esquemas de idéntica estructura. L
 
 Cumpliendo las directrices de [`AGENTS.md`](./AGENTS.md):
 - Todas las características se desarrollan en ramas `feat/` o `fix/` creadas desde `develop` y se fusionan en `develop` con `--no-ff`; `main` solo recibe releases.
-- El comando `npm run build` debe finalizar con **0 errores y 0 advertencias** antes de cualquier commit o merge.
+- Los comandos `npm run build` y `npm test` deben finalizar con **0 errores y 0 advertencias** antes de cualquier commit o merge.
 - **Revisión y actualización obligatoria de `README.md` y `AGENTS.md` con cada nueva feature o cambio arquitectónico.**
 - Sincronización continua de `CHANGELOG.md` bajo la sección `[Unreleased]`.
