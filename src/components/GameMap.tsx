@@ -577,6 +577,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
 
   // Refs para desacoplar arrastre de cámara (drag) de clic de movimiento (tap-to-move)
   const isDraggingRef = useRef<boolean>(false);
+  const pressedPointersRef = useRef<Set<number>>(new Set());
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const dragEndTimeRef = useRef<number>(0);
   const onMapClickRef = useRef(onMapClick);
@@ -1849,6 +1850,18 @@ const GameMapComponent: React.FC<GameMapProps> = ({
     };
     map.on('styledata', handleStyleData);
 
+    // Dedos (o ratón) apoyados en el mapa. Se sueltan en window y en captura para no perder ninguno.
+    const canvasContainer = map.getCanvasContainer();
+    const handlePointerDown = (e: PointerEvent) => {
+      pressedPointersRef.current.add(e.pointerId);
+    };
+    const handlePointerRelease = (e: PointerEvent) => {
+      pressedPointersRef.current.delete(e.pointerId);
+    };
+    canvasContainer.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('pointerup', handlePointerRelease, true);
+    window.addEventListener('pointercancel', handlePointerRelease, true);
+
     // Control de interacción de puntero y arrastre
     map.on('mousedown', (e) => {
       pointerDownPosRef.current = { x: e.point.x, y: e.point.y };
@@ -1958,6 +1971,10 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       map.off('render', handleRender);
       map.off('idle', handleIdle);
       map.off('styledata', handleStyleData);
+      canvasContainer.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('pointerup', handlePointerRelease, true);
+      window.removeEventListener('pointercancel', handlePointerRelease, true);
+      pressedPointersRef.current.clear();
       map.remove();
       mapRef.current = null;
       isMapLoadedRef.current = false;
@@ -1972,7 +1989,9 @@ const GameMapComponent: React.FC<GameMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoadedRef.current || !followPlayerRef.current) return;
-    if (isDraggingRef.current) return; // Nunca interrumpir el arrastre del usuario
+    // Nunca interrumpir el arrastre del usuario. Mover la cámara con un dedo apoyado anula su gesto,
+    // así que con el personaje andando no se podría arrastrar el mapa.
+    if (isDraggingRef.current || pressedPointersRef.current.size > 0) return;
 
     if (myPlayer.lat != null && myPlayer.lng != null) {
       if (lastCameraPosRef.current) {
@@ -2428,13 +2447,13 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           </div>
         `;
 
+        // Solo 'click': si se corta el 'touchend', MapLibre cree que el dedo sigue apoyado aquí y,
+        // en el siguiente toque, arrastra el mapa desde esta estructura hasta el punto tocado.
         const handleStructureTap = (ev: Event) => {
           ev.stopPropagation();
-          ev.preventDefault();
           onMapClickRef.current?.({ lat: structure.lat, lng: structure.lng });
         };
         el.addEventListener('click', handleStructureTap);
-        el.addEventListener('touchend', handleStructureTap, { passive: false });
 
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat([structure.lng, structure.lat])
@@ -2555,6 +2574,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           </div>
         `;
 
+        // Solo 'click', por el mismo motivo que en las estructuras
         const handleDroppedItemTap = (e: Event) => {
           e.stopPropagation();
           const myPos = {
@@ -2571,10 +2591,6 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         };
 
         el.addEventListener('click', handleDroppedItemTap);
-        el.addEventListener('touchend', (e) => {
-          e.stopPropagation();
-          handleDroppedItemTap(e);
-        }, { passive: true });
 
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat([dropped.lng, dropped.lat])

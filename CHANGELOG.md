@@ -13,6 +13,9 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.2.2 · El mapa saltaba al refugio (`src/components/GameMap.tsx`, `tests/map-touch.test.tsx`):**
+  - Tras tocar un refugio, el hospital o un objeto del suelo, el siguiente toque arrastraba el mapa desde ese marcador y no cambiaba el destino del personaje. El marcador cortaba el `touchend` y MapLibre creía que el dedo seguía apoyado. Ahora los marcadores solo escuchan `click`.
+  - Con el personaje andando ya se puede arrastrar el mapa: el seguimiento de cámara espera a que se levante el dedo.
 - **v1.2.1 · Radio de la zona (`CreateRoomModal.tsx`, `useCreateRoom.ts`):** el selector llegaba a 3 km, pero la base de datos solo admite 2 km y la partida no se creaba. Ahora el máximo es 2 km.
 - **v1.2.0 · Tiempo de partida (`useDatabaseSync.ts`):** en la pantalla final, quien no era el anfitrión veía siempre «04:12» en vez de la duración real.
 - **v1.1.8 · Provocación del tanque (`src/services/monsterAI.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/game/useRoleSkill.ts`):**
