@@ -331,6 +331,7 @@ El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpu
 - **Estilos & HUD:** Tailwind CSS (diseño táctico oscuro mobile-first), Lucide React, Canvas Confetti.
 - **Motor de Mapas:** `maplibre-gl` con azulejos vectoriales libres de OpenFreeMap (aceleración WebGL a 60 FPS).
 - **Audio y Hápticos:** Web Audio API procedural (síntesis de sonido sin archivos de audio pesados) + Navigator Vibration API.
+- **Lógica de la partida:** `src/App.tsx` solo compone las pantallas. Cada tema tiene su hook en `src/hooks/game/`, reunidos en `useGame.ts`; los eventos de Realtime se tratan en `src/hooks/game/realtime/`.
 - **PWA:** `vite-plugin-pwa` con Service Worker agresivo, precache de assets (unos 1,4 MB de descarga) y soporte offline. El mapa se carga aparte (`src/components/LazyMap.tsx`) para que la pantalla de inicio no espere a MapLibre.
 - **Backend & Realtime:** Supabase.
   - Autenticación Anónima (`signInAnonymously()`).

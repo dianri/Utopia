@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import confetti from 'canvas-confetti';
+import { rankPlayers } from '../../services/matchRules';
 import type { Player } from '../../types/game';
 import { soundEffects } from '../../services/soundEffects';
 import { RotateCcw, BarChart3 } from 'lucide-react';
@@ -64,29 +65,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   // 2º Enemigos/Monstruos eliminados y bajas (kills / monsterKills / monsters_slain)
   // 3º Daño total infligido
   // 4º Menor cantidad de caídas a estado herido grave
-  const rankedPlayers = useMemo(() => {
-    return [...allPlayers].sort((a, b) => {
-      // 1º Criterio: Cofres abiertos (el que más tiene gana)
-      const chestsA = a.chests_opened ?? a.chestsOpened ?? 0;
-      const chestsB = b.chests_opened ?? b.chestsOpened ?? 0;
-      if (chestsB !== chestsA) return chestsB - chestsA;
-
-      // 2º Criterio: Monstruos/Bajas eliminadas
-      const killsA = (a as any).kills ?? (a as any).monsters_slain ?? a.monsterKills ?? 0;
-      const killsB = (b as any).kills ?? (b as any).monsters_slain ?? b.monsterKills ?? 0;
-      if (killsB !== killsA) return killsB - killsA;
-
-      // 3º Criterio: Daño total infligido
-      const dmgA = a.damageDealt ?? 0;
-      const dmgB = b.damageDealt ?? 0;
-      if (dmgB !== dmgA) return dmgB - dmgA;
-
-      // 4º Criterio: Menor cantidad de caídas a estado herido grave
-      const woundsA = (a as any).times_wounded ?? (a as any).timesWounded ?? (a.isCriticallyWounded ? 1 : 0);
-      const woundsB = (b as any).times_wounded ?? (b as any).timesWounded ?? (b.isCriticallyWounded ? 1 : 0);
-      return woundsA - woundsB;
-    });
-  }, [allPlayers]);
+  const rankedPlayers = useMemo(() => rankPlayers(allPlayers), [allPlayers]);
 
   // Determinar vencedor absoluto de la partida
   const absoluteWinner = useMemo(() => {

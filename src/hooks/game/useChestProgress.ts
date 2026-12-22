@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { soundEffects } from '../../services/soundEffects';
 import { generateNextChestLocation, createSequentialMonster } from '../../services/mapEntities';
+import { rankPlayers } from '../../services/matchRules';
 import { clearPlayerSessionSnapshot, recordMyMatchStats } from '../../services/playerSession';
 import type { Coordinates } from '../../types/game';
 import type { GameState } from './useGameState';
@@ -88,23 +89,7 @@ export function useChestProgress({
     // 2. Determinar vencedor oficial de la partida por mayoría de cofres conquistados
     let winnerNickname = finalWinnerNickname;
     if (!winnerNickname) {
-      const allSorted = [...playersRef.current].sort((a, b) => {
-        const aChests = a.chests_opened ?? a.chestsOpened ?? 0;
-        const bChests = b.chests_opened ?? b.chestsOpened ?? 0;
-        if (bChests !== aChests) return bChests - aChests;
-
-        const killsA = (a as any).kills ?? a.monsterKills ?? (a as any).monsters_slain ?? 0;
-        const killsB = (b as any).kills ?? b.monsterKills ?? (b as any).monsters_slain ?? 0;
-        if (killsB !== killsA) return killsB - killsA;
-
-        const dmgA = a.damageDealt ?? 0;
-        const dmgB = b.damageDealt ?? 0;
-        if (dmgB !== dmgA) return dmgB - dmgA;
-
-        const woundsA = (a as any).times_wounded ?? (a as any).timesWounded ?? (a.isCriticallyWounded ? 1 : 0);
-        const woundsB = (b as any).times_wounded ?? (b as any).timesWounded ?? (b.isCriticallyWounded ? 1 : 0);
-        return woundsA - woundsB;
-      });
+      const allSorted = rankPlayers(playersRef.current);
       winnerNickname = allSorted[0]?.nickname || myPlayerRef.current?.nickname || 'Vencedor';
     }
 
@@ -317,25 +302,11 @@ export function useChestProgress({
         console.warn('Error al persistir chests_opened final en DB:', err);
       }
 
-      const allPlayersRanked = [...playersRef.current].map((p) =>
-        p.id === myId ? { ...p, chests_opened: updatedChests, chestsOpened: updatedChests } : p
-      ).sort((a, b) => {
-        const aChests = a.chests_opened ?? a.chestsOpened ?? 0;
-        const bChests = b.chests_opened ?? b.chestsOpened ?? 0;
-        if (bChests !== aChests) return bChests - aChests;
-
-        const killsA = (a as any).kills ?? a.monsterKills ?? (a as any).monsters_slain ?? 0;
-        const killsB = (b as any).kills ?? b.monsterKills ?? (b as any).monsters_slain ?? 0;
-        if (killsB !== killsA) return killsB - killsA;
-
-        const dmgA = a.damageDealt ?? 0;
-        const dmgB = b.damageDealt ?? 0;
-        if (dmgB !== dmgA) return dmgB - dmgA;
-
-        const woundsA = (a as any).times_wounded ?? (a as any).timesWounded ?? (a.isCriticallyWounded ? 1 : 0);
-        const woundsB = (b as any).times_wounded ?? (b as any).timesWounded ?? (b.isCriticallyWounded ? 1 : 0);
-        return woundsA - woundsB;
-      });
+      const allPlayersRanked = rankPlayers(
+        playersRef.current.map((p) =>
+          p.id === myId ? { ...p, chests_opened: updatedChests, chestsOpened: updatedChests } : p
+        )
+      );
 
       const champion = allPlayersRanked[0];
       const championNickname = champion?.nickname || myPlayerRef.current?.nickname || 'Vencedor';

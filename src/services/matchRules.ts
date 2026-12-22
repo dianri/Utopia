@@ -1,0 +1,43 @@
+import { isMonsterAlive } from '../types/game';
+import type { Coordinates, Monster, Player } from '../types/game';
+import { getDistanceMeters } from './geoUtils';
+
+/** Distancia a la que un monstruo vivo impide abrir el cofre. */
+export const CHEST_GUARD_RADIUS_METERS = 25;
+
+const isMonsterDown = (monster: Monster) => {
+  const { isDead, state } = monster as any;
+  return (
+    !isMonsterAlive(monster) ||
+    isDead ||
+    monster.status === 'defeated' ||
+    monster.status === 'wounded' ||
+    state === 'defeated' ||
+    state === 'wounded' ||
+    state === 'dead' ||
+    (monster.hp !== undefined && monster.hp <= 0)
+  );
+};
+
+/** Indica si algún monstruo vivo custodia el cofre. `monster` solo cuenta si la lista está vacía. */
+export function isChestGuardedBy(
+  chest: Coordinates,
+  monsters: Monster[] | null | undefined,
+  monster?: Monster | null
+): boolean {
+  const candidates = monsters && monsters.length > 0 ? monsters : monster ? [monster] : [];
+  return candidates.some(
+    (m) => !isMonsterDown(m) && getDistanceMeters({ lat: m.lat, lng: m.lng }, chest) <= CHEST_GUARD_RADIUS_METERS
+  );
+}
+
+/** Clasificación final: más cofres, más bajas, más daño y menos caídas. No modifica la lista recibida. */
+export function rankPlayers(players: Player[]): Player[] {
+  const chests = (p: Player) => p.chests_opened ?? p.chestsOpened ?? 0;
+  const kills = (p: any) => p.kills ?? p.monsterKills ?? p.monsters_slain ?? 0;
+  const damage = (p: Player) => p.damageDealt ?? 0;
+  const wounds = (p: any) => p.times_wounded ?? p.timesWounded ?? (p.isCriticallyWounded ? 1 : 0);
+  return [...players].sort(
+    (a, b) => chests(b) - chests(a) || kills(b) - kills(a) || damage(b) - damage(a) || wounds(a) - wounds(b)
+  );
+}

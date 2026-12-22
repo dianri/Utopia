@@ -6,6 +6,7 @@ import {
   advance,
   CENTER,
   click,
+  enterRunningGame,
   isVisible,
   me,
   metersBetween,
@@ -120,6 +121,20 @@ describe('unirse a una partida', () => {
     expect(myRows()).toHaveLength(1);
     expect(me()).toMatchObject({ nickname: ME, hp: 180, maxHp: 300 });
     expect(metersBetween(me(), position)).toBeLessThan(1);
+  });
+
+  it('el anfitrión envía el estado de la partida a quien se incorpora', async () => {
+    await enterRunningGame();
+
+    server.receive('request_state_sync', {});
+
+    expect(server.sentEvents('full_state_sync')).toEqual([
+      expect.objectContaining({
+        currentChestIndex: 1,
+        chestPhase: 1,
+        monsters: [expect.objectContaining({ id: 'monster_1', hp: 1200 })],
+      }),
+    ]);
   });
 
   it('al salir de la sala borra su jugador y vuelve al inicio', async () => {

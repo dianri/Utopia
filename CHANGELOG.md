@@ -8,6 +8,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.1.6 · Posición congelada junto a los cofres (`src/hooks/game/useMovement.ts`):** a menos de 15 m de un cofre custodiado, a menos de 25 m del cofre recién abierto y durante los 5 s de cambio de cofre, la posición del jugador no se movía en el mapa, no se guardaba y no llegaba a sus compañeros. Tampoco se comprobaba si había un rival cerca para iniciar un duelo.
 - **v1.1.5 · Duelos entre jugadores (`src/components/Combat/PvPArena.tsx`, `src/hooks/usePvPCombat.ts`, `src/services/pvpSync.ts`, `src/App.tsx`):**
   - La derrota del rival se guarda con la RPC `resolve_pvp_duel`; antes RLS la descartaba sin error. Si ambos se abaten a la vez, solo gana uno.
   - La vida perdida en un duelo se guarda (la consulta no llegaba a enviarse) y un guardado atrasado ya no revive a un jugador abatido.
@@ -19,6 +20,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Secuencia de luces del cofre (`src/components/Chest/ChestLockModal.tsx`):** al pasar al segundo cerrojo de la fase 2, la última luz pulsada se quedaba encendida. Si la nueva secuencia empezaba por ese color, no se distinguía la primera luz.
 
 ### Changed
+- **v1.1.6 · `App.tsx` dividido por dominios (`src/App.tsx`, `src/hooks/game/`, `src/components/`, `src/services/matchRules.ts`):** pasa de 6.364 a unas 50 líneas. La lógica queda en hooks por tema reunidos en `useGame.ts`, los eventos de Realtime en `src/hooks/game/realtime/` y las pantallas en componentes. El código se ha movido sin cambiar el orden de los hooks. La custodia del cofre y la clasificación final, que estaban copiadas en varios sitios, quedan en `matchRules.ts`.
 - **v1.1.3 · Primera descarga de 11,3 MB a 1,4 MB (`public/assets/icons/`, `src/components/LazyMap.tsx`, `scripts/optimize_icons.py`):**
   - Los 50 iconos pasan de 512×512 a 256×256 con paleta de 256 colores (de 10,8 MB a 0,9 MB). Mismos nombres y rutas. `scripts/extract_icons.py` ya los genera así.
   - `GameMap` y `LocationPickerModal` se cargan aparte mediante `LazyMap.tsx`, por lo que la pantalla de inicio ya no espera a MapLibre. Se adelantan en segundo plano tras cargar la página.

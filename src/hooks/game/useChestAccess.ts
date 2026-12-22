@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { getDistanceMeters } from '../../services/geoUtils';
-import { isMonsterAlive } from '../../types/game';
+import { isChestGuardedBy } from '../../services/matchRules';
 import { soundEffects } from '../../services/soundEffects';
 import { PVP_TRIGGER_RADIUS_METERS } from '../usePvPCombat';
 import type { GameState } from './useGameState';
@@ -64,26 +64,7 @@ export function useChestAccess({
     }
 
     // COMPROBACIÓN DE MONSTRUO GUARDIÁN EN EL PERÍMETRO DEL COFRE (<= 25m)
-    const allActiveMonsters = monsters && monsters.length > 0 ? monsters : (monster ? [monster] : []);
-    const isGuarded = allActiveMonsters.some((m) => {
-      if (
-        !isMonsterAlive(m) ||
-        (m as any).isDead ||
-        m.status === 'defeated' ||
-        m.status === 'wounded' ||
-        (m as any).state === 'defeated' ||
-        (m as any).state === 'wounded' ||
-        (m as any).state === 'dead' ||
-        (m.hp !== undefined && m.hp <= 0)
-      ) {
-        return false;
-      }
-      const distMonsterToChest = getDistanceMeters(
-        { lat: m.lat, lng: m.lng },
-        treasureCoord
-      );
-      return distMonsterToChest <= 25;
-    });
+    const isGuarded = isChestGuardedBy(treasureCoord, monsters, monster);
 
     if (isGuarded) {
       setIsChestLockModalOpen(false);
@@ -150,26 +131,7 @@ export function useChestAccess({
     // Si está a 15 metros o menos, abrir imperativamente una sola vez (si no está en período de transición)
     if (dist <= 15) {
       // Comprobar si hay un monstruo hostil defendiendo el perímetro del cofre (<= 25m)
-      const allActiveMonsters = monsters && monsters.length > 0 ? monsters : (monster ? [monster] : []);
-      const isGuarded = allActiveMonsters.some((m) => {
-        if (
-        !isMonsterAlive(m) ||
-        (m as any).isDead ||
-        m.status === 'defeated' ||
-        m.status === 'wounded' ||
-        (m as any).state === 'defeated' ||
-        (m as any).state === 'wounded' ||
-        (m as any).state === 'dead' ||
-        (m.hp !== undefined && m.hp <= 0)
-      ) {
-        return false;
-      }
-        const distMonsterToChest = getDistanceMeters(
-          { lat: m.lat, lng: m.lng },
-          { lat: activeChestLat, lng: activeChestLng }
-        );
-        return distMonsterToChest <= 25;
-      });
+      const isGuarded = isChestGuardedBy({ lat: activeChestLat, lng: activeChestLng }, monsters, monster);
 
       if (isGuarded) {
         if (isChestLockModalOpenRef.current) {
@@ -229,26 +191,7 @@ export function useChestAccess({
   // Estado memorizado del perímetro custodiado del cofre (<= 25m)
   const isChestGuarded = useMemo(() => {
     if (!activeChestLat || !activeChestLng) return false;
-    const allActiveMonsters = monsters && monsters.length > 0 ? monsters : (monster ? [monster] : []);
-    return allActiveMonsters.some((m) => {
-      if (
-        !isMonsterAlive(m) ||
-        (m as any).isDead ||
-        m.status === 'defeated' ||
-        m.status === 'wounded' ||
-        (m as any).state === 'defeated' ||
-        (m as any).state === 'wounded' ||
-        (m as any).state === 'dead' ||
-        (m.hp !== undefined && m.hp <= 0)
-      ) {
-        return false;
-      }
-      const distMonsterToChest = getDistanceMeters(
-        { lat: m.lat, lng: m.lng },
-        { lat: activeChestLat, lng: activeChestLng }
-      );
-      return distMonsterToChest <= 25;
-    });
+    return isChestGuardedBy({ lat: activeChestLat, lng: activeChestLng }, monsters, monster);
   }, [monsters, monster, activeChestLat, activeChestLng]);
 
   // Monitor continuo del perímetro defensivo del cofre: si un monstruo vivo entra a <= 25m, expulsar de inmediato

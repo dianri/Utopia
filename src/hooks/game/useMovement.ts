@@ -1,6 +1,7 @@
 import { useRef, useCallback, useMemo } from 'react';
 import { getDistanceMeters } from '../../services/geoUtils';
-import { isMonsterAlive, PLAYER_SPEED_MPS, DEFAULT_PLAYER_SPEED } from '../../types/game';
+import { PLAYER_SPEED_MPS, DEFAULT_PLAYER_SPEED } from '../../types/game';
+import { isChestGuardedBy } from '../../services/matchRules';
 import { soundEffects } from '../../services/soundEffects';
 import { PVP_TRIGGER_RADIUS_METERS } from '../usePvPCombat';
 import { useGeolocation } from '../useGeolocation';
@@ -15,7 +16,7 @@ import type { PlayerPersistenceApi } from './usePlayerPersistence';
 /** Posición del jugador (GPS o toque en el mapa) y lo que dispara al moverse. */
 export function useMovement({
   myPlayerRef, structuresRef, isHospitalModalOpenRef, cancelMovementRef, setIsHospitalModalOpen,
-  addLog, lastShelterHealTickRef, roomRef, isChestTransitioningRef, isChestTransitioning,
+  addLog, lastShelterHealTickRef, roomRef, isChestTransitioningRef,
   lastDecryptedChestLocationRef, monstersRef, monsterRef, isChestLockModalOpenRef,
   setIsChestLockModalOpen, realtime, hasTriggeredChestOpenRef, isCombatArenaOpenRef,
   isPvPModalOpenRef, fleeImmunityUntilRef, isPlayerEligibleForPvP, playersRef, canEngageInPvP,
@@ -27,6 +28,79 @@ export function useMovement({
   // GEOLOCALIZACIÓN Y MOVIMIENTO (GPS O MANUAL)
   // ==========================================
   const lastMoveBroadcastTimeRef = useRef<number>(0);
+
+  // Apertura inmediata del cofre al llegar a 15 m. Va aparte porque sus salidas anticipadas
+  // no deben impedir que handlePositionChange guarde y transmita la posición.
+  const openChestInRange = useCallback(
+    (coords: Coordinates) => {
+      const CHEST_TRIGGER_RADIUS = 15;
+      const currentRoom = roomRef.current;
+      const currentPlayer = myPlayerRef.current;
+      const targetChestLat =
+        (currentRoom as any)?.treasure_lat ??
+        currentRoom?.treasureLat ??
+        (currentRoom as any)?.settings?.treasure_lat ??
+        (currentRoom as any)?.settings?.treasureLat ??
+        currentRoom?.centerLat;
+
+      const targetChestLng =
+        (currentRoom as any)?.treasure_lng ??
+        currentRoom?.treasureLng ??
+        (currentRoom as any)?.settings?.treasure_lng ??
+        (currentRoom as any)?.settings?.treasureLng ??
+        currentRoom?.centerLng;
+
+      if (!targetChestLat || !targetChestLng || currentRoom?.status !== 'playing') return;
+      if (
+        !currentPlayer?.isAlive ||
+        currentPlayer.isCriticallyWounded ||
+        currentPlayer.status === 'critically_wounded'
+      ) {
+        return;
+      }
+
+      // Enfriamiento entre cofres y obligación de alejarse más de 25 m del cofre anterior
+      if (isChestTransitioningRef.current) return;
+      if (lastDecryptedChestLocationRef.current) {
+        if (getDistanceMeters(coords, lastDecryptedChestLocationRef.current) <= 25) return;
+        lastDecryptedChestLocationRef.current = null;
+      }
+
+      const chest = { lat: targetChestLat, lng: targetChestLng };
+      if (getDistanceMeters(coords, chest) > CHEST_TRIGGER_RADIUS) {
+        hasTriggeredChestOpenRef.current = false;
+        return;
+      }
+
+      if (isChestGuardedBy(chest, monstersRef.current, monsterRef.current)) {
+        if (isChestLockModalOpenRef.current) {
+          setIsChestLockModalOpen(false);
+          isChestLockModalOpenRef.current = false;
+          realtime.broadcastChestInteracting(false);
+        }
+        return;
+      }
+
+      if (
+        !hasTriggeredChestOpenRef.current &&
+        !isChestLockModalOpenRef.current &&
+        !isCombatArenaOpenRef.current &&
+        !isHospitalModalOpenRef.current &&
+        !isPvPModalOpenRef.current
+      ) {
+        hasTriggeredChestOpenRef.current = true;
+        isChestLockModalOpenRef.current = true;
+        if (typeof cancelMovementRef.current === 'function') {
+          cancelMovementRef.current();
+        }
+        setIsChestLockModalOpen(true);
+        realtime.broadcastChestInteracting(true);
+        soundEffects.playCrateLoot();
+        addLog('¡En rango del cofre táctico! Iniciando desencriptación de cerrojos.', 'info');
+      }
+    },
+    [realtime, addLog]
+  );
 
   const handlePositionChange = useCallback(
     (coords: Coordinates, isFinal?: boolean) => {
@@ -103,112 +177,12 @@ export function useMovement({
         }
       }
 
-      // Detección y apertura inmediata del cofre por proximidad táctica (<= 15m)
-      const CHEST_TRIGGER_RADIUS = 15;
-      const currentRoom = roomRef.current;
-      const targetChestLat =
-        (currentRoom as any)?.treasure_lat ??
-        currentRoom?.treasureLat ??
-        (currentRoom as any)?.settings?.treasure_lat ??
-        (currentRoom as any)?.settings?.treasureLat ??
-        currentRoom?.centerLat;
-
-      const targetChestLng =
-        (currentRoom as any)?.treasure_lng ??
-        currentRoom?.treasureLng ??
-        (currentRoom as any)?.settings?.treasure_lng ??
-        (currentRoom as any)?.settings?.treasureLng ??
-        currentRoom?.centerLng;
-
-      const isAliveAndActive =
-        myPlayerRef.current.isAlive &&
-        !myPlayerRef.current.isCriticallyWounded &&
-        myPlayerRef.current.status !== 'critically_wounded';
-
-      if (
-        targetChestLat != null &&
-        targetChestLng != null &&
-        targetChestLat !== 0 &&
-        targetChestLng !== 0 &&
-        currentRoom?.status === 'playing' &&
-        isAliveAndActive
-      ) {
-        // Enfriamiento de transición de cofres o barrera de salida física del cofre previo (> 25m)
-        if (isChestTransitioningRef.current || isChestTransitioning) {
-          return;
-        }
-        if (lastDecryptedChestLocationRef.current) {
-          const distToOldChest = getDistanceMeters(coords, lastDecryptedChestLocationRef.current);
-          if (distToOldChest <= 25) {
-            return;
-          }
-          // El jugador se ha desplazado más de 25m del cofre previo: liberar barrera
-          lastDecryptedChestLocationRef.current = null;
-        }
-
-        const distanceToChest = getDistanceMeters(coords, { lat: targetChestLat, lng: targetChestLng });
-        if (distanceToChest <= CHEST_TRIGGER_RADIUS) {
-          // Comprobar si hay un monstruo hostil custodiando el perímetro del cofre (<= 25m)
-          const allActiveMonsters =
-            monstersRef.current && monstersRef.current.length > 0
-              ? monstersRef.current
-              : (monsterRef.current ? [monsterRef.current] : []);
-          const isGuarded = allActiveMonsters.some((m) => {
-            if (
-        !isMonsterAlive(m) ||
-        (m as any).isDead ||
-        m.status === 'defeated' ||
-        m.status === 'wounded' ||
-        (m as any).state === 'defeated' ||
-        (m as any).state === 'wounded' ||
-        (m as any).state === 'dead' ||
-        (m.hp !== undefined && m.hp <= 0)
-      ) {
-        return false;
-      }
-            const distMonsterToChest = getDistanceMeters(
-              { lat: m.lat, lng: m.lng },
-              { lat: targetChestLat, lng: targetChestLng }
-            );
-            return distMonsterToChest <= 25;
-          });
-
-          if (isGuarded) {
-            if (isChestLockModalOpenRef.current) {
-              setIsChestLockModalOpen(false);
-              isChestLockModalOpenRef.current = false;
-              realtime.broadcastChestInteracting(false);
-            }
-            return;
-          }
-
-          if (
-            !isChestTransitioningRef.current &&
-            !hasTriggeredChestOpenRef.current &&
-            !isChestLockModalOpenRef.current &&
-            !isCombatArenaOpenRef.current &&
-            !isHospitalModalOpenRef.current &&
-            !isPvPModalOpenRef.current
-          ) {
-            hasTriggeredChestOpenRef.current = true;
-            isChestLockModalOpenRef.current = true;
-            if (typeof cancelMovementRef.current === 'function') {
-              cancelMovementRef.current();
-            }
-            setIsChestLockModalOpen(true);
-            realtime.broadcastChestInteracting(true);
-            soundEffects.playCrateLoot();
-            addLog('¡En rango del cofre táctico! Iniciando desencriptación de cerrojos.', 'info');
-          }
-        } else if (distanceToChest > CHEST_TRIGGER_RADIUS && !isChestTransitioningRef.current) {
-          hasTriggeredChestOpenRef.current = false;
-        }
-      }
+      openChestInRange(coords);
 
       // Detección y desencadenante de Combate PvP Automático (<= 28 metros)
       const PVP_TRIGGER_RADIUS = PVP_TRIGGER_RADIUS_METERS;
       if (
-        currentRoom?.status === 'playing' &&
+        roomRef.current?.status === 'playing' &&
         Date.now() >= fleeImmunityUntilRef.current &&
         !isPvPModalOpenRef.current &&
         !isCombatArenaOpenRef.current &&
@@ -281,7 +255,7 @@ export function useMovement({
         syncPlayerToSupabase({ ...myPlayerRef.current, lat: coords.lat, lng: coords.lng }, false);
       }
     },
-    [realtime, addLog, syncPlayerToSupabase]
+    [realtime, addLog, syncPlayerToSupabase, openChestInRange]
   );
 
   // Determinar velocidad de sala autoritativa con soporte inmediato para reconexión temprana

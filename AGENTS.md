@@ -15,6 +15,10 @@ Para evitar solapamientos, las tareas en paralelo deben asignarse a dominios ais
 - **Dominio Lógica de Juego / Red / Audio / IA:**
   - Directorios exclusivos: `src/services/`, `src/hooks/useGameRealtime.ts`, `src/hooks/usePvPCombat.ts`, `src/hooks/useHostElection.ts`, `src/hooks/useMonsterAI.ts`, `src/hooks/useEnemyEvasion.ts`.
   - Responsabilidad: Máquina de estados del monstruo, bucle de combate PvE y PvP en tiempo real, síntesis Web Audio y broadcast de Supabase.
+- **Dominio Partida (`src/hooks/game/`):**
+  - `src/App.tsx` solo elige qué pantallas se ven; no se le añade lógica. `useGame.ts` reúne un hook por tema (movimiento, cofres, combate, unirse, inventario…) y cada uno recibe solo lo que usa de los anteriores. Dos agentes pueden trabajar a la vez en hooks distintos.
+  - `useGameState.ts` (estado y refs comunes) y `useGame.ts` son zona compartida. **El orden de los hooks en `useGame.ts` importa** porque fija el orden de los efectos: no se reordena sin motivo.
+  - Los eventos que llegan por Realtime se tratan en `src/hooks/game/realtime/*Handlers.ts`. Las reglas usadas en varios sitios (custodia del cofre, clasificación) van en `src/services/matchRules.ts`.
 - **Zona Compartida / Contratos de Interfaz (Bloqueo previo):**
   - Archivos: `src/types/game.ts`, `src/types/supabase.ts`, `src/lib/supabase.ts`, `package.json`, `public/assets/icons/`, `scripts/extract_icons.py`, `scripts/optimize_icons.py`.
   - **Peso de la descarga:** la PWA precarga todo lo que hay en `public/`. Todo icono nuevo se pasa por `python3 scripts/optimize_icons.py` antes del commit. `GameMap` y `LocationPickerModal` se importan siempre desde `src/components/LazyMap.tsx`; importarlos directamente devuelve MapLibre a la carga inicial.
