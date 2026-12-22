@@ -4,6 +4,12 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Added
+- **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
+
+### Fixed
+- **v1.1.4 · Secuencia de luces del cofre (`src/components/Chest/ChestLockModal.tsx`):** al pasar al segundo cerrojo de la fase 2, la última luz pulsada se quedaba encendida. Si la nueva secuencia empezaba por ese color, no se distinguía la primera luz.
+
 ### Changed
 - **v1.1.3 · Primera descarga de 11,3 MB a 1,4 MB (`public/assets/icons/`, `src/components/LazyMap.tsx`, `scripts/optimize_icons.py`):**
   - Los 50 iconos pasan de 512×512 a 256×256 con paleta de 256 colores (de 10,8 MB a 0,9 MB). Mismos nombres y rutas. `scripts/extract_icons.py` ya los genera así.

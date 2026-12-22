@@ -145,6 +145,9 @@ export const ChestLockModal: React.FC<ChestLockModalProps> = ({
     }
     setSequence(newSeq);
     setUserSequenceIndex(0);
+    // El temporizador que la apagaba se acaba de cancelar: sin esto, la última luz pulsada seguiría
+    // encendida y taparía la primera de la nueva secuencia si es del mismo color.
+    setActiveFlashingLight(null);
     setIsShowingSequence(true);
     isProcessingInputRef.current = false;
 

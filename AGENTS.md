@@ -40,7 +40,7 @@ Una sola base de datos de Supabase con dos esquemas (mismo enfoque que ColeFinde
    - `hotfix/<nombre>` **solo para urgencias de producción** cuando `develop` tiene cambios sin publicar: se crea desde `main`, sus cambios de BD se aplican primero en `staging` y, con el visto bueno del propietario, se fusiona en `main` y también en `develop`.
    - Los agentes en la nube trabajan igual: la rama de sesión `claude/*` puede usarse como rama de la tarea con un PR contra `develop`.
 3. **Desarrollo contra staging:** las migraciones de la rama se aplican **solo en el esquema `staging`** (sección 3.B). Se prueba en local (`npm run dev` con `VITE_SUPABASE_SCHEMA=staging`) y, tras el merge, en `dev.utopia.dianrie.com`. Las ramas no tienen preview en Vercel.
-4. **Validación previa a merge:** `npm run build` sin errores ni advertencias; si hay cambios de BD, migración aplicada en `staging`.
+4. **Validación previa a merge:** `npm run build` sin errores ni advertencias y `npm test` en verde; si hay cambios de BD, migración aplicada en `staging`.
 5. **Integración en `develop` (cierre de cada rama):**
    - Subir la versión en `package.json` (`feat/` → minor, `fix/`/`hotfix/` → patch) y actualizar `CHANGELOG.md`, `README.md` y `AGENTS.md` **dentro de la rama**.
    - Fusionar en `develop` con `--no-ff`, borrar la rama y `git push origin develop`. Vercel publica `dev.utopia.dianrie.com`, donde el propietario lo prueba. Agrupar cambios en una sola rama y un solo push cuando se pueda: cada push a `develop` o `main` es un despliegue.
@@ -87,6 +87,7 @@ Cada agente debe cumplir y reportar el siguiente checklist al culminar su interv
 - [ ] ¿Las migraciones nuevas se han aplicado solo en `staging`?
 - [ ] ¿He actualizado la tarjeta «🚀 Pendiente de publicar» de Trello?
 - [ ] ¿He ejecutado `npm run build` sin errores de compilación ni advertencias de tipos TypeScript?
+- [ ] ¿Pasa `npm test`? Si cambio una regla del juego, ¿he actualizado su test?
 - [ ] ¿He probado que la aplicación compila con `vite-plugin-pwa` y no rompe los chunks de build?
 - [ ] ¿Se ha documentado en el mensaje de commit qué módulos fueron modificados y qué endpoints o eventos de Supabase se vieron afectados?
 - [ ] ¿He registrado mis cambios (Added, Changed, Fixed, Database, Documentation) en la sección [Unreleased] de CHANGELOG.md?
@@ -105,6 +106,8 @@ Datos objetivos del repositorio que el agente debe tener presentes:
 - **Acceso a datos:** Servidor MCP `utopia` (remoto, scopeado a ese proyecto, definido en `.mcp.json`). Para cambios de esquema usar `apply_migration`; `execute_sql` solo para consultas.
 - **Stack de aplicación:** React 18+, Vite, TypeScript, Tailwind CSS, MapLibre GL, Supabase JS, Web Audio API, `vite-plugin-pwa`.
 - **Comando de build:** `npm run build` (`tsc && vite build`). El Quality Gate se ejecuta obligatoriamente antes de cada commit y merge asegurando 0 errores y 0 advertencias.
+
+- **Tests:** `npm test` (Vitest, carpeta `tests/`). Montan `App` entera y solo sustituyen el mapa, el GPS, el reloj, el azar y Supabase. `tests/support/fakeSupabase.ts` imita RLS y RPC: si una migración cambia una regla o añade una RPC que usa la app, se refleja también ahí.
 
 ### Secretos
 - **Nunca** commitear: tokens `sbp_…`, claves `service_role`, `.env` / `.env.*` ni credenciales de base de datos.
