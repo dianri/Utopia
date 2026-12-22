@@ -450,6 +450,47 @@ header,
   }
 }
 
+/*
+ * Arenas de combate (monstruo y duelo). El blanco se queda con el alto que sobra y, si aun así
+ * no cabe todo, se desplaza el contenido: HUIR queda siempre pegado abajo, a la vista.
+ */
+.arena-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem);
+  grid-template-rows: minmax(19rem, 34rem) auto auto;
+  justify-content: center;
+  align-content: safe center;
+  gap: 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+.arena-target {
+  min-height: 0;
+}
+.arena-flee {
+  position: sticky;
+  bottom: 0;
+}
+
+/* Móvil en horizontal: el blanco a la izquierda; el estado y HUIR a la derecha */
+@media (orientation: landscape) and (max-height: 480px) {
+  .arena-layout {
+    grid-template-columns: repeat(2, minmax(0, 28rem));
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  .arena-target {
+    grid-row: 1 / 3;
+  }
+  .arena-status {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
 /* Modales y avisos emergentes */
 .modal-overlay,
 .tactical-modal {
