@@ -3476,59 +3476,55 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         />
       </svg>
 
-      {/* BOTÓN DE CENTRAR CÁMARA */}
-      <button
-        onClick={() => {
-          followPlayerRef.current = true;
-          setFollowPlayer(true);
-          if (mapRef.current && myPlayer.lat && myPlayer.lng) {
-            mapRef.current.flyTo({
-              center: [myPlayer.lng, myPlayer.lat],
-              zoom: 17,
-              duration: 800,
-            });
-          }
-        }}
-        className={`absolute bottom-28 right-4 z-20 p-2.5 rounded-full border shadow-xl backdrop-blur-md transition-all flex items-center justify-center ${
-          followPlayer
-            ? 'bg-hud-cyan/20 border-hud-cyan text-hud-cyan shadow-hud-cyan/30'
-            : 'bg-hud-card/80 border-hud-border text-hud-muted hover:text-white'
-        }`}
-        title="Centrar en mi posición"
-      >
-        <img src="/assets/icons/hud/hud-locate-center.png" alt="Centrar" className="w-6 h-6 object-contain" />
-      </button>
-
-      {/* CONTROLES TÁCTICOS SUPERIOR DERECHA (BRÚJULA + SELECTOR DE MAPA EN COLUMNA ORDENADA) */}
-      <div className="fixed top-20 right-4 z-30 flex flex-col items-center gap-3 pointer-events-auto">
-        {/* 1. Botón Circular Brújula / Norte */}
+      {/* BOTONES DEL MAPA: una columna sobre la barra de acciones, lejos de los avisos de arriba.
+          `fixed` y no `absolute`: en el móvil 100vh es más alto que la pantalla visible. */}
+      <div className="hud-map-controls fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0.5rem))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom,0.5rem))] z-40 flex flex-col items-center gap-2 pointer-events-auto">
         <button
           type="button"
           onClick={handleResetNorth}
-          className="w-10 h-10 rounded-full bg-slate-950/85 border-2 border-cyan-400 flex items-center justify-center p-1 text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
+          className="w-12 h-12 rounded-full bg-slate-950/85 border-2 border-cyan-400 flex items-center justify-center text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
           title="Orientar al Norte"
         >
-          <img src="/assets/icons/hud/hud-compass.png" alt="Norte" className="w-7 h-7 object-contain" />
+          <img src="/assets/icons/hud/hud-compass.png" alt="Norte" className="w-8 h-8 object-contain" />
         </button>
 
-        {/* 2. Botón Selector Satélite / Táctico */}
         <button
           type="button"
           onClick={handleToggleMapStyle}
-          className="px-3 py-1.5 rounded-lg bg-slate-950/85 border border-cyan-400/80 text-cyan-400 text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:bg-cyan-950/60 transition-all whitespace-nowrap active:scale-95 cursor-pointer"
+          className="w-12 h-12 rounded-xl bg-slate-950/85 border border-cyan-400/80 text-cyan-400 flex flex-col items-center justify-center shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
           title="Cambiar vista de mapa"
         >
-          {isSatelliteView ? (
-            <>
-              <img src="/assets/icons/hud/hud-map-tactical.png" alt="Táctico" className="w-5 h-5 object-contain" />
-              <span>TÁCTICO</span>
-            </>
-          ) : (
-            <>
-              <img src="/assets/icons/hud/hud-map-satellite.png" alt="Satélite" className="w-5 h-5 object-contain" />
-              <span>SATÉLITE</span>
-            </>
-          )}
+          <img
+            src={`/assets/icons/hud/${isSatelliteView ? 'hud-map-tactical' : 'hud-map-satellite'}.png`}
+            alt=""
+            className="w-5 h-5 object-contain"
+          />
+          <span className="text-[8px] font-mono font-bold tracking-tighter mt-0.5">
+            {isSatelliteView ? 'TÁCTICO' : 'SATÉLITE'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            followPlayerRef.current = true;
+            setFollowPlayer(true);
+            if (mapRef.current && myPlayer.lat && myPlayer.lng) {
+              mapRef.current.flyTo({
+                center: [myPlayer.lng, myPlayer.lat],
+                zoom: 17,
+                duration: 800,
+              });
+            }
+          }}
+          className={`w-12 h-12 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 flex items-center justify-center ${
+            followPlayer
+              ? 'bg-hud-cyan/20 border-hud-cyan text-hud-cyan shadow-hud-cyan/30'
+              : 'bg-hud-card/80 border-hud-border text-hud-muted hover:text-white'
+          }`}
+          title="Centrar en mi posición"
+        >
+          <img src="/assets/icons/hud/hud-locate-center.png" alt="Centrar" className="w-6 h-6 object-contain" />
         </button>
       </div>
     </div>
