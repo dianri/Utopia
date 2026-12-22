@@ -10,7 +10,7 @@ export function createMonsterHandlers({
   setLastExternalMonsterTick, setMonster, setMonsters, monstersRef, addLog,
   activeCombatMonsterIdRef, setIsCombatArenaOpen, setActiveCombatMonsterId, isHostRef, monsterRef,
   handleHostMonsterLootDropRef, droppedMonsterLootIdsRef, myPlayerRef, setMyPlayer, monsterAIsRef,
-  monsterAIRef, setPlayers,
+  monsterTauntRef, setPlayers,
 }: Context) {
   return {
     onMonsterUpdate: (updatedMonster) => {
@@ -170,10 +170,7 @@ export function createMonsterHandlers({
         }
       }
       if (fromPlayerId) {
-        const targetMonsterAI = monsterId ? monsterAIsRef.current.get(monsterId) : monsterAIRef.current;
-        if (targetMonsterAI) {
-          targetMonsterAI.setAggroTarget(fromPlayerId);
-        }
+        monsterAIsRef.current.get(monsterId)?.setAggroTarget(fromPlayerId);
       }
       setPlayers((prev) =>
         prev.map((p) =>
@@ -182,6 +179,11 @@ export function createMonsterHandlers({
             : p
         )
       );
+    },
+    onMonsterTaunted: ({ playerId, playerNickname, durationMs }) => {
+      // Lo guardan todos, no solo el anfitrión, por si cambia quién mueve a los monstruos
+      monsterTauntRef.current = { playerId, expiresAt: Date.now() + durationMs };
+      addLog(`¡${playerNickname} provoca al monstruo y atrae su furia!`, 'combat');
     },
     onMonsterAIHeartbeat: () => {
       setLastExternalMonsterTick(Date.now());

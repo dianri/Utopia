@@ -14,6 +14,12 @@ export interface MonsterAIUpdateResult {
   shouldDropLoot?: boolean;
 }
 
+/** Provocación activa de un tanque: mientras dura, los monstruos van a por él. */
+export interface MonsterTaunt {
+  playerId: string;
+  expiresAt: number;
+}
+
 export class MonsterAIController {
   private treasureLocation: Coordinates;
   private centerLocation?: Coordinates;
@@ -48,7 +54,8 @@ export class MonsterAIController {
   public update(
     monster: Monster,
     players: Player[],
-    isChestUnderContest: boolean = false
+    isChestUnderContest: boolean = false,
+    tauntingPlayerId: string | null = null
   ): MonsterAIUpdateResult {
     const result: MonsterAIUpdateResult = {
       updatedMonster: { ...monster },
@@ -162,8 +169,14 @@ export class MonsterAIController {
 
     const aggroRadius = isEnraged ? 120 : 85;
 
+    // La provocación de un tanque manda sobre todo lo demás, incluida la defensa del cofre
+    const taunter = tauntingPlayerId ? livingPlayers.find((p) => p.id === tauntingPlayerId) : undefined;
+    if (taunter && getDistanceMeters(monster, { lat: taunter.lat!, lng: taunter.lng! }) <= aggroRadius * 1.5) {
+      targetPlayer = taunter;
+    }
+
     // A. Si el cofre está siendo pirateado o manipulado, el monstruo entra en SPRINT DE FURIA DEFENSIVA
-    if (isChestUnderContest) {
+    if (!targetPlayer && isChestUnderContest) {
       const defendSpeed = isEnraged ? 4.2 : 3.8; // Sprint drástico de furia defensiva (3.5 - 4.0 m/s)
       const distToChest = getDistanceMeters(monster, this.treasureLocation);
 

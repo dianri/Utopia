@@ -7,7 +7,7 @@ import type { GameState } from './useGameState';
 /** Arranque: sesión anónima, partida en curso, enlace `?room=` y cancelación remota. */
 export function useSessionBootstrap({
   setCurrentUserId, setSavedActiveRoomCode, handleJoinRoomRef, setJoinModalInitialCode,
-  setShowJoinModal, setCancelledAlertMessage, monsterAIRef, setRoom, setMyPlayer, setPlayers,
+  setShowJoinModal, setCancelledAlertMessage, setRoom, setMyPlayer, setPlayers,
   setCrates,
 }: GameState) {
   // 1. INICIALIZAR SESIÓN ANÓNIMA, VERIFICAR SESIÓN ACTIVA Y DETECTAR URL PARAM ?room=CODE
@@ -104,7 +104,6 @@ export function useSessionBootstrap({
   const handleRemoteGameCancelled = useCallback((reason: string = 'Misión abortada por el anfitrión') => {
     soundEffects.playAlarm();
     setCancelledAlertMessage(reason);
-    monsterAIRef.current = null;
     soundEffects.stopAll();
     localStorage.removeItem('utopia_active_room');
     setSavedActiveRoomCode(null);

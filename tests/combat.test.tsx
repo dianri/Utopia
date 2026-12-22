@@ -149,6 +149,62 @@ describe('combate contra el monstruo', () => {
   });
 });
 
+describe('a quién persigue el monstruo', () => {
+  /** El jugador local mueve los monstruos; el rival está conectado a 20 m del monstruo y él a 60 m. */
+  async function hostWithAlly(myRole: 'tank' | 'marksman', allyRole: 'tank' | 'marksman') {
+    await enterRunningGame({ role: myRole, rival: { role: allyRole }, game: { host_id: server.userId } });
+    const ally = player(RIVAL);
+    server.setOnline('user-rival', { playerId: ally.id, userId: 'user-rival', joinedAt: Number.MAX_SAFE_INTEGER });
+    const { lat, lng } = pointAt(monster(), 20, 90);
+    server.receive('player_move', { ...ally, playerId: ally.id, lat, lng });
+    await walkTo(pointAt(monster(), 60, 270));
+    await advance(1000);
+    return ally;
+  }
+  const hitBy = (playerId: string) =>
+    server.receive('monster_damaged', { damage: 10, fromPlayerId: playerId, currentHp: 1190, monsterId: 'monster_1' });
+
+  it('la provocación del tanque local atrae al monstruo 8 s y después vuelve a por quien le disparó', async () => {
+    const ally = await hostWithAlly('tank', 'marksman');
+    hitBy(ally.id);
+    await advance(1000);
+    expect(monster().targetPlayerId).toBe(ally.id);
+
+    await click(/Provocación y Escudo/);
+    expect(server.sentEvents('monster_taunted')).toEqual([
+      { playerId: me().id, playerNickname: ME, durationMs: 8000 },
+    ]);
+    await advance(1000);
+    expect(monster().targetPlayerId).toBe(me().id);
+
+    await advance(8000);
+    expect(monster().targetPlayerId).toBe(ally.id);
+  });
+
+  it('la provocación de un compañero le quita el monstruo a quien le disparó y le protege a la mitad', async () => {
+    const ally = await hostWithAlly('marksman', 'tank');
+    hitBy(me().id);
+    await advance(1000);
+    expect(monster().targetPlayerId).toBe(me().id);
+
+    server.receive('monster_taunted', { playerId: ally.id, playerNickname: RIVAL, durationMs: 8000 });
+    await advance(1000);
+    expect(monster().targetPlayerId).toBe(ally.id);
+
+    await waitUntil('golpea al tanque', () => server.sentEvents('player_hit').length > 0, 6000);
+    expect(server.sentEvents('player_hit')[0]).toMatchObject({ playerId: ally.id, damage: 12 });
+  });
+
+  it('la provocación aparta al monstruo de la defensa del cofre', async () => {
+    const ally = await hostWithAlly('marksman', 'tank');
+    server.receive('chest_interacting', { isInteracting: true, playerId: ally.id });
+    await advance(1000);
+    server.receive('monster_taunted', { playerId: ally.id, playerNickname: RIVAL, durationMs: 8000 });
+    await advance(1000);
+    expect(monster()).toMatchObject({ state: 'chase', targetPlayerId: ally.id });
+  });
+});
+
 describe('duelo entre jugadores', () => {
   const rivalSpot = pointAt(CENTER, 100, 180);
 

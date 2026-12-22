@@ -19,7 +19,7 @@ export function useMapTargets({
   realtimeRef, cancelMovementRef, addLog, playersRef, structuresRef, isPlayerInSafeZone,
   handleMapClickRef, monstersRef, monsterRef, roomRef, isRoleSkillActiveRef, lastMapAttackTimeRef,
   setMyPlayer, setIsMapShooting, activeCombatMonsterIdRef, setIsCombatArenaOpen,
-  setActiveCombatMonsterId, setMonster, setMonsters, monsterAIsRef, monsterAIRef,
+  setActiveCombatMonsterId, setMonster, setMonsters, monsterAIsRef,
 }: GameState & TacticalLogApi & SafeZonesApi) {
   const initiatePvPCombatWith = useCallback((target: Player) => {
     const me = myPlayerRef.current;
@@ -274,7 +274,7 @@ export function useMapTargets({
           );
 
           // Aggro reactivo hacia el tirador
-          const ai = monsterAIsRef.current.get(monsterId) || monsterAIRef.current;
+          const ai = monsterAIsRef.current.get(monsterId);
           if (ai && !isDefeated) {
             ai.setAggroTarget(player.id);
           }

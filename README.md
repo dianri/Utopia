@@ -46,9 +46,10 @@ Gobernado por [`MonsterAIController`](file:///Users/dian/antigravity/Utopia/src/
   - **Radio de Detección:** 85 metros (ampliado a 120m en Fase 2).
   - **Velocidad de Persecución:** 3.2 m/s (~11.5 km/h).
   - **Prioridad de Objetivos:**
-    1. **Venganza Prioritaria:** Persigue con máxima prioridad al jugador que le disparó recientemente (`forcedTargetPlayerId`).
-    2. **Atracción del Tanque:** Si no hay agresor directo, prioriza atacar al jugador de rol **Tanque** (`role === 'tank'`).
-    3. **Proximidad:** Jugador vivo más cercano al aire libre.
+    1. **Provocación del Tanque:** Durante 8 s, todos los monstruos a menos de 127 m (180 m en Fase 2) van a por el tanque que activa su habilidad, aunque otro les dispare o esté abriendo el cofre. En ese tiempo el tanque recibe la mitad de daño.
+    2. **Venganza Prioritaria:** Persigue con máxima prioridad al jugador que le disparó recientemente (`forcedTargetPlayerId`).
+    3. **Atracción del Tanque:** Si no hay agresor directo, prioriza atacar al jugador de rol **Tanque** (`role === 'tank'`).
+    4. **Proximidad:** Jugador vivo más cercano al aire libre.
   - **Pérdida de Rastro:** El monstruo pierde inmediatamente el aggro si el objetivo entra a un **Refugio / Casa Táctica (`🏠`)** o al **Hospital de Campaña (`🏥`)**, y descarta a combatientes en estado "Herido de Muerte".
   - **Ataque en Mapa y Triple Capa Anti-Fantasmas (`useMonsterAI.ts` / `monsterAI.ts`):** A distancia $\le 15\text{m}$, inflige 24 DMG cada 1.2s (35 DMG en Fase 2). Todo ataque exterior pasa por un triple filtro estricto: 1) Monstruos convalecientes (`wounded` o $\le 0$ HP) no pueden atacar; 2) La distancia física real debe ser $\le 28\text{m}$ geodésicos; y 3) Jugadores inmersos en una arena de duelo activa quedan blindados contra agresiones simultáneas de monstruos del mapa exterior.
 - **Fase 2: Modo Enfurecimiento (`enraged` al $\le 30\%$ HP / 150 HP):**

@@ -18,7 +18,7 @@ import type { MovementApi } from './useMovement';
 export function useMonsterCombat({
   monsters, monster, activeCombatMonsterId, myPlayer, room, isRoleSkillActive, realtimeRef,
   myPlayerRef, setMonster, setMonsters, addLogRef, setMyPlayer, activeCombatMonsterIdRef,
-  setIsCombatArenaOpen, setActiveCombatMonsterId, monsterAIsRef, monsterAIRef, addLog, monstersRef,
+  setIsCombatArenaOpen, setActiveCombatMonsterId, monsterAIsRef, addLog, monstersRef,
   monsterRef, isCombatArenaOpen, fleeImmunityUntilRef, isPvPModalOpenRef, queuedMonsterRef,
   setQueuedMonster, cancelMovement, isChestLockModalOpenRef, setIsChestLockModalOpen,
   isRoleSkillActiveRef, setPlayers, roomRef, setFleeImmunityUntil,
@@ -129,7 +129,7 @@ export function useMonsterCombat({
       }
 
       if (myPlayerRef.current) {
-        const ai = monsterAIsRef.current.get(targetId) || monsterAIRef.current;
+        const ai = monsterAIsRef.current.get(targetId);
         if (ai && !isDefeated) {
           ai.setAggroTarget(myPlayerRef.current.id);
         }

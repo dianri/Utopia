@@ -6,7 +6,7 @@ import type { RealtimeSyncApi } from './useRealtimeSync';
 
 /** Cancelar o abandonar la partida. */
 export function useLeaveGame({
-  room, myPlayer, realtime, monsterAIRef, setSavedActiveRoomCode, setRoom, setMyPlayer, setPlayers,
+  room, myPlayer, realtime, setSavedActiveRoomCode, setRoom, setMyPlayer, setPlayers,
   setCrates, setDroppedItems, setChestPhase, setChestStep, setIsChestLockModalOpen,
   setIsChestInteractedGlobally,
 }: GameState & RealtimeSyncApi) {
@@ -26,7 +26,6 @@ export function useLeaveGame({
     }
 
     realtime.broadcastGameCancelled('Misión abortada por el anfitrión');
-    monsterAIRef.current = null;
     soundEffects.stopAll();
 
     if (room.id) {
@@ -59,7 +58,6 @@ export function useLeaveGame({
       console.warn('Error al desvincular jugador de la tabla players:', err);
     }
 
-    monsterAIRef.current = null;
     soundEffects.stopAll();
 
     if (room.id) {

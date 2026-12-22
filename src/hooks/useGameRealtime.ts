@@ -51,6 +51,7 @@ export interface RealtimeCallbacks {
   }) => void;
   onPlayerDamaged?: (payload: { playerId: string; damage: number; currentHp: number }) => void;
   onMonsterDamaged?: (payload: { damage: number; fromPlayerId: string; currentHp: number; monsterId?: string }) => void;
+  onMonsterTaunted?: (payload: { playerId: string; playerNickname: string; durationMs: number }) => void;
   onGhostPing?: (ping: GhostPing) => void;
   onRadarActivated?: (payload: { activatedBy: string; expiresAt: number }) => void;
   onCrateLooted?: (payload: { crateId: string; playerId: string; playerNickname: string; weaponName: string }) => void;
@@ -189,6 +190,11 @@ export function useGameRealtime(
     // 4.1. ACTUALIZACIÓN DE ESTADO DEL MONSTRUO (HERIDO / DERROTADO)
     channel.on('broadcast', { event: 'monster_status_updated' }, ({ payload }) => {
       callbacksRef.current.onMonsterStatusUpdated?.(payload);
+    });
+
+    // 4.2. PROVOCACIÓN DEL TANQUE
+    channel.on('broadcast', { event: 'monster_taunted' }, ({ payload }) => {
+      callbacksRef.current.onMonsterTaunted?.(payload);
     });
 
     // 5. PINGS DE FANTASMA
@@ -524,6 +530,15 @@ export function useGameRealtime(
       payload: { ping },
     });
   }, []);
+
+  const broadcastMonsterTaunted = useCallback((playerNickname: string, durationMs: number) => {
+    if (!channelRef.current || !isSubscribedRef.current || !myPlayerId) return;
+    channelRef.current.send({
+      type: 'broadcast',
+      event: 'monster_taunted',
+      payload: { playerId: myPlayerId, playerNickname, durationMs },
+    });
+  }, [myPlayerId]);
 
   const broadcastRadarActivated = useCallback((nickname: string, expiresAt: number) => {
     if (!channelRef.current || !isSubscribedRef.current) return;
@@ -864,6 +879,7 @@ export function useGameRealtime(
     broadcastMonsterDamaged,
     broadcastMonsterStatusUpdated,
     broadcastGhostPing,
+    broadcastMonsterTaunted,
     broadcastRadarActivated,
     broadcastCrateLooted,
     broadcastPlayerRevived,
