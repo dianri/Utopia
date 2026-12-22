@@ -2,6 +2,7 @@ import React from 'react';
 import { Play, Users } from 'lucide-react';
 import { soundEffects } from '../../services/soundEffects';
 import { GameExplorer } from './GameExplorer';
+import { VersionBadge } from './VersionBadge';
 import type { ActiveGameItem } from './GameExplorer';
 import type { Game } from '../../hooks/game/useGame';
 
@@ -23,12 +24,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ game }) => {
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#00f0ff08_1px,transparent_1px),linear-gradient(to_bottom,#00f0ff08_1px,transparent_1px)] bg-[size:3rem_3rem] pointer-events-none" />
 
       {/* CABECERA */}
-      <div className="relative z-10 flex items-center justify-between pb-3 border-b border-hud-border/40">
+      <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b border-hud-border/40">
         <div className="flex items-center gap-2">
           <img src="/assets/icons/app/app-logo.png" alt="Utopia Logo" className="w-8 h-8 object-contain" />
-          <span className="text-xs font-mono font-black text-hud-cyan tracking-widest uppercase">
-            UTOPIA // PROTOCOLO DE CAZA
-          </span>
+          <div className="flex flex-col items-start gap-1">
+            <span className="text-xs font-mono font-black text-hud-cyan tracking-widest uppercase">
+              UTOPIA // PROTOCOLO DE CAZA
+            </span>
+            <VersionBadge />
+          </div>
         </div>
 
         <button

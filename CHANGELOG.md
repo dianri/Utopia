@@ -5,6 +5,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.3.0 · Botón de versión y actualización (`VersionBadge.tsx`, `appUpdate.ts`, `vite.config.ts`, `vercel.json`):**
+  - La pantalla de inicio enseña la versión, como MisDecimos y ColeFinder. Al tocarla se ven el commit, la fecha de compilación, el entorno y la conexión, y se puede forzar la actualización limpiando la caché. Se conservan la sesión, el nombre y la partida en curso; sin conexión no se borra nada.
+  - Cuando hay una versión nueva publicada, el botón cambia a «Actualizar». Se comprueba al abrir el inicio, al volver a la app y cada 5 minutos con `/version.json`. No se recarga nunca sola.
+  - Nueva dependencia de desarrollo: `@types/node`.
 - **v1.2.0 · Ritmo, entrada fácil y revancha:**
   - **Velocidad «Ágil»** (6 m/s), elegida por defecto al crear una partida con Tap-to-Move. En ella los monstruos persiguen a 6,7 m/s (`getMonsterSpeedScale` en `matchRules.ts`); con GPS real y en las demás velocidades no cambian.
   - **Entrar con un enlace** (`JoinRoomModal.tsx`): `/?room=CODIGO` pide solo el nombre, enseña la sala y quién está dentro, y reparte la clase al azar con opción de cambiarla. Avisa si la partida ya terminó. El último nombre usado se recuerda.
@@ -13,6 +17,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.3.1 · No se podía huir y la pantalla de combate salía apretada (`CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
+  - En móviles con poco alto visible (por ejemplo 391×642, con las barras de Chrome), el botón HUIR quedaba por debajo del borde y no se podía llegar a él. Ahora está siempre a la vista, en el combate contra el monstruo y en los duelos; si algo no cabe, se desplaza el resto.
+  - El nombre del monstruo sale una sola vez, con su amenaza al lado, y hay separación entre la carta, el estado y el botón. La zona de tiro ocupa el alto que sobra.
+  - En los duelos se quitan la cabecera con el número de canal y el separador «VS».
+  - En horizontal, el blanco va a la izquierda y el estado con HUIR a la derecha.
 - **v1.2.4 · Iconos de los pings del modo fantasma (`public/assets/icons/hud/ping-*.png`, `scripts/extract_icons.py`):** PELIGRO salía sin icono, AYUDA mostraba el de peligro y BOTÍN el de ayuda. El script recortaba la última fila del atlas con un ancho menor que el real y los iconos quedaban corridos un puesto.
 - **v1.2.3 · Avisos y botones que se tapaban (`src/components/HUD/`, `GameMap.tsx`, `index.css`):**
   - Todos los avisos de arriba (monstruo cerca, radar, herido, modo fantasma, refugio u hospital, fuera de zona, huida) van en una sola columna debajo de la barra de vida. Antes cada grupo tenía su posición fija y se dibujaban unos encima de otros.

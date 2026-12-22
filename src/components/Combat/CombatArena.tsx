@@ -470,48 +470,23 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-4 sm:p-6 bg-slate-950/95 backdrop-blur-xl select-none overflow-hidden transition-all duration-100 ${
+      className={`arena-layout fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl select-none transition-transform duration-100 ${
         screenShake ? 'translate-x-1.5 translate-y-1' : ''
       }`}
     >
       {/* VIGNETTE DE IMPACTO ROJO AL RECIBIR DAÑO */}
       <div
-        className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-200 ${
+        className={`pointer-events-none fixed inset-0 z-40 transition-opacity duration-200 ${
           isMonsterAttacking
             ? 'opacity-100 bg-red-600/35 ring-[16px] ring-inset ring-red-500'
             : 'opacity-0'
         }`}
       />
 
-      {/* 1. CABECERA TÁCTICA DEL COMBATE */}
-      <div className="w-full max-w-md flex items-center justify-between z-20 pt-1">
-        <div className="flex items-center gap-2">
-          <div className={`px-2.5 py-1 rounded-md ${visual.arenaHeaderBadgeBg} border flex items-center gap-1.5 animate-pulse`}>
-            <img src={visual.icon} alt={visual.label} className="w-4 h-4 object-contain" />
-            <span className="text-xs font-mono font-black tracking-wider uppercase">
-              DUELO: {visual.label}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {monster.isEnraged ? (
-            <div className="px-2.5 py-1 rounded-md bg-orange-950/80 border border-orange-500 text-orange-300 flex items-center gap-1 text-[11px] font-mono font-bold animate-bounce">
-              <Flame className="w-3.5 h-3.5 text-orange-400" />
-              <span>FURIA ACTIVA</span>
-            </div>
-          ) : (
-            <div className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-bold ${visual.threatBadgeBg}`}>
-              {visual.threatLabel}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 2. CARTA CENTRAL DEL MONSTRUO (ESTILO POKÉMON / TÁCTICO) */}
-      <div className="w-full max-w-sm flex-1 flex flex-col items-center justify-center my-auto z-20 relative">
+      {/* 1. CARTA CENTRAL DEL MONSTRUO (ESTILO POKÉMON / TÁCTICO) */}
+      <div className="arena-target z-20 relative">
         <div
-          className={`w-full max-w-[320px] rounded-2xl bg-gradient-to-b ${visual.cardBgGradient} border-2 transition-transform duration-100 shadow-2xl relative overflow-hidden ${
+          className={`w-full h-full flex flex-col rounded-2xl bg-gradient-to-b ${visual.cardBgGradient} border-2 transition-transform duration-100 shadow-2xl relative overflow-hidden ${
             cardHitAnim
               ? `${visual.cardHitBorder} ${visual.cardHitGlow}`
               : monster.isEnraged
@@ -520,21 +495,28 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
           }`}
         >
           {/* Cabecera de la carta: Nombre y Tipo */}
-          <div className={`px-4 py-2.5 ${visual.cardHeaderBg} border-b ${visual.cardHeaderBorder} flex items-center justify-between`}>
-            <div className="flex items-center gap-2">
-              <img src={visual.icon} alt={visual.label} className="w-5 h-5 object-contain" />
-              <span className="font-mono font-black text-sm text-white uppercase tracking-wider">
+          <div className={`shrink-0 px-3 py-2.5 ${visual.cardHeaderBg} border-b ${visual.cardHeaderBorder} flex items-center justify-between gap-3`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <img src={visual.icon} alt="" className="w-6 h-6 object-contain shrink-0" />
+              <span className="font-mono font-black text-sm leading-tight text-white uppercase">
                 {monster.name || visual.defaultName}
               </span>
             </div>
-            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold border ${visual.cardBadgeBg}`}>
-              {visual.label}
-            </span>
+            {monster.isEnraged ? (
+              <span className="shrink-0 px-2 py-1 rounded-md bg-orange-950/80 border border-orange-500 text-orange-300 flex items-center gap-1 text-[10px] font-mono font-bold animate-pulse">
+                <Flame className="w-3.5 h-3.5 text-orange-400" />
+                FURIA ACTIVA
+              </span>
+            ) : (
+              <span className={`shrink-0 px-2 py-1 rounded-md border text-[10px] font-mono font-bold ${visual.threatBadgeBg}`}>
+                {visual.threatLabel}
+              </span>
+            )}
           </div>
 
           {/* Ilustración / Arena Táctica de Puntería y Evasión del Monstruo */}
           <div
-            className="relative h-56 sm:h-64 w-full bg-gradient-to-b from-black/70 via-black/90 to-slate-950 flex items-center justify-center overflow-hidden cursor-crosshair select-none"
+            className="relative flex-1 min-h-0 w-full bg-gradient-to-b from-black/70 via-black/90 to-slate-950 flex items-center justify-center overflow-hidden cursor-crosshair select-none"
             onClick={handleMissClick}
           >
             {/* Retícula de radar de fondo decorativa */}
@@ -669,7 +651,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
           </div>
 
           {/* Barra de Vida Global del Monstruo */}
-          <div className={`p-3.5 bg-slate-950/90 border-t ${visual.cardHeaderBorder} flex flex-col gap-1.5`}>
+          <div className={`shrink-0 px-3 py-2.5 bg-slate-950/90 border-t ${visual.cardHeaderBorder} flex flex-col gap-1.5`}>
             <div className="flex items-center justify-between text-xs font-mono">
               <span className={`${visual.accentTextColor} font-bold flex items-center gap-1`}>
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -693,8 +675,8 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         </div>
       </div>
 
-      {/* 3. PANEL INFERIOR: ESTADO DEL JUGADOR, ARMA Y ACCIONES */}
-      <div className="w-full max-w-md bg-slate-900/90 border-2 border-slate-700/80 rounded-2xl p-4 shadow-2xl backdrop-blur-md z-20 flex flex-col gap-3">
+      {/* 2. PANEL INFERIOR: ESTADO DEL JUGADOR, MASCOTAS Y ARMA */}
+      <div className="arena-status bg-slate-900/90 border-2 border-slate-700/80 rounded-2xl p-3 shadow-2xl z-20 flex flex-col gap-2.5">
         {/* Barra de Vida del Jugador */}
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between text-xs font-mono">
@@ -807,18 +789,18 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
             )}
           </div>
         </div>
+      </div>
 
-        {/* BOTONES DE ACCIÓN: HUIR (EXPANDIDO Y CENTRADO) */}
-        <div className="w-full pt-1">
-          <button
-            type="button"
-            onClick={onFlee}
-            className="w-full py-3.5 px-4 rounded-xl font-mono font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-slate-800/90 hover:bg-slate-700/90 text-amber-300 border-2 border-amber-500/60 shadow-lg shadow-amber-950/40 transition-all active:scale-95"
-          >
-            <Footprints className="w-4 h-4 text-amber-400" />
-            <span>HUIR (5s SPRINT)</span>
-          </button>
-        </div>
+      {/* 3. HUIR: siempre a la vista, aunque el resto no quepa */}
+      <div className="arena-flee z-30">
+        <button
+          type="button"
+          onClick={onFlee}
+          className="w-full py-3 px-4 rounded-xl font-mono font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-amber-300 border-2 border-amber-500/60 shadow-lg shadow-amber-950/40 transition-all active:scale-95"
+        >
+          <Footprints className="w-4 h-4 text-amber-400" />
+          <span>HUIR (5s SPRINT)</span>
+        </button>
       </div>
     </div>
   );
