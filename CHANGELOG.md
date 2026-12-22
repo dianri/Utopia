@@ -5,6 +5,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.3.0 · Botón de versión y actualización (`VersionBadge.tsx`, `appUpdate.ts`, `vite.config.ts`, `vercel.json`):**
+  - La pantalla de inicio enseña la versión, como MisDecimos y ColeFinder. Al tocarla se ven el commit, la fecha de compilación, el entorno y la conexión, y se puede forzar la actualización limpiando la caché. Se conservan la sesión, el nombre y la partida en curso; sin conexión no se borra nada.
+  - Cuando hay una versión nueva publicada, el botón cambia a «Actualizar». Se comprueba al abrir el inicio, al volver a la app y cada 5 minutos con `/version.json`. No se recarga nunca sola.
+  - Nueva dependencia de desarrollo: `@types/node`.
 - **v1.2.0 · Ritmo, entrada fácil y revancha:**
   - **Velocidad «Ágil»** (6 m/s), elegida por defecto al crear una partida con Tap-to-Move. En ella los monstruos persiguen a 6,7 m/s (`getMonsterSpeedScale` en `matchRules.ts`); con GPS real y en las demás velocidades no cambian.
   - **Entrar con un enlace** (`JoinRoomModal.tsx`): `/?room=CODIGO` pide solo el nombre, enseña la sala y quién está dentro, y reparte la clase al azar con opción de cambiarla. Avisa si la partida ya terminó. El último nombre usado se recuerda.
