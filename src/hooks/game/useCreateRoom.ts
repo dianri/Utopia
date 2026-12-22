@@ -13,7 +13,7 @@ import {
   getMaxHpForRole,
   inventoryItemToWeapon,
 } from '../../services/combatEngine';
-import { savePlayerSessionSnapshot } from '../../services/playerSession';
+import { keepRoomInUrl, rememberNickname, savePlayerSessionSnapshot } from '../../services/playerSession';
 import type {
   MovementMode,
   PlayerSpeed,
@@ -30,11 +30,15 @@ export function useCreateRoom({
   currentUserId, setMonster, setMonsters, setCurrentChestIndex, currentChestIndexRef,
   setChestPhase, setChestStep, chestPhaseRef, chestStepRef, setIsChestLockModalOpen,
   setIsChestInteractedGlobally, setRoom, setMyPlayer, setPlayers, setCrates, setWildPets,
-  setDroppedItems, resetPosition, setSavedActiveRoomCode, setShowCreateModal,
+  setDroppedItems, resetPosition, setSavedActiveRoomCode, setShowCreateModal, forgetPreviousMatch,
 }: GameState & MovementApi) {
   // ==========================================
   // ACCIONES DE LOBBY: CREAR Y UNIRSE
   // ==========================================
+  /**
+   * `confirmRoom` se llama con la sala ya creada y antes de entrar en ella. Si devuelve false, la
+   * sala se cancela y no se entra. Devuelve si se ha entrado en la sala.
+   */
   const handleCreateRoom = async (config: {
     roomName: string;
     isPublic: boolean;
@@ -44,7 +48,7 @@ export function useCreateRoom({
     center: Coordinates;
     nickname: string;
     role: PlayerRole;
-  }) => {
+  }, confirmRoom?: (code: string) => Promise<boolean>): Promise<boolean> => {
     soundEffects.initOnUserInteraction();
     const userId = currentUserId || (await ensureAnonymousAuth());
 
@@ -152,7 +156,7 @@ export function useCreateRoom({
     if (gameError || !gameData) {
       console.error('Error al crear sala:', gameError);
       alert('Error al crear la sala. Verifica tu conexión a Supabase.');
-      return;
+      return false;
     }
 
     const hostInventory = getDefaultInventoryForRole(config.role);
@@ -181,7 +185,16 @@ export function useCreateRoom({
 
     if (playerError || !playerData) {
       console.error('Error al crear perfil de jugador:', playerError);
-      return;
+      return false;
+    }
+
+    if (confirmRoom && !(await confirmRoom(gameData.code))) {
+      const { error: cancelErr } = await (supabase.rpc as any)('set_game_status', {
+        p_game_id: gameData.id,
+        p_status: 'cancelled',
+      });
+      if (cancelErr) console.warn('No se pudo cancelar la sala sobrante:', cancelErr);
+      return false;
     }
 
     const resolvedHostSpeed: PlayerSpeed =
@@ -241,6 +254,10 @@ export function useCreateRoom({
       equippedItemId: hostBestWeapon.id,
     };
 
+    forgetPreviousMatch();
+    rememberNickname(config.nickname);
+    keepRoomInUrl(gameData.code);
+
     // Inicializar monstruo 1 en el cofre del tesoro
     const initMonster = createSequentialMonster(1, treasureLoc, safeRadiusMeters);
     setMonster(initMonster);
@@ -274,6 +291,7 @@ export function useCreateRoom({
     localStorage.setItem('utopia_active_room', gameData.code);
     setSavedActiveRoomCode(gameData.code);
     setShowCreateModal(false);
+    return true;
   };
 
   return {

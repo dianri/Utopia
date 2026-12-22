@@ -84,6 +84,7 @@ export interface RealtimeCallbacks {
   }) => void;
   onGameCancelled?: (payload: { reason?: string }) => void;
   onGameVictory?: (payload: { winnerTeam: boolean; unlockedBy: string }) => void;
+  onRematchReady?: (payload: { code: string; nickname: string }) => void;
   onPvPEncounter?: (payload: { combatId: string; player1Id: string; player2Id: string }) => void;
   onPvPEncounterEnd?: (payload: { combatId: string; winnerId?: string; loserId?: string }) => void;
   onPvPPlayerDefeated?: (payload: { winnerId?: string; loserId: string; timestamp?: number }) => void;
@@ -323,6 +324,11 @@ export function useGameRealtime(
       callbacksRef.current.onGameVictory?.(payload);
     });
 
+    // 12.1.1. REVANCHA: OTRO JUGADOR YA HA CREADO LA SALA
+    channel.on('broadcast', { event: 'rematch_ready' }, ({ payload }) => {
+      callbacksRef.current.onRematchReady?.(payload);
+    });
+
     // 12.2. ENCUENTRO PVP ENTRE JUGADORES
     channel.on('broadcast', { event: 'pvp_encounter' }, ({ payload }) => {
       callbacksRef.current.onPvPEncounter?.(payload);
@@ -407,6 +413,8 @@ export function useGameRealtime(
         channelRef.current = null;
         setIsConnected(false);
       }
+      // En otra sala, los conectados de la anterior no cuentan para elegir anfitrión
+      setPresenceState({});
     };
   }, [roomCode, gameId, myPlayerId, myUserId, connectionEpoch]);
 
@@ -777,6 +785,11 @@ export function useGameRealtime(
     });
   }, []);
 
+  const broadcastRematchReady = useCallback(async (code: string, nickname: string) => {
+    if (!channelRef.current || !isSubscribedRef.current) return;
+    await channelRef.current.send({ type: 'broadcast', event: 'rematch_ready', payload: { code, nickname } });
+  }, []);
+
   const broadcastPvPEncounter = useCallback(
     (payload: { combatId: string; player1Id: string; player2Id: string; attackerId?: string; defenderId?: string }) => {
       if (!channelRef.current || !isSubscribedRef.current) return;
@@ -896,6 +909,7 @@ export function useGameRealtime(
     broadcastFullStateSync,
     broadcastGameCancelled,
     broadcastGameVictory,
+    broadcastRematchReady,
     broadcastPvPEncounter,
     broadcastPvPEncounterEnd,
     broadcastPvPPlayerDefeated,

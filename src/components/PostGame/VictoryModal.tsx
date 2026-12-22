@@ -3,13 +3,17 @@ import confetti from 'canvas-confetti';
 import { rankPlayers } from '../../services/matchRules';
 import type { Player } from '../../types/game';
 import { soundEffects } from '../../services/soundEffects';
-import { RotateCcw, BarChart3 } from 'lucide-react';
+import { RotateCcw, BarChart3, Swords } from 'lucide-react';
 
 interface VictoryModalProps {
   players: Player[];
   myPlayer?: Player | null;
   currentUserId?: string | null;
   onRestart: () => void;
+  onRematch: () => void;
+  /** Quién ha creado ya la sala de revancha. */
+  rematchFrom?: string;
+  isRematchLoading: boolean;
   onOpenLeaderboard: () => void;
   startedAt?: string | null;
   winnerNickname?: string | null;
@@ -20,6 +24,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   myPlayer,
   currentUserId,
   onRestart,
+  onRematch,
+  rematchFrom,
+  isRematchLoading,
   onOpenLeaderboard,
   startedAt,
   winnerNickname,
@@ -308,6 +315,20 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
         {/* BOTONES DE ACCIÓN */}
         <div className="flex flex-col gap-2 mt-1">
+          {rematchFrom && (
+            <p className="text-sm font-mono font-bold text-emerald-300">
+              {rematchFrom} quiere la revancha
+            </p>
+          )}
+          <button
+            onClick={onRematch}
+            disabled={isRematchLoading}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-mono font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/30 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            <Swords className="w-4 h-4" />
+            <span>{isRematchLoading ? 'Preparando la sala…' : rematchFrom ? 'Unirme a la revancha' : 'Revancha'}</span>
+          </button>
+
           <button
             onClick={onOpenLeaderboard}
             className="w-full py-2.5 rounded-xl bg-hud-panel border border-hud-cyan/60 hover:border-hud-cyan text-xs font-mono font-black text-hud-cyan uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
@@ -318,10 +339,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
           <button
             onClick={onRestart}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-400 text-black font-mono font-black text-sm uppercase tracking-wider shadow-lg shadow-yellow-500/30 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-xl bg-hud-panel border border-hud-border hover:border-yellow-500 text-xs font-mono font-black text-slate-300 uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Volver al Lobby / Nueva Partida</span>
+            <span>Volver al Lobby</span>
           </button>
         </div>
       </div>

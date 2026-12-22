@@ -147,6 +147,12 @@ export function useGameState() {
   const chestTransitionCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastDecryptedChestLocationRef = useRef<Coordinates | null>(null);
 
+  // REVANCHA E INVITACIÓN POR ENLACE
+  const [rematchInvite, setRematchInvite] = useState<{ code: string; nickname: string } | null>(null);
+  const [isRematchLoading, setIsRematchLoading] = useState<boolean>(false);
+  const [isInviteLink, setIsInviteLink] = useState<boolean>(false);
+  const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
+
   // Reseteo y aislamiento estricto del progreso del cofre por partida (game.id)
   useEffect(() => {
     if (!room?.id) {
@@ -160,6 +166,8 @@ export function useGameState() {
       lastDecryptedChestLocationRef.current = null;
       monsterAIsRef.current.clear();
       monsterTauntRef.current = null;
+      droppedMonsterLootIdsRef.current.clear();
+      setRematchInvite(null);
       if (chestTransitionCooldownTimerRef.current) {
         clearTimeout(chestTransitionCooldownTimerRef.current);
       }
@@ -234,7 +242,48 @@ export function useGameState() {
   const cancelMovementRef = useRef<() => void>(() => {});
   const handleHostMonsterLootDropRef = useRef<((monster: Monster) => void) | null>(null);
 
+  /**
+   * Olvida la partida anterior al pasar directamente a otra sala (revancha). Se llama en el mismo
+   * bloque síncrono que asigna la nueva sala. Desde el inicio no hay partida previa y no hace nada.
+   */
+  const forgetPreviousMatch = () => {
+    if (!roomRef.current) return;
+    roomRef.current = null;
+    myPlayerRef.current = null;
+    if (chestTransitionCooldownTimerRef.current) clearTimeout(chestTransitionCooldownTimerRef.current);
+    chestTransitionCooldownTimerRef.current = null;
+    hasTriggeredChestOpenRef.current = false;
+    isChestTransitioningRef.current = false;
+    setIsChestTransitioning(false);
+    lastDecryptedChestLocationRef.current = null;
+    monsterAIsRef.current.clear();
+    monsterTauntRef.current = null;
+    droppedMonsterLootIdsRef.current.clear();
+    queuedMonsterRef.current = null;
+    setQueuedMonster(null);
+    setActiveCombatMonsterId(null);
+    setIsCombatArenaOpen(false);
+    setIsPvPModalOpen(false);
+    setPvpCombatId(null);
+    setPvpOpponentPlayerId(null);
+    setIsHospitalModalOpen(false);
+    setIsBackpackOpen(false);
+    setFleeImmunityUntil(0);
+    setIsRadarActive(false);
+    setRadarRemaining(0);
+    setIsRoleSkillActive(false);
+    setRoleSkillRemaining(0);
+    setRoleSkillCooldown(0);
+    setRevivingPlayerId(null);
+    setReviveProgress(0);
+    setGhostPings([]);
+    setCombatLogs([]);
+    setRematchInvite(null);
+  };
+
   return {
+    rematchInvite, setRematchInvite, isRematchLoading, setIsRematchLoading, isInviteLink,
+    setIsInviteLink, showHowToPlay, setShowHowToPlay, forgetPreviousMatch,
     cancelledAlertMessage,
     currentUserId, setCurrentUserId, room, setRoom, players, setPlayers, myPlayer, setMyPlayer,
     monster, setMonster, monsters, setMonsters, monstersRef, activeCombatMonsterId,

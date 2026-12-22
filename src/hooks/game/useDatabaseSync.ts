@@ -95,6 +95,8 @@ export function useDatabaseSync({
         (payload) => {
           if (payload.new) {
             const updated = payload.new as any;
+            // Un cambio de la partida anterior puede llegar cuando ya se ha pasado a la revancha
+            if (roomRef.current?.id !== updated.id) return;
             const updatedSpeed: PlayerSpeed | undefined =
               (updated?.settings?.player_speed as PlayerSpeed) ??
               (updated?.player_speed as PlayerSpeed) ??
@@ -131,11 +133,12 @@ export function useDatabaseSync({
               currentChestIndexRef.current = updatedChestIndex;
             }
             setRoom((prev) => {
-              if (!prev) return null;
+              if (!prev || prev.id !== updated.id) return prev;
               const nextRoom = {
                 ...prev,
                 status: updated.status,
                 ...(updated.host_id ? { hostId: updated.host_id } : {}),
+                ...(updated.started_at ? { startedAt: updated.started_at } : {}),
                 ...(updated.winner ? { winner: updated.winner } : {}),
                 ...(updated.ended_at ? { endedAt: updated.ended_at } : {}),
                 ...(updatedSpeed ? { playerSpeed: updatedSpeed } : {}),

@@ -22,6 +22,7 @@ import { useLeaveGame } from './useLeaveGame';
 import { useInventory } from './useInventory';
 import { useCreateRoom } from './useCreateRoom';
 import { useJoinRoom } from './useJoinRoom';
+import { useRematch } from './useRematch';
 import { useMapActions } from './useMapActions';
 
 /**
@@ -53,6 +54,7 @@ export function useGame() {
   const inventory = useInventory({ ...state, ...tacticalLog, ...playerPersistence });
   const createRoom = useCreateRoom({ ...state, ...movement });
   const joinRoom = useJoinRoom({ ...state, ...tacticalLog, ...playerPersistence, ...safeZones, ...movement });
+  const rematch = useRematch({ ...state, ...realtimeSync, ...createRoom, ...joinRoom });
   const mapActions = useMapActions({ ...state, ...tacticalLog, ...safeZones, ...realtimeSync, ...movement, ...monsterCombat });
 
   return {
@@ -74,6 +76,7 @@ export function useGame() {
     ...inventory,
     ...createRoom,
     ...joinRoom,
+    ...rematch,
     ...mapActions,
   };
 }

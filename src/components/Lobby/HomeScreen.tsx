@@ -14,6 +14,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ game }) => {
   const {
     setShowLeaderboard, savedActiveRoomCode, handleJoinRoom, setSavedActiveRoomCode,
     setShowCreateModal, setTargetPrivateGame, setJoinModalInitialCode, setShowJoinModal,
+    setShowHowToPlay,
   } = game;
 
   return (
@@ -124,6 +125,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ game }) => {
               <span>Unirse con Código</span>
             </button>
           </div>
+
+          <button
+            onClick={() => setShowHowToPlay(true)}
+            className="py-2 px-3 text-xs font-mono text-slate-300 underline underline-offset-4 hover:text-hud-cyan"
+          >
+            Cómo se juega
+          </button>
         </div>
 
         {/* SEPARADOR TÁCTICO */}

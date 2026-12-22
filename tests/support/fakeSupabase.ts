@@ -348,6 +348,16 @@ export class FakeServer {
           ...(['victory', 'defeat', 'cancelled'].includes(p_status) ? { ended_at: new Date().toISOString() } : {}),
         });
       }),
+    claim_rematch: ({ p_game_id, p_new_code }) => {
+      if (!this.isMember(p_game_id)) return fail('No perteneces a esta partida');
+      const game = this.tables.games.find((g) => g.id === p_game_id)!;
+      const open = this.tables.games.find((g) => g.code === game.rematch_code && ['lobby', 'playing'].includes(g.status));
+      if (open) return { data: open.code, error: null };
+      if (!p_new_code) return { data: null, error: null };
+      if (!['victory', 'defeat'].includes(game.status)) return fail('La partida no ha terminado');
+      this.patchRow('games', game, { rematch_code: p_new_code });
+      return { data: p_new_code, error: null };
+    },
     update_chest_progress: ({ p_game_id, p_unlocked_steps, p_current_phase, p_progress_pct }) =>
       this.withGame(p_game_id, (game) => {
         if (game.status !== 'playing') return;

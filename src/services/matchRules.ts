@@ -1,5 +1,5 @@
 import { isMonsterAlive } from '../types/game';
-import type { Coordinates, Monster, Player } from '../types/game';
+import type { Coordinates, GameRoom, Monster, Player } from '../types/game';
 import { getDistanceMeters } from './geoUtils';
 
 /** Distancia a la que un monstruo vivo impide abrir el cofre. */
@@ -29,6 +29,18 @@ export function isChestGuardedBy(
   return candidates.some(
     (m) => !isMonsterDown(m) && getDistanceMeters({ lat: m.lat, lng: m.lng }, chest) <= CHEST_GUARD_RADIUS_METERS
   );
+}
+
+/** Velocidad base de los monstruos al perseguir, en m/s. */
+export const MONSTER_CHASE_SPEED_MPS = 3.2;
+
+/**
+ * Multiplicador de velocidad de los monstruos. En «Ágil» persiguen un 12 % más rápido que el jugador:
+ * acaban alcanzándolo, pero le da tiempo a llegar a un refugio. En el resto de velocidades y con GPS
+ * real no cambian.
+ */
+export function getMonsterSpeedScale(room: Pick<GameRoom, 'movementMode' | 'playerSpeed'> | null | undefined): number {
+  return room?.movementMode === 'manual' && room.playerSpeed === 'agile' ? 2.1 : 1;
 }
 
 /** Clasificación final: más cofres, más bajas, más daño y menos caídas. No modifica la lista recibida. */

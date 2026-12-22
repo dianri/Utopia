@@ -4,7 +4,7 @@ export type GameStatus = 'lobby' | 'playing' | 'victory' | 'defeat' | 'cancelled
 
 export type MovementMode = 'gps' | 'manual';
 
-export type PlayerSpeed = 'slow' | 'normal' | 'fast' | 'very_fast';
+export type PlayerSpeed = 'slow' | 'normal' | 'fast' | 'agile' | 'very_fast';
 
 export type StructureType = 'hospital' | 'shelter';
 
@@ -42,6 +42,7 @@ export const PLAYER_SPEED_MPS: Record<PlayerSpeed, number> = {
   slow: 0.8,       // ~3 km/h (paso relajado / sigilo)
   normal: 1.4,     // ~5 km/h (paso humano estándar)
   fast: 2.8,       // ~10 km/h (trote ligero)
+  agile: 6,        // ~22 km/h (recomendada para jugar en grupo)
   very_fast: 27.8, // ~100 km/h (ultra rápido / vehículo)
 };
 

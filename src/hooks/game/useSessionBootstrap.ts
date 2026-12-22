@@ -8,7 +8,7 @@ import type { GameState } from './useGameState';
 export function useSessionBootstrap({
   setCurrentUserId, setSavedActiveRoomCode, handleJoinRoomRef, setJoinModalInitialCode,
   setShowJoinModal, setCancelledAlertMessage, setRoom, setMyPlayer, setPlayers,
-  setCrates,
+  setCrates, setIsInviteLink,
 }: GameState) {
   // 1. INICIALIZAR SESIÓN ANÓNIMA, VERIFICAR SESIÓN ACTIVA Y DETECTAR URL PARAM ?room=CODE
   useEffect(() => {
@@ -94,6 +94,7 @@ export function useSessionBootstrap({
         } catch {
           // continuar a abrir el modal
         }
+        setIsInviteLink(true);
         setJoinModalInitialCode(codeUpper);
         setShowJoinModal(true);
       }

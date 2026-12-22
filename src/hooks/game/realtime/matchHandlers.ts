@@ -18,7 +18,7 @@ export function createMatchHandlers({
   monstersRef, setMonster, monsterRef, realtimeRef, activeCombatMonsterIdRef, addLog, setChestCountdown,
   setChestHoldersCount, room, myPlayerRef, cratesRef, chestCountdownRef,
   chestHoldersCountRef, droppedItemsRef, wildPetsRef, setCrates, setDroppedItems, setWildPets,
-  handleRemoteGameCancelled, setSavedActiveRoomCode, setPlayers,
+  handleRemoteGameCancelled, setSavedActiveRoomCode, setPlayers, setRematchInvite,
 }: Context) {
   return {
     onChestTransition: (payload) => {
@@ -283,6 +283,10 @@ export function createMatchHandlers({
       setRoom((prev) => (prev ? { ...prev, status: 'victory', winner: unlockedBy || prev.winner, endedAt: new Date().toISOString() } : null));
       addLog(`¡${unlockedBy || 'La escuadra'} ha desbloqueado el sexto cerrojo! ¡TESORO ASEGURADO!`, 'victory');
       soundEffects.playVictoryFanfare();
+    },
+    onRematchReady: ({ code, nickname }) => {
+      setRematchInvite({ code, nickname });
+      soundEffects.playLevelUp();
     },
     onChestClaimed: ({ playerId, playerNickname, chestIndex }) => {
       setPlayers((prev) =>
