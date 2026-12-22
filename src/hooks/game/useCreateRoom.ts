@@ -6,6 +6,7 @@ import {
   generateWildPets,
   createSequentialMonster,
 } from '../../services/mapEntities';
+import { MAX_PLAY_AREA_RADIUS_METERS, MIN_PLAY_AREA_RADIUS_METERS } from '../../services/matchRules';
 import { DEFAULT_PLAYER_SPEED } from '../../types/game';
 import {
   getDefaultInventoryForRole,
@@ -64,8 +65,11 @@ export function useCreateRoom({
       }
     }
 
-    // Radio seguro con límite mínimo absoluto garantizado en 200 metros (0.2 km)
-    const safeRadiusMeters = Math.max(200, config.radiusMeters || 200);
+    // Radio dentro de los límites que admite la base de datos (0.2 a 2 km)
+    const safeRadiusMeters = Math.min(
+      MAX_PLAY_AREA_RADIUS_METERS,
+      Math.max(MIN_PLAY_AREA_RADIUS_METERS, config.radiusMeters || MIN_PLAY_AREA_RADIUS_METERS)
+    );
 
     // Ubicación del cofre del tesoro dentro del radio
     const treasureLoc = getRandomPointInCircle(config.center, safeRadiusMeters * 0.4);

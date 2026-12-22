@@ -4,6 +4,7 @@ import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map } from 'lucide-react'
 import { RoleSelectorGrid } from './RoleSelectionModal';
 import { LocationPickerModal } from '../LazyMap';
 import { PLAYER_SPEED_MPS } from '../../types/game';
+import { MAX_PLAY_AREA_RADIUS_METERS, MIN_PLAY_AREA_RADIUS_METERS } from '../../services/matchRules';
 import { getRememberedNickname } from '../../services/playerSession';
 
 const SPEED_OPTIONS: { id: PlayerSpeed; label: string; hint: string }[] = [
@@ -31,7 +32,7 @@ interface CreateRoomModalProps {
 export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onCancel }) => {
   const [roomName, setRoomName] = useState<string>('Las Meriendas Hunt');
   const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 3.0 km (200m a 3000m de radio)
+  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 2.0 km (200m a 2000m de radio)
   const [movementMode, setMovementMode] = useState<MovementMode>('manual');
   const [playerSpeed, setPlayerSpeed] = useState<PlayerSpeed>('agile');
   const [nickname, setNickname] = useState<string>(getRememberedNickname);
@@ -214,15 +215,16 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
           {/* TAMAÑO DE LA ZONA DE JUEGO */}
           <div className="bg-hud-panel border border-hud-border p-3 rounded-xl flex flex-col gap-2">
             <div className="flex justify-between items-center text-xs font-mono">
-              <span className="text-hud-muted">Radio de la Zona:</span>
+              <label htmlFor="room-radius" className="text-hud-muted">Radio de la Zona:</label>
               <span className="text-hud-cyan font-bold">
                 {parseFloat(radiusKm.toFixed(2))} km (~{radiusMeters}m radio)
               </span>
             </div>
             <input
+              id="room-radius"
               type="range"
-              min="0.2"
-              max="3.0"
+              min={MIN_PLAY_AREA_RADIUS_METERS / 1000}
+              max={MAX_PLAY_AREA_RADIUS_METERS / 1000}
               step="0.05"
               value={radiusKm}
               onChange={(e) => setRadiusKm(Math.max(0.2, parseFloat(e.target.value)))}
@@ -231,7 +233,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
             <div className="flex justify-between text-[10px] font-mono text-hud-muted">
               <span>0.2 km (200m)</span>
               <span>0.35 km (Estándar)</span>
-              <span>3.0 km (3000m)</span>
+              <span>2.0 km (2000m)</span>
             </div>
           </div>
 
