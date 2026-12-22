@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { X, Check, Crosshair, Navigation, MapPin } from 'lucide-react';
 import type { Coordinates } from '../../types/game';
 import { MAP_STYLES } from '../GameMap';

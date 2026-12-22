@@ -240,7 +240,7 @@ Gobernado por [`MonsterAIController`](file:///Users/dian/antigravity/Utopia/src/
   - **Radio de Combate y Amenaza de Monstruos:** Incorporación dinámica del perímetro de aggro/combate de cada criatura activa custodia del tesoro en la fuente unificada `SOURCE_CIRCLES` (`aggroRadius || 28`, color carmesí `#ef4444`, opacidad 0.12), alertando al cazador antes de entrar en rango de enfrentamiento.
   - **Directriz Dinámica de Emergencia al Hospital Más Cercano (Overlay SVG en Espacio de Pantalla):** Detección multicriterio de estados de incapacitación (`isPlayerWoundedOrCritical`, evaluando `isCriticallyWounded`, `critically_wounded`, `wounded`, `downed`, `incapacitated`, `herido` o `hp <= 1`). Proyecta de inmediato una línea discontinua animada roja carmesí de evacuación médica (`#ef4444`, grosor 3.5px, trazo `[10, 6]`, opacidad 1.0 con halo negro de 6.5px y animación `@keyframes medicalGuidelineDash`) conectando de forma síncrona los pies del avatar con el Hospital de Campaña más próximo entre todas las instalaciones activas del mapa, recalculando la distancia geodésica continuamente a 60 FPS sin tirones cinemáticos y permitiendo la curación libre en cualquiera de ellos.
 - **Jerarquía de Escala Estricta en Marcadores de MapLibre GL y Avatares de Jugadores 3D:**
-  - **Inmunización contra Expansión Descontrolada ("Godzilla Bug"):** Doble capa de protección inquebrantable contra el sobredimensionamiento de texturas nativas (512×512 px):
+  - **Inmunización contra Expansión Descontrolada ("Godzilla Bug"):** Doble capa de protección inquebrantable contra el sobredimensionamiento de texturas nativas (256×256 px):
     - **Escudo Global CSS (`src/index.css`):** Reglas con especificidad forzada y selectores específicos para `.marker-structure` (68px arquitectónicos), `.marker-pet` silvestre (34px), `.companion-pet-container` en escolta (28px compactos), `.marker-monster` (48px), `.marker-player` (44px), `.marker-chest` (40px) y `.marker-crate` / `.marker-loot` (32px) usando clases y atributos `[data-entity]`.
     - **Restricciones Nativas HTML e Inline (`GameMap.tsx`):** Inyección mandatoria de atributos HTML `width` y `height` directos junto con estilos inline estrictos (`width: ...px !important; height: ...px !important; max-width: ...px !important; max-height: ...px !important; object-fit: contain;`) en todas las etiquetas `<img>` generadas y actualizadas en MapLibre GL.
   - **Jerarquía Visual de Escalas en Terreno:**
@@ -331,7 +331,7 @@ El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpu
 - **Estilos & HUD:** Tailwind CSS (diseño táctico oscuro mobile-first), Lucide React, Canvas Confetti.
 - **Motor de Mapas:** `maplibre-gl` con azulejos vectoriales libres de OpenFreeMap (aceleración WebGL a 60 FPS).
 - **Audio y Hápticos:** Web Audio API procedural (síntesis de sonido sin archivos de audio pesados) + Navigator Vibration API.
-- **PWA:** `vite-plugin-pwa` con Service Worker agresivo, precache de assets y soporte offline.
+- **PWA:** `vite-plugin-pwa` con Service Worker agresivo, precache de assets (unos 1,4 MB de descarga) y soporte offline. El mapa se carga aparte (`src/components/LazyMap.tsx`) para que la pantalla de inicio no espere a MapLibre.
 - **Backend & Realtime:** Supabase.
   - Autenticación Anónima (`signInAnonymously()`).
   - Base de datos PostgreSQL con RLS estricto y triggers automáticos.
