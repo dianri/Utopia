@@ -32,7 +32,7 @@ interface CreateRoomModalProps {
 export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onCancel }) => {
   const [roomName, setRoomName] = useState<string>('Las Meriendas Hunt');
   const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 2.0 km (200m a 2000m de radio)
+  const [radiusKm, setRadiusKm] = useState<number>(MIN_PLAY_AREA_RADIUS_METERS / 1000);
   const [movementMode, setMovementMode] = useState<MovementMode>('manual');
   const [playerSpeed, setPlayerSpeed] = useState<PlayerSpeed>('agile');
   const [nickname, setNickname] = useState<string>(getRememberedNickname);
@@ -75,8 +75,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
     fetchCurrentLocation();
   }, []);
 
-  // Radio en metros a partir del valor en km (mínimo garantizado: 200m)
-  const radiusMeters = Math.max(200, Math.round(radiusKm * 1000));
+  const radiusMeters = Math.max(MIN_PLAY_AREA_RADIUS_METERS, Math.round(radiusKm * 1000));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,12 +226,11 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
               max={MAX_PLAY_AREA_RADIUS_METERS / 1000}
               step="0.05"
               value={radiusKm}
-              onChange={(e) => setRadiusKm(Math.max(0.2, parseFloat(e.target.value)))}
+              onChange={(e) => setRadiusKm(parseFloat(e.target.value))}
               className="accent-hud-cyan w-full cursor-pointer"
             />
             <div className="flex justify-between text-[10px] font-mono text-hud-muted">
-              <span>0.2 km (200m)</span>
-              <span>0.35 km (Estándar)</span>
+              <span>0.5 km (500m)</span>
               <span>2.0 km (2000m)</span>
             </div>
           </div>

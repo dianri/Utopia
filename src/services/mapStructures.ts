@@ -1,5 +1,5 @@
 import type { Coordinates, MapStructure } from '../types/game';
-import { getBearing, getDestinationPoint } from './geoUtils';
+import { getDestinationPoint, getDistanceMeters } from './geoUtils';
 
 /**
  * Radio de acción, protección y curación táctica del Hospital de Campaña en metros (20m).
@@ -55,30 +55,18 @@ export const MASTER_LAS_MERIENDAS_STRUCTURES: MapStructure[] = [
 ];
 
 /**
- * Genera de forma determinista las estructuras tácticas en el mapa (1 Hospital de Campaña y 4 Refugios Tácticos).
- * Garantiza inmutabilidad geográfica absoluta:
- * 1. Para Las Meriendas (centro ~37.4018, -2.1565), retorna siempre las estructuras maestras fijas.
- * 2. Para otros sectores operativos o radios compactos, calcula posiciones estables fijadas al centro de la sala
- *    sin depender de las coordenadas móviles de los cofres de fase subsecuentes.
+ * Coloca el Hospital de Campaña y los 4 Refugios de la partida, siempre enteros dentro de la zona de juego.
+ * En Las Meriendas usa las coordenadas maestras si todas caben en la zona; si no, los reparte alrededor del centro.
+ * Solo depende del centro y del radio: así todos los jugadores ven los mismos edificios en el mismo sitio, entren
+ * cuando entren (el cofre cambia de sitio en cada fase y no sirve de referencia).
  */
-export function generateMapStructures(
-  center: Coordinates,
-  playAreaRadius: number,
-  initialAnchor?: Coordinates
-): MapStructure[] {
-  // 1. Sector Operativo Las Meriendas: Coordenadas maestras fijas (solo si el radio es >= 250m)
-  if (
-    playAreaRadius >= 250 &&
-    Math.abs(center.lat - 37.4018) < 0.05 &&
-    Math.abs(center.lng - -2.1565) < 0.05
-  ) {
+export function generateMapStructures(center: Coordinates, playAreaRadius: number): MapStructure[] {
+  const masterLayoutFits = MASTER_LAS_MERIENDAS_STRUCTURES.every(
+    (s) => getDistanceMeters(center, s) + s.radius <= playAreaRadius
+  );
+  if (masterLayoutFits) {
     return MASTER_LAS_MERIENDAS_STRUCTURES.map((s) => ({ ...s }));
   }
-
-  // 2. Otros sectores operativos o radios compactos (< 250m): Generación determinista proporcional
-  const baseBearing = initialAnchor && (initialAnchor.lat !== center.lat || initialAnchor.lng !== center.lng)
-    ? getBearing(center, initialAnchor)
-    : 0;
 
   // Radio de interacción adaptativo para hospital en zonas compactas (20m estándar)
   const effectiveHospitalRadius = Math.min(
@@ -89,10 +77,9 @@ export function generateMapStructures(
   // Radio de refugio adaptativo para zonas compactas
   const effectiveShelterRadius = Math.min(14, Math.max(10, Math.round(playAreaRadius * 0.1)));
 
-  // Hospital de Campaña único (opuesto al ancla base, a ~55% del radio)
-  const hospitalBearing = (baseBearing + 180) % 360;
+  // Hospital de Campaña único (al sur del centro, a ~55% del radio)
   const hospitalDistance = Math.max(15, Math.min(playAreaRadius * 0.55, playAreaRadius - 15));
-  const hospitalPos = getDestinationPoint(center, hospitalDistance, hospitalBearing);
+  const hospitalPos = getDestinationPoint(center, hospitalDistance, 180);
 
   const hospital: MapStructure = {
     id: 'hospital-main',
@@ -105,16 +92,15 @@ export function generateMapStructures(
 
   // Refugios tácticos distribuidos radialmente
   const shelterOffsets = [
-    { name: 'Refugio Alfa', angleOffset: 65, distRatio: 0.45 },
-    { name: 'Refugio Bravo', angleOffset: 125, distRatio: 0.70 },
-    { name: 'Refugio Charlie', angleOffset: 235, distRatio: 0.50 },
-    { name: 'Refugio Delta', angleOffset: 295, distRatio: 0.65 },
+    { name: 'Refugio Alfa', bearing: 65, distRatio: 0.45 },
+    { name: 'Refugio Bravo', bearing: 125, distRatio: 0.70 },
+    { name: 'Refugio Charlie', bearing: 235, distRatio: 0.50 },
+    { name: 'Refugio Delta', bearing: 295, distRatio: 0.65 },
   ];
 
   const shelters: MapStructure[] = shelterOffsets.map((s, index) => {
-    const bearing = (baseBearing + s.angleOffset) % 360;
     const distance = Math.max(15, Math.min(playAreaRadius * s.distRatio, playAreaRadius - 15));
-    const pos = getDestinationPoint(center, distance, bearing);
+    const pos = getDestinationPoint(center, distance, s.bearing);
     return {
       id: `shelter-${index + 1}`,
       type: 'shelter',
