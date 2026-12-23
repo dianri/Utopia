@@ -17,6 +17,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.3.2 · Edificios fuera de la zona de juego (`matchRules.ts`, `CreateRoomModal.tsx`, `mapStructures.ts`, `mapEntities.ts`, `useSafeZones.ts`):**
+  - El radio mínimo al crear una partida pasa de 200 m a 500 m, que también es el valor inicial (antes 350 m). Una revancha de una partida más pequeña se crea con 500 m.
+  - A menos de unos 5 km de Las Meriendas, el hospital y los refugios salían siempre en las mismas coordenadas aunque se moviera el centro de la zona, y podían quedar fuera con cualquier radio. Ahora esas coordenadas solo se usan si todos los edificios caben en la zona; si no, se reparten alrededor del centro.
+  - Quien entraba o reconectaba después del primer cofre podía ver los edificios en otro sitio que los demás, porque se colocaban según el cofre activo. Ahora dependen solo del centro y del radio.
 - **v1.3.1 · No se podía huir y la pantalla de combate salía apretada (`CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
   - En móviles con poco alto visible (por ejemplo 391×642, con las barras de Chrome), el botón HUIR quedaba por debajo del borde y no se podía llegar a él. Ahora está siempre a la vista, en el combate contra el monstruo y en los duelos; si algo no cabe, se desplaza el resto.
   - El nombre del monstruo sale una sola vez, con su amenaza al lado, y hay separación entre la carta, el estado y el botón. La zona de tiro ocupa el alto que sobra.

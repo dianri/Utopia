@@ -15,6 +15,7 @@ import type {
 } from '../types/game';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getRandomPointInCircle, getDistanceMeters, getBearing, getDestinationPoint } from './geoUtils';
+import { generateMapStructures } from './mapStructures';
 import { WEAPON_REGISTRY, WEAPON_TIER_CONFIG } from './combatEngine';
 
 /**
@@ -846,8 +847,8 @@ export function resolveNearestHospital(
  * Localiza de forma defensiva y resiliente las coordenadas del Hospital de Campaña único.
  * Garantiza inmutabilidad geográfica: nunca varía ante transiciones de fase de cofres del tesoro.
  * 1. Búsqueda directa en estructuras activas del único Hospital de Campaña.
- * 2. Si el centro corresponde a Las Meriendas o estructuras no cargadas, retorna coordenadas maestras fijas.
- * 3. Fallback determinista anclado al centro operativo.
+ * 2. Si no están cargadas, el hospital que `generateMapStructures` coloca para ese centro y radio.
+ * 3. Sin un centro válido, coordenadas maestras de Las Meriendas.
  */
 export function resolveHospitalCoordinates(
   structures?: MapStructure[] | null,
@@ -864,41 +865,12 @@ export function resolveHospitalCoordinates(
     }
   }
 
-  // 2. Si el centro corresponde al sector Las Meriendas (con radio estándar >= 200m) o no se especifican coordenadas válidas, contingencia maestra
-  if (
-    !center ||
-    ((!playAreaRadius || playAreaRadius >= 200) &&
-      Math.abs(center.lat - 37.4018) < 0.05 &&
-      Math.abs(center.lng - -2.1565) < 0.05)
-  ) {
-    return { ...DEFAULT_HOSPITAL_COORDINATES };
+  // 2. Sin estructuras cargadas: el mismo hospital que se genera para la zona
+  if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng) && (center.lat !== 0 || center.lng !== 0)) {
+    const hospital = resolveNearestHospital(generateMapStructures(center, playAreaRadius || 100));
+    if (hospital) return { lat: hospital.lat, lng: hospital.lng };
   }
 
-  // 3. Fallback determinista anclado al centro operativo de la sala (fijo a 180° Sur)
-  if (
-    typeof center.lat === 'number' &&
-    typeof center.lng === 'number' &&
-    !isNaN(center.lat) &&
-    !isNaN(center.lng) &&
-    (center.lat !== 0 || center.lng !== 0)
-  ) {
-    const effectiveRadius = playAreaRadius && playAreaRadius > 0 ? playAreaRadius : 100;
-    const hospitalBearing = 180;
-    const hospitalDistance = Math.max(15, Math.min(effectiveRadius * 0.55, effectiveRadius - 15));
-    const computedHospital = getDestinationPoint(center, hospitalDistance, hospitalBearing);
-
-    if (
-      computedHospital &&
-      typeof computedHospital.lat === 'number' &&
-      typeof computedHospital.lng === 'number' &&
-      !isNaN(computedHospital.lat) &&
-      !isNaN(computedHospital.lng) &&
-      (computedHospital.lat !== 0 || computedHospital.lng !== 0)
-    ) {
-      return computedHospital;
-    }
-  }
-
-  // 4. Contingencia fija de alta fiabilidad en Las Meriendas (garantiza destino válido)
+  // 3. Contingencia fija de alta fiabilidad en Las Meriendas (garantiza destino válido)
   return { ...DEFAULT_HOSPITAL_COORDINATES };
 }

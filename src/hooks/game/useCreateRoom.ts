@@ -65,7 +65,7 @@ export function useCreateRoom({
       }
     }
 
-    // Radio dentro de los límites que admite la base de datos (0.2 a 2 km)
+    // Radio dentro de los límites del juego (0.5 a 2 km)
     const safeRadiusMeters = Math.min(
       MAX_PLAY_AREA_RADIUS_METERS,
       Math.max(MIN_PLAY_AREA_RADIUS_METERS, config.radiusMeters || MIN_PLAY_AREA_RADIUS_METERS)

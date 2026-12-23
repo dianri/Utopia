@@ -47,7 +47,7 @@ describe('revancha', () => {
     const old = await finishGame({
       role: 'tank',
       me: { hp: 1, status: 'critically_wounded', monster_kills: 4, chests_opened: 1 },
-      game: { is_public: false, play_area_radius: 450, player_speed: 'agile', settings: { player_speed: 'agile', current_chest_index: 3 } },
+      game: { is_public: false, play_area_radius: 650, player_speed: 'agile', settings: { player_speed: 'agile', current_chest_index: 3 } },
     });
 
     await click('Revancha');
@@ -55,7 +55,7 @@ describe('revancha', () => {
 
     const room = server.tables.games.find((g) => g.code === 'NUEVA1')!;
     expect(room).toMatchObject({
-      status: 'lobby', host_id: server.userId, is_public: false, play_area_radius: 450, player_speed: 'agile', movement_mode: 'gps',
+      status: 'lobby', host_id: server.userId, is_public: false, play_area_radius: 650, player_speed: 'agile', movement_mode: 'gps',
     });
     expect(old.rematch_code).toBe('NUEVA1');
     expect(server.sent.filter((m) => m.event === 'rematch_ready')).toEqual([
@@ -195,6 +195,18 @@ describe('cómo se juega', () => {
 });
 
 describe('radio de la zona de juego', () => {
+  it('no deja elegir menos de 500 m', async () => {
+    await openApp();
+    await click('Crear Partida');
+    await type('Introduce tu alias o indicativo...', ME);
+    fireEvent.change(screen.getByRole('slider', { name: 'Radio de la Zona:' }), { target: { value: '0.2' } });
+    const buttons = screen.getAllByRole('button', { name: 'Crear Partida' });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await advance();
+
+    expect(server.tables.games[0].play_area_radius).toBe(500);
+  });
+
   it('el máximo que deja elegir es el que admite la base de datos (2 km)', async () => {
     await openApp();
     await click('Crear Partida');
