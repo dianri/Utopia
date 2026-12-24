@@ -26,6 +26,8 @@ import {
 
 const MONSTER = 'Rastreador Sombrío';
 
+const fleeButton = () => screen.getByRole<HTMLButtonElement>('button', { name: /HUIR/ });
+
 async function faceMonster() {
   await walkTo(pointAt(monster(), 5, 0));
   await waitUntil('se abre la arena', isInArena);
@@ -149,8 +151,24 @@ describe('combate contra el monstruo', () => {
     expect(me()).toMatchObject({ isCriticallyWounded: false, status: 'active' });
   });
 
+  it('HUIR solo se activa con menos de un cuarto de vida', async () => {
+    await enterRunningGame({ rival: true, me: { hp: 99 } });
+    await faceMonster();
+    expect(me().hp).toBe(99);
+    expect(fleeButton().disabled).toBe(true);
+    expect(fleeButton().textContent).toContain('menos de 75 HP');
+
+    // Justo en 75 sigue apagado
+    await waitUntil('primer golpe', () => me().hp < 99, 3000);
+    expect(me().hp).toBe(75);
+    expect(fleeButton().disabled).toBe(true);
+
+    await waitUntil('segundo golpe', () => me().hp < 75, 3000);
+    expect(fleeButton().disabled).toBe(false);
+  });
+
   it('huir cierra la arena y da 5 s de inmunidad', async () => {
-    await enterRunningGame({ rival: true });
+    await enterRunningGame({ rival: true, me: { hp: 74 } });
     await faceMonster();
 
     await click(/HUIR/);
@@ -342,6 +360,29 @@ describe('duelo entre jugadores', () => {
     await enterRunningGame({ rival: true, me: { hp: 0, status: 'critically_wounded' } });
 
     expect(me()).toMatchObject({ hp: 1, status: 'critically_wounded', isCriticallyWounded: true });
+  });
+
+  it('en un duelo HUIR también espera a tener menos de un cuarto de vida', async () => {
+    await startDuel();
+    await rivalHits(225, 1);
+    expect(me().hp).toBe(75);
+    expect(fleeButton().disabled).toBe(true);
+
+    await rivalHits(1, 2);
+    await click(/HUIR/);
+    await advance(500);
+    expect(server.sentEvents('pvp_flee')).toHaveLength(1);
+    expect(inDuel()).toBe(false);
+  });
+
+  it('sin conexión con el rival se puede huir a los 10 s con cualquier vida', async () => {
+    await startDuel();
+    await act(async () => server.channels.find((c) => c.name.startsWith('pvp_combat_'))!.drop());
+    await advance(9000);
+    expect(fleeButton().disabled).toBe(true);
+    await advance(1500);
+    expect(me().hp).toBe(300);
+    expect(fleeButton().disabled).toBe(false);
   });
 
   it('si el rival huye hay 8 s de tregua', async () => {

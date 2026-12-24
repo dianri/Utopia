@@ -66,7 +66,7 @@ export const CombatLog: React.FC<CombatLogProps> = ({ messages, onDismiss }) => 
             } ${getTypeStyle(msg.type)}`}
           >
             <div className="flex items-center gap-1.5 overflow-hidden min-w-0">
-              <span className="truncate">{msg.text}</span>
+              <span className="line-clamp-2">{msg.text}</span>
               {msg.count && msg.count > 1 && (
                 <span className="shrink-0 px-1.5 py-0.2 text-[10px] font-black rounded-full bg-white/20 text-white font-mono shadow-sm">
                   (x{msg.count})

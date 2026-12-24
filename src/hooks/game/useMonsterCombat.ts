@@ -355,12 +355,10 @@ export function useMonsterCombat({
   }, [room?.status, room?.centerLat, room?.centerLng, isCombatArenaOpen, addLog]);
 
   // Manejadores de la Arena de Combate Táctico
-  const handleArenaAttack = useCallback(
-    (damage: number, newHp: number, weapon: Weapon) => {
+  /** Daño propio a un monstruo, venga de un arma o de una mascota. No gasta munición. */
+  const damageMonster = useCallback(
+    (currentTargetId: string, damage: number, newHp: number) => {
       const now = Date.now();
-      const currentTargetId = activeCombatMonsterIdRef.current;
-      if (!currentTargetId) return; // Aislamiento estricto de duelo
-
       const isDefeated = newHp <= 0;
       realtimeRef.current.broadcastMonsterDamaged(damage, newHp, currentTargetId);
       if (isDefeated) {
@@ -418,6 +416,20 @@ export function useMonsterCombat({
         }
       }
 
+      if (damage > 0) setMyPlayer((prev) => (prev ? { ...prev, damageDealt: prev.damageDealt + damage } : null));
+    },
+    []
+  );
+
+  /** `weapon` es null cuando golpea una mascota: no gasta balas del jugador. */
+  const handleArenaAttack = useCallback(
+    (damage: number, newHp: number, weapon: Weapon | null) => {
+      const now = Date.now();
+      const currentTargetId = activeCombatMonsterIdRef.current;
+      if (!currentTargetId) return; // Aislamiento estricto de duelo
+      damageMonster(currentTargetId, damage, newHp);
+      if (!weapon) return;
+
       setMyPlayer((prev) => {
         if (!prev) return null;
 
@@ -444,7 +456,6 @@ export function useMonsterCombat({
           return {
             ...prev,
             lastAttackTime: now,
-            damageDealt: prev.damageDealt + damage,
             inventory: updatedInventory,
             equippedWeapon: nextWeapon,
             equippedItemId: nextWeaponItem.id,
@@ -476,14 +487,13 @@ export function useMonsterCombat({
         return {
           ...prev,
           lastAttackTime: now,
-          damageDealt: prev.damageDealt + damage,
           inventory: updatedInventory,
           equippedWeapon: updatedWeapon,
           equippedItemId: weapon.id,
         };
       });
     },
-    []
+    [damageMonster]
   );
 
   const handleArenaPlayerDamaged = useCallback(
@@ -592,7 +602,7 @@ export function useMonsterCombat({
   }, [addLog]);
 
   return {
-    activeOrTargetMonster, currentDuelMonster, isFiringWeapon, manualAttack, handleArenaAttack,
+    activeOrTargetMonster, currentDuelMonster, isFiringWeapon, manualAttack, damageMonster, handleArenaAttack,
     handleArenaPlayerDamaged, handleArenaClose, handleArenaFlee,
   };
 }

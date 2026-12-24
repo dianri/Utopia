@@ -10,6 +10,14 @@ export const MAX_PLAY_AREA_RADIUS_METERS = 2000;
 /** Distancia a la que un monstruo vivo impide abrir el cofre. */
 export const CHEST_GUARD_RADIUS_METERS = 25;
 
+/** Solo se puede huir de un combate con menos de esta parte de la vida máxima. */
+const FLEE_HP_RATIO = 0.25;
+
+/** Vida por debajo de la cual se activa HUIR, redondeada hacia arriba (la vida es entera). */
+export const getFleeHpThreshold = (maxHp: number) => Math.ceil(maxHp * FLEE_HP_RATIO);
+
+export const canFleeWithHp = (hp: number, maxHp: number) => hp < getFleeHpThreshold(maxHp);
+
 const isMonsterDown = (monster: Monster) => {
   const { isDead, state } = monster as any;
   return (

@@ -13,7 +13,7 @@ interface EncounterModalsProps {
 /** Arenas de combate, hospital y cofre. */
 export const EncounterModals: React.FC<EncounterModalsProps> = ({ game }) => {
   const {
-    room, myPlayer, isCombatArenaOpen, currentDuelMonster, isRoleSkillActive, handleArenaAttack,
+    room, myPlayer, petCues, isCombatArenaOpen, currentDuelMonster, isRoleSkillActive, handleArenaAttack,
     handleArenaPlayerDamaged, setMyPlayer, myPlayerRef, setPlayers, realtimeRef, addLog,
     handleArenaFlee, handleArenaClose, isPvPModalOpen, pvpCombatId, pvpOpponentPlayerId, players,
     queuedMonster, markMyselfDowned, syncPlayerToSupabase, handlePvPVictory, handlePvPDefeat,
@@ -32,6 +32,7 @@ export const EncounterModals: React.FC<EncounterModalsProps> = ({ game }) => {
           myPlayer={myPlayer}
           monster={currentDuelMonster}
           isRoleSkillActive={isRoleSkillActive}
+          petCues={petCues}
           onAttack={handleArenaAttack}
           onPlayerDamaged={handleArenaPlayerDamaged}
           onPetDamaged={(updatedPets) => {
