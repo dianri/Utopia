@@ -118,11 +118,8 @@ export const useEnemyEvasion = ({ enemyType, isCombatFinished }: UseEnemyEvasion
 
   // Bucle de evasión procedimental continuo con cambio de posición y escala dinámica
   useEffect(() => {
-    if (isCombatFinished) {
-      setTargetOffset({ x: 0, y: 0 });
-      setTargetScale(1.0);
-      return;
-    }
+    // Al terminar se queda donde está: ahí es donde se le ve caer
+    if (isCombatFinished) return;
 
     const interval = setInterval(() => {
       const next = getRandomPositionAndScale(config);

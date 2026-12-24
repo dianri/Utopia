@@ -101,6 +101,19 @@ describe('combate contra el monstruo', () => {
     expect(me().inventory).toHaveLength(3);
   });
 
+  it('al abatirlo se le ve caer y la arena se cierra a los 1,2 s', async () => {
+    await enterRunningGame({ rival: true });
+    await faceMonster();
+    while (monster().hp > 0) await shoot(MONSTER, 100);
+
+    expect(isVisible('¡ABATIDO!')).toBe(true);
+    await advance(900);
+    expect(isInArena()).toBe(true);
+    await advance(400);
+    expect(isInArena()).toBe(false);
+    expect(me().monsterKills).toBe(1);
+  });
+
   it('el monstruo abatido vuelve con toda la vida a los 35 s', async () => {
     await enterRunningGame();
     await killMonster('monster_1');
