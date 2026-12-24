@@ -487,6 +487,10 @@ interface GameMapProps {
   isChestLockModalOpen?: boolean;
   isChestTransitioning?: boolean;
   isChestGuarded?: boolean;
+  /** Cofre dorado del evento en curso. */
+  goldenChest?: Coordinates | null;
+  /** Evento «niebla»: solo se pinta lo que entra en el radio de visión. */
+  isFoggy?: boolean;
   onMapClick: (coords: Coordinates) => void;
   onReviveAttempt?: (targetPlayer: Player) => void;
   onPickDroppedItem?: (dropped: DroppedItem) => void;
@@ -496,28 +500,34 @@ interface GameMapProps {
   onMonsterClick?: (monster: Monster) => void;
 }
 
+const NOWHERE: Coordinates = { lat: 0, lng: 0 };
+const NO_ITEMS: DroppedItem[] = [];
+const NO_PETS: WildPet[] = [];
+
 const GameMapComponent: React.FC<GameMapProps> = ({
   center,
   playAreaRadius,
-  treasureLocation,
+  treasureLocation: actualTreasureLocation,
   myPlayer,
-  players,
+  players: allPlayersInRoom,
   monster,
   monsters,
-  crates,
+  crates: allCrates,
   ghostPings,
   movementMode,
   playerSpeed = 'normal',
   isRadarActive,
   structures = [],
-  droppedItems = [],
-  wildPets = [],
+  droppedItems: allDroppedItems = NO_ITEMS,
+  wildPets: allWildPets = NO_PETS,
   inCombat = false,
   isChestOpened = false,
   isVictory = false,
   isChestLockModalOpen = false,
   isChestTransitioning = false,
   isChestGuarded,
+  goldenChest = null,
+  isFoggy = false,
   onMapClick,
   onPickDroppedItem,
   onAdoptWildPet,
@@ -525,6 +535,37 @@ const GameMapComponent: React.FC<GameMapProps> = ({
   onPlayerMarkerClick,
   onMonsterClick,
 }) => {
+  // Con niebla, el resto del mapa trabaja solo con lo que hay a la vista. El hospital y los refugios se ven siempre.
+  const isInSight = (place: { lat?: number | null; lng?: number | null }) =>
+    !isFoggy ||
+    (place.lat != null &&
+      place.lng != null &&
+      getDistanceMeters({ lat: myPlayer.lat ?? center.lat, lng: myPlayer.lng ?? center.lng }, { lat: place.lat, lng: place.lng }) <=
+        getVisionRadius(
+          myPlayer.role,
+          isRadarActive,
+          (myPlayer.pets || []).some((p) => p.type === 'drone' && !p.isWounded)
+        ));
+  const sightDeps = [isFoggy, isFoggy && myPlayer.lat, isFoggy && myPlayer.lng, isFoggy && isRadarActive, isFoggy && myPlayer.pets];
+  const treasureLocation = isInSight(actualTreasureLocation) ? actualTreasureLocation : NOWHERE;
+  const players = useMemo(
+    () => (isFoggy ? allPlayersInRoom.filter((p) => p.id === myPlayer.id || isInSight(p)) : allPlayersInRoom),
+    [allPlayersInRoom, ...sightDeps]
+  );
+  const crates = useMemo(() => (isFoggy ? allCrates.filter(isInSight) : allCrates), [allCrates, ...sightDeps]);
+  const droppedItems = useMemo(
+    () => (isFoggy ? allDroppedItems.filter(isInSight) : allDroppedItems),
+    [allDroppedItems, ...sightDeps]
+  );
+  const wildPets = useMemo(
+    () => (isFoggy ? allWildPets.filter(isInSight) : allWildPets),
+    [allWildPets, ...sightDeps]
+  );
+  const isFoggyRef = useRef(isFoggy);
+  isFoggyRef.current = isFoggy;
+  const fogPathRef = useRef<SVGPathElement | null>(null);
+  const goldenChestMarkerRef = useRef<maplibregl.Marker | null>(null);
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const isMapLoadedRef = useRef<boolean>(false);
@@ -1142,6 +1183,13 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       const x = Math.round(screenPt.x * 10) / 10;
       const y = Math.round(screenPt.y * 10) / 10;
       pointsStr += `${i > 0 ? ' ' : ''}${x},${y}`;
+    }
+
+    // Niebla: cubre la pantalla entera salvo la zona de visión
+    const fogEl = fogPathRef.current;
+    if (fogEl) {
+      const fog = isFoggyRef.current ? `M-9999,-9999H19999V19999H-9999Z M${pointsStr.replace(/ /g, 'L')}Z` : '';
+      if (fogEl.getAttribute('d') !== fog) fogEl.setAttribute('d', fog);
     }
 
     // 4. Mutación DOM directa sin ciclo React
@@ -2185,6 +2233,49 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       }
     }
   }, [treasureLocation.lat, treasureLocation.lng, isMeWounded, isChestOpened, isVictory, computedIsChestGuarded]);
+
+  // ==========================================
+  // 5.0. COFRE DORADO (EVENTO)
+  // ==========================================
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !goldenChest || isMeWounded) return;
+
+    const el = document.createElement('div');
+    el.className = 'map-marker-anchor marker-chest golden-chest-marker';
+    el.setAttribute('data-entity', 'golden-chest');
+    el.style.pointerEvents = 'none';
+    el.innerHTML = `
+      <div class="marker-content flex flex-col items-center select-none cursor-pointer" style="pointer-events: auto;">
+        <div class="relative flex items-center justify-center">
+          <div class="absolute w-16 h-16 bg-yellow-300/40 rounded-full animate-ping pointer-events-none"></div>
+          <img
+            src="/assets/icons/chests/chest-active.png"
+            alt="Cofre dorado"
+            width="54"
+            height="54"
+            class="marker-entity-img golden-chest-img select-none"
+            style="width: 54px !important; height: 54px !important; max-width: 54px !important; max-height: 54px !important;"
+          />
+        </div>
+        <span class="marker-label mt-0.5 px-2 py-0.5 text-[10px] font-mono font-black bg-yellow-300 border border-yellow-100 text-black rounded uppercase tracking-wider whitespace-nowrap shadow-md">
+          Dorado ×2
+        </span>
+      </div>
+    `;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onMapClickRef.current?.(goldenChest);
+    });
+    goldenChestMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([goldenChest.lng, goldenChest.lat])
+      .addTo(map);
+
+    return () => {
+      goldenChestMarkerRef.current?.remove();
+      goldenChestMarkerRef.current = null;
+    };
+  }, [goldenChest?.lat, goldenChest?.lng, isMeWounded, mapLoaded]);
 
   // ==========================================
   // 5.1. APERTURA AUTOMÁTICA DEL COFRE POR PROXIMIDAD DIRECTA EN MAPA (<= 15m)
@@ -3450,6 +3541,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         className="absolute inset-0 w-full h-full pointer-events-none map-svg-overlay overflow-hidden"
         aria-hidden="true"
       >
+        <path ref={fogPathRef} className="event-fog" fillRule="evenodd" d="" />
         <polygon
           ref={visionPolygonRef}
           className="player-vision-polygon"

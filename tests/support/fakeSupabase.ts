@@ -225,6 +225,8 @@ export class FakeServer {
   channels: FakeChannel[] = [];
   sent: SentBroadcast[] = [];
   rpcCalls: { name: string; args: Row }[] = [];
+  /** Cuánto adelanta el reloj del servidor al del móvil. */
+  clockAheadMs = 0;
   private online = new Map<string, Row>();
   private nextId = 1;
 
@@ -234,6 +236,7 @@ export class FakeServer {
     this.channels = [];
     this.sent = [];
     this.rpcCalls = [];
+    this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
   }
@@ -255,7 +258,7 @@ export class FakeServer {
   insertRow(table: TableName, values: Row): Row {
     const defaults: Row =
       table === 'games'
-        ? { status: 'lobby', ended_at: null, started_at: null, winner: null, created_at: new Date().toISOString() }
+        ? { status: 'lobby', ended_at: null, started_at: null, winner: null, events_enabled: true, golden_claims: {}, created_at: new Date().toISOString() }
         : table === 'players'
           ? { damage_dealt: 0, revives_done: 0, crates_opened: 0, monster_kills: 0, chests_opened: 0 }
           : {};
@@ -386,6 +389,27 @@ export class FakeServer {
           },
         });
       }),
+    get_match_clock: ({ p_game_id }) => {
+      if (!this.isMember(p_game_id)) return fail('No perteneces a esta partida');
+      const game = this.tables.games.find((g) => g.id === p_game_id)!;
+      const now = new Date(Date.now() + this.clockAheadMs).toISOString();
+      return { data: { now, started_at: game.started_at }, error: null };
+    },
+    claim_golden_chest: ({ p_game_id, p_event_index }) => {
+      if (!this.isMember(p_game_id)) return fail('No perteneces a esta partida');
+      const game = this.tables.games.find((g) => g.id === p_game_id)!;
+      const previous = game.golden_claims[p_event_index];
+      if (previous) return { data: previous, error: null };
+      if (game.status !== 'playing' || !game.events_enabled) return fail('La partida no admite eventos');
+      const elapsed = Date.now() + this.clockAheadMs - new Date(game.started_at).getTime();
+      if (elapsed < p_event_index * 120_000 - 5000) return fail('Ese evento aún no ha empezado');
+      const me = this.tables.players.find((p) => p.game_id === game.id && p.user_id === this.userId)!;
+      if (me.status === 'critically_wounded') return fail('Estás herido');
+      const claim = { id: me.id, nickname: me.nickname };
+      this.patchRow('games', game, { golden_claims: { ...game.golden_claims, [p_event_index]: claim } });
+      this.patchRow('players', me, { chests_opened: (me.chests_opened ?? 0) + 2 });
+      return { data: claim, error: null };
+    },
     resolve_pvp_duel: ({ p_loser_id }) => {
       const loser = this.tables.players.find((p) => p.id === p_loser_id);
       if (!loser || !this.isMember(loser.game_id)) return fail('No perteneces a esta partida');

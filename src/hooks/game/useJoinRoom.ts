@@ -48,6 +48,7 @@ export function useJoinRoom({
   pvpCombatIdRef, setPvpOpponentPlayerId, pvpOpponentPlayerIdRef, setFleeImmunityUntil,
   fleeImmunityUntilRef, isPlayerInSafeZone, structures, setRealtimeEpoch, setRoom, setMyPlayer,
   resetPosition, handleJoinRoomRef, forgetPreviousMatch, setIsInviteLink,
+  countedGoldenChestsRef,
 }: GameState & TacticalLogApi & PlayerPersistenceApi & SafeZonesApi & MovementApi) {
   const handleJoinRoom = async (config: {
     code: string;
@@ -247,6 +248,8 @@ export function useJoinRoom({
       chestUnlockedSteps: gameData.chest_unlocked_steps ?? 0,
       chestCurrentPhase: gameData.chest_current_phase ?? 1,
       chestProgressPct: gameData.chest_progress_pct ?? 0,
+      eventsEnabled: gameData.events_enabled ?? false,
+      goldenClaims: gameData.golden_claims ?? {},
       createdAt: gameData.created_at,
       startedAt: gameData.started_at,
     };
@@ -340,6 +343,8 @@ export function useJoinRoom({
       revivesDone: playerData.revives_done ?? 0,
       cratesOpened: playerData.crates_opened ?? 0,
       monsterKills: playerData.monster_kills ?? 0,
+      chestsOpened: playerData.chests_opened ?? 0,
+      chests_opened: playerData.chests_opened ?? 0,
       isHost: gameData.host_id === userId,
       inventory: restoredInventory,
       pets: restoredPets,
@@ -358,6 +363,8 @@ export function useJoinRoom({
 
     // A partir de aquí no hay esperas: la partida anterior se cambia por la nueva de una vez
     forgetPreviousMatch();
+    // Los cofres dorados ya abiertos vienen sumados en `players.chests_opened`
+    countedGoldenChestsRef.current = new Set(Object.keys(currentRoom.goldenClaims ?? {}));
 
     // Guardar snapshot local actualizado de la sesión
     savePlayerSessionSnapshot(gameData.id, player, roomPlayerSpeed);
@@ -418,6 +425,8 @@ export function useJoinRoom({
             revivesDone: d.revives_done,
             cratesOpened: d.crates_opened,
             monsterKills: d.monster_kills,
+            chestsOpened: d.chests_opened ?? 0,
+            chests_opened: d.chests_opened ?? 0,
             isHost: d.user_id === gameData.host_id,
             inventory: teammateInv,
             pets: teammatePets,

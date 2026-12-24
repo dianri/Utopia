@@ -60,6 +60,9 @@ export function useGameState() {
   // Controladores de IA por monstruo: los crea useMonsterAI y aquí se les indica a quién perseguir
   const monsterAIsRef = useRef<Map<string, MonsterAIController>>(new Map());
   const monsterTauntRef = useRef<MonsterTaunt | null>(null);
+  // EVENTOS: jugador al que persigue el monstruo suelto y cofres dorados ya sumados o anunciados
+  const monsterHuntRef = useRef<string | null>(null);
+  const countedGoldenChestsRef = useRef<Set<string>>(new Set());
 
   const [crates, setCrates] = useState<SupplyCrate[]>([]);
   const [wildPets, setWildPets] = useState<WildPet[]>([]);
@@ -166,6 +169,7 @@ export function useGameState() {
       lastDecryptedChestLocationRef.current = null;
       monsterAIsRef.current.clear();
       monsterTauntRef.current = null;
+      countedGoldenChestsRef.current = new Set();
       droppedMonsterLootIdsRef.current.clear();
       setRematchInvite(null);
       if (chestTransitionCooldownTimerRef.current) {
@@ -258,6 +262,7 @@ export function useGameState() {
     lastDecryptedChestLocationRef.current = null;
     monsterAIsRef.current.clear();
     monsterTauntRef.current = null;
+    countedGoldenChestsRef.current = new Set();
     droppedMonsterLootIdsRef.current.clear();
     queuedMonsterRef.current = null;
     setQueuedMonster(null);
@@ -287,7 +292,8 @@ export function useGameState() {
     cancelledAlertMessage,
     currentUserId, setCurrentUserId, room, setRoom, players, setPlayers, myPlayer, setMyPlayer,
     monster, setMonster, monsters, setMonsters, monstersRef, activeCombatMonsterId,
-    setActiveCombatMonsterId, activeCombatMonsterIdRef, monsterAIsRef, monsterTauntRef, crates, setCrates, wildPets,
+    setActiveCombatMonsterId, activeCombatMonsterIdRef, monsterAIsRef, monsterTauntRef,
+    monsterHuntRef, countedGoldenChestsRef, crates, setCrates, wildPets,
     setWildPets, wildPetsRef, droppedItems, setDroppedItems, droppedItemsRef, isBackpackOpen,
     setIsBackpackOpen, ghostPings, setGhostPings, combatLogs, setCombatLogs, isRadarActive,
     setIsRadarActive, radarRemaining, setRadarRemaining, isRoleSkillActive, setIsRoleSkillActive,

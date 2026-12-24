@@ -49,6 +49,7 @@ export function useCreateRoom({
     center: Coordinates;
     nickname: string;
     role: PlayerRole;
+    eventsEnabled: boolean;
   }, confirmRoom?: (code: string) => Promise<boolean>): Promise<boolean> => {
     soundEffects.initOnUserInteraction();
     const userId = currentUserId || (await ensureAnonymousAuth());
@@ -65,7 +66,7 @@ export function useCreateRoom({
       }
     }
 
-    // Radio dentro de los límites que admite la base de datos (0.2 a 2 km)
+    // Radio dentro de los límites del juego (0.5 a 2 km)
     const safeRadiusMeters = Math.min(
       MAX_PLAY_AREA_RADIUS_METERS,
       Math.max(MIN_PLAY_AREA_RADIUS_METERS, config.radiusMeters || MIN_PLAY_AREA_RADIUS_METERS)
@@ -103,6 +104,7 @@ export function useCreateRoom({
       host_id: userId,
       status: 'lobby',
       movement_mode: config.movementMode,
+      events_enabled: config.eventsEnabled,
       player_speed: hostRoomSpeed,
       active_crates: initialCrates,
       active_wild_pets: initialPets,
@@ -136,7 +138,7 @@ export function useCreateRoom({
 
     if (resFull.error) {
       // Fallback defensivo si player_speed no existe aún en la tabla remota
-      const { player_speed, settings, ...legacyPayload } = basePayload;
+      const { player_speed, settings, events_enabled, ...legacyPayload } = basePayload;
       const resWithPublic = await (supabase.from('games') as any)
         .insert({ ...legacyPayload, is_public: config.isPublic })
         .select()
@@ -230,6 +232,8 @@ export function useCreateRoom({
       chestUnlockedSteps: gameData.chest_unlocked_steps ?? 0,
       chestCurrentPhase: gameData.chest_current_phase ?? 1,
       chestProgressPct: gameData.chest_progress_pct ?? 0,
+      eventsEnabled: gameData.events_enabled ?? false,
+      goldenClaims: gameData.golden_claims ?? {},
       createdAt: gameData.created_at,
       startedAt: gameData.started_at,
     };

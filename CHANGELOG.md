@@ -5,6 +5,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.4.0 · Eventos durante la partida (`gameEvents.ts`, `useGameEvents.ts`, `EventBanner.tsx`, `monsterAI.ts`, `useMonsterAI.ts`, `GameMap.tsx`):**
+  - A los 2 minutos salta el primero y después uno cada 2 o 3 minutos. **Cofre dorado:** suma 2 cofres a quien llega primero, sin cerrojos. **Monstruo suelto:** durante un minuto persigue a quien más cofres tiene. **Niebla:** durante un minuto solo se ve lo que entra en el radio de visión.
+  - Todos los móviles calculan el mismo calendario con el id de la partida y la hora del servidor, así que no dependen del anfitrión ni del reloj de cada móvil.
+  - Interruptor «Eventos» al crear la partida, activado por defecto. La revancha conserva la elección y la sala de espera la muestra.
+  - Base de datos: migración `20261224021000_add_match_events` (columnas `events_enabled` y `golden_claims` en `games`, RPC `get_match_clock` y `claim_golden_chest`, y tope de cofres de `record_match_stats` de 3 a 99).
 - **v1.3.0 · Botón de versión y actualización (`VersionBadge.tsx`, `appUpdate.ts`, `vite.config.ts`, `vercel.json`):**
   - La pantalla de inicio enseña la versión, como MisDecimos y ColeFinder. Al tocarla se ven el commit, la fecha de compilación, el entorno y la conexión, y se puede forzar la actualización limpiando la caché. Se conservan la sesión, el nombre y la partida en curso; sin conexión no se borra nada.
   - Cuando hay una versión nueva publicada, el botón cambia a «Actualizar». Se comprueba al abrir el inicio, al volver a la app y cada 5 minutos con `/version.json`. No se recarga nunca sola.
@@ -17,6 +22,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.4.0 · Cofres al volver a entrar (`useJoinRoom.ts`):** quien reconectaba empezaba con 0 cofres aunque ya hubiera abierto alguno, y al abrir otro perdía los anteriores.
+- **v1.3.2 · Edificios fuera de la zona de juego (`matchRules.ts`, `CreateRoomModal.tsx`, `mapStructures.ts`, `mapEntities.ts`, `useSafeZones.ts`):**
+  - El radio mínimo al crear una partida pasa de 200 m a 500 m, que también es el valor inicial (antes 350 m). Una revancha de una partida más pequeña se crea con 500 m.
+  - A menos de unos 5 km de Las Meriendas, el hospital y los refugios salían siempre en las mismas coordenadas aunque se moviera el centro de la zona, y podían quedar fuera con cualquier radio. Ahora esas coordenadas solo se usan si todos los edificios caben en la zona; si no, se reparten alrededor del centro.
+  - Quien entraba o reconectaba después del primer cofre podía ver los edificios en otro sitio que los demás, porque se colocaban según el cofre activo. Ahora dependen solo del centro y del radio.
 - **v1.3.1 · No se podía huir y la pantalla de combate salía apretada (`CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
   - En móviles con poco alto visible (por ejemplo 391×642, con las barras de Chrome), el botón HUIR quedaba por debajo del borde y no se podía llegar a él. Ahora está siempre a la vista, en el combate contra el monstruo y en los duelos; si algo no cabe, se desplaza el resto.
   - El nombre del monstruo sale una sola vez, con su amenaza al lado, y hay separación entre la carta, el estado y el botón. La zona de tiro ocupa el alto que sobra.

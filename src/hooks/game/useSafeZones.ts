@@ -17,11 +17,7 @@ export function useSafeZones({
       lng: room.centerLng ?? (room as any).center_lng ?? -2.1565,
     };
     const radius = room.playAreaRadius ?? (room as any).play_area_radius ?? 350;
-    const initialTreasure = {
-      lat: (room as any)?.settings?.initial_treasure_lat ?? (room as any)?.settings?.treasure_lat ?? room.treasureLat ?? center.lat,
-      lng: (room as any)?.settings?.initial_treasure_lng ?? (room as any)?.settings?.treasure_lng ?? room.treasureLng ?? center.lng,
-    };
-    return generateMapStructures(center, radius, initialTreasure);
+    return generateMapStructures(center, radius);
   }, [room?.id, room?.centerLat, room?.centerLng, room?.playAreaRadius]);
 
   const structuresRef = useRef<MapStructure[]>(structures);

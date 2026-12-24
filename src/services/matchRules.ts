@@ -2,8 +2,9 @@ import { isMonsterAlive } from '../types/game';
 import type { Coordinates, GameRoom, Monster, Player } from '../types/game';
 import { getDistanceMeters } from './geoUtils';
 
-/** Radio de la zona de juego admitido por la base de datos (`games_play_area_radius_check`). */
-export const MIN_PLAY_AREA_RADIUS_METERS = 200;
+/** Radio mínimo de la zona al crear una partida. */
+export const MIN_PLAY_AREA_RADIUS_METERS = 500;
+/** Radio máximo de la zona: el que admite la base de datos (`games_play_area_radius_check`). */
 export const MAX_PLAY_AREA_RADIUS_METERS = 2000;
 
 /** Distancia a la que un monstruo vivo impide abrir el cofre. */

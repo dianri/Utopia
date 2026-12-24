@@ -21,6 +21,9 @@ export interface MonsterTaunt {
   expiresAt: number;
 }
 
+/** A partir de esta distancia, el monstruo suelto corre hacia su presa. */
+const HUNT_SPRINT_DISTANCE_METERS = 60;
+
 export class MonsterAIController {
   private treasureLocation: Coordinates;
   private centerLocation?: Coordinates;
@@ -62,7 +65,8 @@ export class MonsterAIController {
     monster: Monster,
     players: Player[],
     isChestUnderContest: boolean = false,
-    tauntingPlayerId: string | null = null
+    tauntingPlayerId: string | null = null,
+    huntedPlayerId: string | null = null
   ): MonsterAIUpdateResult {
     const result: MonsterAIUpdateResult = {
       updatedMonster: { ...monster },
@@ -180,6 +184,15 @@ export class MonsterAIController {
     const taunter = tauntingPlayerId ? livingPlayers.find((p) => p.id === tauntingPlayerId) : undefined;
     if (taunter && getDistanceMeters(monster, { lat: taunter.lat!, lng: taunter.lng! }) <= aggroRadius * 1.5) {
       targetPlayer = taunter;
+    }
+
+    // Monstruo suelto: busca a su presa a cualquier distancia. De lejos corre para llegar en unos
+    // segundos; de cerca persigue a su velocidad normal, para que se pueda escapar.
+    const hunted = huntedPlayerId ? livingPlayers.find((p) => p.id === huntedPlayerId) : undefined;
+    if (!targetPlayer && hunted) {
+      targetPlayer = hunted;
+      const distance = getDistanceMeters(monster, { lat: hunted.lat!, lng: hunted.lng! });
+      if (distance > HUNT_SPRINT_DISTANCE_METERS) speedMps = Math.max(speedMps, distance / 10);
     }
 
     // A. Si el cofre está siendo pirateado o manipulado, el monstruo entra en SPRINT DE FURIA DEFENSIVA

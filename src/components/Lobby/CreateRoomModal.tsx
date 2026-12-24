@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { MovementMode, PlayerRole, Coordinates, PlayerSpeed } from '../../types/game';
-import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map } from 'lucide-react';
+import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map, Zap } from 'lucide-react';
 import { RoleSelectorGrid } from './RoleSelectionModal';
 import { LocationPickerModal } from '../LazyMap';
 import { PLAYER_SPEED_MPS } from '../../types/game';
@@ -25,6 +25,7 @@ interface CreateRoomModalProps {
     center: Coordinates;
     nickname: string;
     role: PlayerRole;
+    eventsEnabled: boolean;
   }) => void;
   onCancel: () => void;
 }
@@ -32,9 +33,10 @@ interface CreateRoomModalProps {
 export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onCancel }) => {
   const [roomName, setRoomName] = useState<string>('Las Meriendas Hunt');
   const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [radiusKm, setRadiusKm] = useState<number>(0.35); // 0.2 a 2.0 km (200m a 2000m de radio)
+  const [radiusKm, setRadiusKm] = useState<number>(MIN_PLAY_AREA_RADIUS_METERS / 1000);
   const [movementMode, setMovementMode] = useState<MovementMode>('manual');
   const [playerSpeed, setPlayerSpeed] = useState<PlayerSpeed>('agile');
+  const [eventsEnabled, setEventsEnabled] = useState<boolean>(true);
   const [nickname, setNickname] = useState<string>(getRememberedNickname);
   const [role, setRole] = useState<PlayerRole>('scout');
   const [center, setCenter] = useState<Coordinates>({
@@ -75,8 +77,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
     fetchCurrentLocation();
   }, []);
 
-  // Radio en metros a partir del valor en km (mínimo garantizado: 200m)
-  const radiusMeters = Math.max(200, Math.round(radiusKm * 1000));
+  const radiusMeters = Math.max(MIN_PLAY_AREA_RADIUS_METERS, Math.round(radiusKm * 1000));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,6 +97,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
       center,
       nickname: nickname.trim(),
       role,
+      eventsEnabled,
     });
   };
 
@@ -227,12 +229,11 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
               max={MAX_PLAY_AREA_RADIUS_METERS / 1000}
               step="0.05"
               value={radiusKm}
-              onChange={(e) => setRadiusKm(Math.max(0.2, parseFloat(e.target.value)))}
+              onChange={(e) => setRadiusKm(parseFloat(e.target.value))}
               className="accent-hud-cyan w-full cursor-pointer"
             />
             <div className="flex justify-between text-[10px] font-mono text-hud-muted">
-              <span>0.2 km (200m)</span>
-              <span>0.35 km (Estándar)</span>
+              <span>0.5 km (500m)</span>
               <span>2.0 km (2000m)</span>
             </div>
           </div>
@@ -303,6 +304,38 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
               ))}
             </div>
           </div>
+
+          {/* EVENTOS DURANTE LA PARTIDA */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={eventsEnabled}
+            aria-label="Eventos"
+            onClick={() => setEventsEnabled((enabled) => !enabled)}
+            className="bg-hud-panel border border-hud-border p-3 rounded-xl flex items-center justify-between gap-3 text-left font-mono"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-xs text-slate-200 font-bold">
+                <Zap className="w-3.5 h-3.5 text-hud-cyan" />
+                Eventos: {eventsEnabled ? 'activados' : 'desactivados'}
+              </span>
+              <span className="block mt-1 text-[11px] leading-snug text-hud-muted">
+                Cada 2 o 3 minutos: un cofre dorado que vale por 2, un monstruo suelto o niebla.
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors ${
+                eventsEnabled ? 'bg-hud-cyan' : 'bg-slate-700'
+              }`}
+            >
+              <span
+                className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                  eventsEnabled ? 'translate-x-5' : ''
+                }`}
+              />
+            </span>
+          </button>
 
           {/* UBICACIÓN CENTRAL */}
           <div className="flex flex-col gap-2 bg-hud-panel border border-hud-border px-3 py-2.5 rounded-xl text-xs font-mono">

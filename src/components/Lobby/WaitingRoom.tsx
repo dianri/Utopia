@@ -116,7 +116,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
         </div>
 
         {/* PARÁMETROS DE LA MISIÓN */}
-        <div className="grid grid-cols-3 gap-2 text-xs font-mono bg-hud-panel/60 border border-hud-border p-3 rounded-xl">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono bg-hud-panel/60 border border-hud-border p-3 rounded-xl">
           <div>
             <span className="text-hud-muted block text-[11px]">Área de Combate:</span>
             <span className="text-white font-bold">{room.playAreaRadius}m radio</span>
@@ -132,6 +132,10 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
             <span className={`font-bold ${room.isPublic ? 'text-emerald-400' : 'text-amber-400'}`}>
               {room.isPublic ? '🌐 Pública' : '🔒 Privada'}
             </span>
+          </div>
+          <div>
+            <span className="text-hud-muted block text-[11px]">Eventos:</span>
+            <span className="text-white font-bold">{room.eventsEnabled ? 'Activados' : 'Desactivados'}</span>
           </div>
         </div>
 

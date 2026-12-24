@@ -11,6 +11,7 @@ import {
 import { RoleSkillButton } from './RoleSkillButton';
 import { BackpackModal } from './BackpackModal';
 import { CriticallyWoundedAlert, CriticallyWoundedVignette } from './CriticallyWoundedOverlay';
+import { EventBanner } from './EventBanner';
 import { IndoorStatusBanner } from './IndoorStatusBanner';
 import { CombatLog } from './CombatLog';
 import { GhostBanner, GhostPingPanel, GhostVignette } from './GhostOverlay';
@@ -73,6 +74,8 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
             hospital={nearestHospital || hospitalStructure}
           />
         )}
+
+        <EventBanner game={game} myPlayer={myPlayer} />
 
         {/* BANNER DE ESTADO EN INTERIOR DE ESTRUCTURA (HOSPITAL O REFUGIO) */}
         {currentBuilding &&

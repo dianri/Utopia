@@ -39,6 +39,7 @@ export function useRematch({
             center: { lat: room.centerLat, lng: room.centerLng },
             nickname,
             role,
+            eventsEnabled: room.eventsEnabled ?? true,
           },
           async (newCode) => {
             // Si la reserva falla, la sala recién creada se cancela y se avisa más abajo

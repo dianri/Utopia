@@ -26,6 +26,8 @@ export type Database = {
           code: string
           created_at: string
           ended_at: string | null
+          events_enabled: boolean
+          golden_claims: Json
           host_id: string
           id: string
           is_public: boolean
@@ -55,6 +57,8 @@ export type Database = {
           code?: string
           created_at?: string
           ended_at?: string | null
+          events_enabled?: boolean
+          golden_claims?: Json
           host_id: string
           id?: string
           is_public?: boolean
@@ -84,6 +88,8 @@ export type Database = {
           code?: string
           created_at?: string
           ended_at?: string | null
+          events_enabled?: boolean
+          golden_claims?: Json
           host_id?: string
           id?: string
           is_public?: boolean

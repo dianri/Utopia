@@ -244,6 +244,9 @@ export interface GhostPing {
   type: 'danger' | 'loot' | 'assist';
 }
 
+/** Quién abrió cada cofre dorado, por número de evento. */
+export type GoldenClaims = Record<string, { id: string; nickname: string }>;
+
 export interface GameRoom {
   id: string;
   code: string;
@@ -270,6 +273,9 @@ export interface GameRoom {
   chestProgressPct?: number;
   currentChestIndex?: number;
   current_chest_index?: number;
+  /** Eventos durante la partida (gameEvents.ts). */
+  eventsEnabled?: boolean;
+  goldenClaims?: GoldenClaims;
   startedAt?: string | null;
   endedAt?: string | null;
   winner?: string | null;
