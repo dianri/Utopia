@@ -147,7 +147,14 @@ describe('ganar la partida', () => {
 
     expect(isVisible('OPERACIÓN FINALIZADA')).toBe(true);
     expect(game).toMatchObject({ status: 'victory', winner: RIVAL });
-    expect(server.tables.match_stats).toEqual([expect.objectContaining({ nickname: ME, won: false, chests_opened: 1 })]);
+    // El móvil del rival no envía nada: su resultado lo guarda el servidor.
+    expect(server.tables.match_stats).toHaveLength(2);
+    expect(server.tables.match_stats).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ nickname: ME, won: false, chests_opened: 1 }),
+        expect.objectContaining({ nickname: RIVAL, won: true, chests_opened: 2 }),
+      ])
+    );
   });
 
   it('muestra el final cuando gana otro jugador', async () => {

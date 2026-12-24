@@ -31,6 +31,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.5.1 · Victorias de más en el Salón de la Fama (migración `20261224092000_fix_match_winner`):** al terminar, la base de datos daba la victoria a todos y cada móvil la corregía después, así que quien salía antes quedaba como ganador. Ahora el servidor guarda desde el principio quién ganó y los cofres de cada uno, y se corrigen las partidas antiguas que tienen ganador apuntado.
 - **v1.5.0 · Saltos del blanco al acertar (`CombatArena.tsx`, `PvPArena.tsx`):** con cada acierto el enemigo aparecía un instante en el centro, porque la animación del golpe anulaba su posición.
 - **v1.4.0 · Cofres al volver a entrar (`useJoinRoom.ts`):** quien reconectaba empezaba con 0 cofres aunque ya hubiera abierto alguno, y al abrir otro perdía los anteriores.
 - **v1.3.2 · Edificios fuera de la zona de juego (`matchRules.ts`, `CreateRoomModal.tsx`, `mapStructures.ts`, `mapEntities.ts`, `useSafeZones.ts`):**
