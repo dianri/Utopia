@@ -36,6 +36,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Cada golpe de una mascota gastaba una bala del jugador.
   - Si dos mascotas golpeaban a la vez, solo contaba uno de los golpes.
   - Los efectos de la arena podían quedarse parados hasta el final del combate si el primer fotograma llegaba con una hora anterior a la del disparo.
+- **v1.5.1 · Victorias de más en el Salón de la Fama (migración `20261224092000_fix_match_winner`):** al terminar, la base de datos daba la victoria a todos y cada móvil la corregía después, así que quien salía antes quedaba como ganador. Ahora el servidor guarda desde el principio quién ganó y los cofres de cada uno, y se corrigen las partidas antiguas que tienen ganador apuntado.
 - **v1.5.0 · Saltos del blanco al acertar (`CombatArena.tsx`, `PvPArena.tsx`):** con cada acierto el enemigo aparecía un instante en el centro, porque la animación del golpe anulaba su posición.
 - **v1.4.0 · Cofres al volver a entrar (`useJoinRoom.ts`):** quien reconectaba empezaba con 0 cofres aunque ya hubiera abierto alguno, y al abrir otro perdía los anteriores.
 - **v1.3.2 · Edificios fuera de la zona de juego (`matchRules.ts`, `CreateRoomModal.tsx`, `mapStructures.ts`, `mapEntities.ts`, `useSafeZones.ts`):**
