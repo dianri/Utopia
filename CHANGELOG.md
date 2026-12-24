@@ -5,11 +5,15 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
-- **v1.6.0 · Mascotas que se ven y con poder propio (`petPowers.ts`, `usePetPowers.ts`, `ArenaPets.tsx`, `usePetCueEffects.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
+- **v1.7.0 · Mascotas que se ven y con poder propio (`petPowers.ts`, `usePetPowers.ts`, `ArenaPets.tsx`, `usePetCueEffects.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - En la arena salen junto al enemigo, atacan, se ponen delante cuando reciben un golpe por su dueño y caen al quedarse sin vida. En los duelos también se ven las del rival. Sustituye a los avisos pequeños de la esquina.
   - **Perro:** ladra y señala a quien se acerca a menos de 120 m. **Conejo:** trae cajas desde 100 m. **Dron:** dispara en el mapa a monstruos a menos de 60 m (40 de daño cada 2,5 s). **Ratón eléctrico:** paraliza al monstruo 2 s cada 10 s. **Gato:** esquiva 1 de cada 4 golpes (antes 1 de cada 10). **Robot médico:** cura 10 cada 5 s, también en combate (antes 2 y solo fuera).
   - En el mapa se ven un poco más grandes. Al adoptar una, el aviso dice qué hace, y los avisos usan hasta dos líneas en vez de cortarse.
   - Sin cambios en la base de datos.
+- **v1.6.0 · Edificios en 3D y botones del mapa plegados (`mapBuildings3d.ts`, `MapControls.tsx`, `GameMap.tsx`):**
+  - Los edificios tienen volumen en las vistas satélite y táctica, semitransparentes y solo de cerca. Cofres, jugadores y monstruos se dibujan siempre por encima. Se quitan con «3D» y el móvil recuerda la elección.
+  - Centrar, 3D, táctico/satélite y norte se pliegan en un solo botón «MAPA», sobre el de habilidad. En horizontal se despliegan en fila.
+  - Orientar al norte conserva la inclinación de la cámara; antes dejaba el mapa en vertical, donde no se ve el volumen.
 - **v1.5.0 · Efectos en el combate (`ArenaFx.tsx`, `ArenaBackdrop.tsx`, `CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
   - Cada arma tiene su efecto: fogonazo y trazadora en las de fuego, perdigones en la escopeta, tajo en cuchillo y hacha, y explosión en granada y lanzacohetes. En el combate contra el monstruo también suena distinto cada tipo de arma.
   - El monstruo respira, embiste con un zarpazo cuando golpea y cae al morir. La arena espera 1,2 s para que se vea (`useMonsterCombat.ts`). En los duelos el rival dispara hacia la pantalla y también cae.
@@ -32,7 +36,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
-- **v1.6.0 · Combate (`CombatArena.tsx`, `useMonsterCombat.ts`, `ArenaFx.tsx`):**
+- **v1.7.0 · Combate (`CombatArena.tsx`, `useMonsterCombat.ts`, `ArenaFx.tsx`):**
   - Cada golpe de una mascota gastaba una bala del jugador.
   - Si dos mascotas golpeaban a la vez, solo contaba uno de los golpes.
   - Los efectos de la arena podían quedarse parados hasta el final del combate si el primer fotograma llegaba con una hora anterior a la del disparo.

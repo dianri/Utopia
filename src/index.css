@@ -443,6 +443,10 @@ header,
   .ghost-hint {
     display: none;
   }
+  /* En columna no cabrían los botones del mapa desplegados */
+  .hud-map-controls {
+    flex-direction: row-reverse;
+  }
   /* A la izquierda, bajo el hueco que deja el aviso de modo fantasma */
   .hud-bottom-bar .ghost-pings {
     align-self: flex-start;

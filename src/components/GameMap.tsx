@@ -29,6 +29,8 @@ import {
   resolveHospitalCoordinates,
 } from '../services/mapEntities';
 import { soundEffects } from '../services/soundEffects';
+import { areBuildings3dEnabled, saveBuildings3dEnabled, syncBuildings3d } from '../services/mapBuildings3d';
+import { MapControls } from './MapControls';
 
 // Coordenadas tácticas de fallback predeterminadas
 export const INITIAL_LAT = 37.4018;
@@ -97,6 +99,8 @@ export function createCircleFeature(
     },
   };
 }
+
+const MAP_PITCH = 45;
 
 export const MAP_STYLES = {
   tactical: 'https://tiles.openfreemap.org/styles/dark',
@@ -639,6 +643,10 @@ const GameMapComponent: React.FC<GameMapProps> = ({
   const [isSatelliteView, setIsSatelliteView] = useState<boolean>(true);
   const [styleVersion, setStyleVersion] = useState<number>(0);
   const isStyleChangingRef = useRef<boolean>(false);
+
+  const [hasBuildings3d, setHasBuildings3d] = useState<boolean>(areBuildings3dEnabled);
+  const hasBuildings3dRef = useRef<boolean>(hasBuildings3d);
+  hasBuildings3dRef.current = hasBuildings3d;
 
   const lastCameraPosRef = useRef<{ lat: number; lng: number } | null>(null);
   const lastVisionPosRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -1816,18 +1824,25 @@ const GameMapComponent: React.FC<GameMapProps> = ({
     }, 4000);
   }, [isSatelliteView]);
 
-  const handleToggleMapStyle = handleToggleSatelliteView;
+  const handleToggleBuildings3d = useCallback(() => {
+    soundEffects.playRadarPing();
+    soundEffects.vibrate(35);
+    const next = !hasBuildings3dRef.current;
+    hasBuildings3dRef.current = next;
+    setHasBuildings3d(next);
+    saveBuildings3dEnabled(next);
+    // Con el estilo a medio cargar lo hace el próximo «idle»
+    const map = mapRef.current;
+    if (map && isMapStyleLoaded(map)) syncBuildings3d(map, next, LAYER_BOUNDARY_FILL);
+  }, []);
 
   const handleResetNorth = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
     soundEffects.playRadarPing();
     soundEffects.vibrate(35);
-    if (typeof (map as any).resetNorthPitch === 'function') {
-      (map as any).resetNorthPitch({ duration: 600 });
-    } else if (typeof (map as any).resetNorth === 'function') {
-      (map as any).resetNorth({ duration: 600 });
-    }
+    // Conserva la inclinación: en vertical no se ve el volumen de los edificios
+    map.easeTo({ bearing: 0, pitch: MAP_PITCH, duration: 600 });
   }, []);
 
   // ==========================================
@@ -1850,7 +1865,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       style: MAP_STYLES.satellite,
       center: [initialCenterLng, initialCenterLat],
       zoom: 16.5,
-      pitch: 45,
+      pitch: MAP_PITCH,
       bearing: 0,
       attributionControl: false,
     });
@@ -1891,6 +1906,8 @@ const GameMapComponent: React.FC<GameMapProps> = ({
     const handleIdle = () => {
       if (mapRef.current && isMapStyleLoaded(mapRef.current)) {
         syncGameBoundaryRef.current?.(mapRef.current);
+        // Con el mapa ya pintado, para no retrasar la entrada; también los repone tras cambiar de vista
+        syncBuildings3d(mapRef.current, hasBuildings3dRef.current, LAYER_BOUNDARY_FILL);
       }
     };
     map.on('idle', handleIdle);
@@ -3582,57 +3599,25 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         />
       </svg>
 
-      {/* BOTONES DEL MAPA: una columna sobre la barra de acciones, lejos de los avisos de arriba.
-          `fixed` y no `absolute`: en el móvil 100vh es más alto que la pantalla visible. */}
-      <div className="hud-map-controls fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0.5rem))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom,0.5rem))] z-40 flex flex-col items-center gap-2 pointer-events-auto">
-        <button
-          type="button"
-          onClick={handleResetNorth}
-          className="w-12 h-12 rounded-full bg-slate-950/85 border-2 border-cyan-400 flex items-center justify-center text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
-          title="Orientar al Norte"
-        >
-          <img src="/assets/icons/hud/hud-compass.png" alt="Norte" className="w-8 h-8 object-contain" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleToggleMapStyle}
-          className="w-12 h-12 rounded-xl bg-slate-950/85 border border-cyan-400/80 text-cyan-400 flex flex-col items-center justify-center shadow-[0_0_12px_rgba(6,182,212,0.3)] hover:bg-cyan-950/60 transition-all active:scale-95 cursor-pointer"
-          title="Cambiar vista de mapa"
-        >
-          <img
-            src={`/assets/icons/hud/${isSatelliteView ? 'hud-map-tactical' : 'hud-map-satellite'}.png`}
-            alt=""
-            className="w-5 h-5 object-contain"
-          />
-          <span className="text-[8px] font-mono font-bold tracking-tighter mt-0.5">
-            {isSatelliteView ? 'TÁCTICO' : 'SATÉLITE'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            followPlayerRef.current = true;
-            setFollowPlayer(true);
-            if (mapRef.current && myPlayer.lat && myPlayer.lng) {
-              mapRef.current.flyTo({
-                center: [myPlayer.lng, myPlayer.lat],
-                zoom: 17,
-                duration: 800,
-              });
-            }
-          }}
-          className={`w-12 h-12 rounded-full border shadow-xl backdrop-blur-md transition-all active:scale-95 flex items-center justify-center ${
-            followPlayer
-              ? 'bg-hud-cyan/20 border-hud-cyan text-hud-cyan shadow-hud-cyan/30'
-              : 'bg-hud-card/80 border-hud-border text-hud-muted hover:text-white'
-          }`}
-          title="Centrar en mi posición"
-        >
-          <img src="/assets/icons/hud/hud-locate-center.png" alt="Centrar" className="w-6 h-6 object-contain" />
-        </button>
-      </div>
+      <MapControls
+        isSatelliteView={isSatelliteView}
+        hasBuildings3d={hasBuildings3d}
+        isFollowing={followPlayer}
+        onResetNorth={handleResetNorth}
+        onToggleStyle={handleToggleSatelliteView}
+        onToggleBuildings3d={handleToggleBuildings3d}
+        onCenter={() => {
+          followPlayerRef.current = true;
+          setFollowPlayer(true);
+          if (mapRef.current && myPlayer.lat && myPlayer.lng) {
+            mapRef.current.flyTo({
+              center: [myPlayer.lng, myPlayer.lat],
+              zoom: 17,
+              duration: 800,
+            });
+          }
+        }}
+      />
     </div>
   );
 };
