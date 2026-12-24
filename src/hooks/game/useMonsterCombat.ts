@@ -229,6 +229,7 @@ export function useMonsterCombat({
   // ==========================================
   useEffect(() => {
     if (room?.status !== 'playing' || !myPlayer?.isAlive) return;
+    let fallenSince: number | null = null;
 
     const interval = setInterval(() => {
       const player = myPlayerRef.current;
@@ -278,7 +279,13 @@ export function useMonsterCombat({
         const isCurrentAlive = isMonsterAlive(currentDuelMonster);
         const distToCurrent = getDistanceMeters(playerCoord, currentDuelMonster);
 
-        if (!isCurrentAlive) {
+        if (isCurrentAlive) fallenSince = null;
+        else fallenSince ??= now;
+
+        if (fallenSince !== null) {
+          // La arena enseña la caída y se cierra sola a los 1,2 s (handleArenaClose); esto es el respaldo
+          if (now - fallenSince < 1800) return;
+          fallenSince = null;
           // El monstruo actual ha caído. Transición secuencial si hay otro monstruo en rango <= 20m
           const otherLiving = allMonsters
             .filter((m) => m.id !== currentDuelMonster.id && isMonsterAlive(m))

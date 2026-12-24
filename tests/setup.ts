@@ -37,6 +37,9 @@ function seededRandom(seed: number) {
   };
 }
 
+// jsdom no pinta: sin contexto 2D, los efectos de combate no hacen nada
+HTMLCanvasElement.prototype.getContext = (() => null) as any;
+
 beforeEach(() => {
   vi.useFakeTimers({
     now: new Date('2026-01-10T12:00:00Z'),

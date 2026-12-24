@@ -4,6 +4,8 @@ import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '
 import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
+import { ArenaBackdrop } from './ArenaBackdrop';
+import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
 import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
 
@@ -48,9 +50,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 }) => {
   const [opponentHp, setOpponentHp] = useState<number>(opponentPlayer.hp ?? (opponentPlayer.maxHp || (opponentPlayer.role === 'tank' ? 450 : 300)));
   const [myHp, setMyHp] = useState<number>(myPlayer.hp ?? (myPlayer.maxHp || (myPlayer.role === 'tank' ? 450 : 300)));
-  const [isAttacking, setIsAttacking] = useState<boolean>(false);
   const [screenShake, setScreenShake] = useState<boolean>(false);
-  const [cardHitAnim, setCardHitAnim] = useState<boolean>(false);
   const [attackCooldown, setAttackCooldown] = useState<number>(0);
   const [duelOutcome, setDuelOutcome] = useState<'ongoing' | 'victory' | 'defeat' | 'fled'>('ongoing');
   const [damageNumbers, setDamageNumbers] = useState<PvPDamageItem[]>([]);
@@ -72,6 +72,10 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   duelOutcomeRef.current = duelOutcome;
 
   const lastAttackTimeRef = useRef<number>(0);
+  const fxRef = useRef<ArenaFxHandle>(null);
+  const targetAreaRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<HTMLDivElement>(null);
+  const opponentPoint = () => centerWithin(targetRef.current, targetAreaRef.current);
 
   // Impactos enviados sin confirmar y último impacto recibido del rival
   const attackSeqRef = useRef<number>(0);
@@ -128,6 +132,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     setDuelOutcome('victory');
     setOpponentHp(0);
     opponentHpRef.current = 0;
+    fxRef.current?.burst(opponentPoint(), '239,68,68');
     soundEffects.playVictoryFanfare();
     soundEffects.vibrate([150, 100, 200]);
     setTimeout(() => {
@@ -184,7 +189,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
       // Animación, sonido y vibración de impacto recibido
       setScreenShake(true);
-      setTimeout(() => setScreenShake(false), 300);
+      setTimeout(() => setScreenShake(false), 350);
+      fxRef.current?.incoming(opponentPoint());
       soundEffects.playDefeat();
       soundEffects.vibrate([120, 80, 150]);
       const label = `-${payload.damage}`;
@@ -327,12 +333,13 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     }
   };
 
-  const isOpponentHit = cardHitAnim;
+  // Si el rival huye también es «victory», pero conserva la vida
+  const isOpponentFallen = duelOutcome === 'victory' && opponentHp <= 0;
 
   // ==========================================
   // IMPACTO ACERTADO: DISPARO DIRECTO SOBRE EL RIVAL
   // ==========================================
-  const handleDirectTargetStrike = () => {
+  const handleDirectTargetStrike = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isDuelLive()) return;
 
     const now = Date.now();
@@ -354,27 +361,19 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     }
 
     lastAttackTimeRef.current = now;
-    setIsAttacking(true);
-    setCardHitAnim(true);
     setAttackCooldown(fireInterval);
 
-    // Evasión y micro-reacción física refleja del rival
-    triggerHitReaction();
+    const area = targetAreaRef.current!.getBoundingClientRect();
+    fxRef.current?.strike(equippedWeapon, { x: e.clientX - area.left, y: e.clientY - area.top }, true);
+    // Evasión y micro-reacción física refleja; el golpe final lo deja caer en el sitio
+    if (opponentHpRef.current > 0) triggerHitReaction();
 
     // Audio del arma
-    const soundType = equippedWeapon.weaponType === 'knife' || equippedWeapon.weaponType === 'axe' || equippedWeapon.type === 'melee'
-      ? 'melee'
-      : (equippedWeapon.weaponType as any) || 'pistol';
-    soundEffects.playGunshot(soundType);
+    soundEffects.playGunshot(getStrikeSound(equippedWeapon));
     soundEffects.vibrate(50);
 
     // Daño flotante saliente
     showDamageNumber({ label: `-${dmg}`, text: `-${dmg}`, isCrit: dmg > 25, isIncoming: false });
-
-    setTimeout(() => {
-      setIsAttacking(false);
-      setCardHitAnim(false);
-    }, 200);
   };
 
   // ==========================================
@@ -398,16 +397,15 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     lastAttackTimeRef.current = now;
     setAttackCooldown(fireInterval);
 
-    const soundType = equippedWeapon.weaponType === 'knife' || equippedWeapon.weaponType === 'axe' || equippedWeapon.type === 'melee'
-      ? 'melee'
-      : (equippedWeapon.weaponType as any) || 'pistol';
-    soundEffects.playGunshot(soundType);
+    soundEffects.playGunshot(getStrikeSound(equippedWeapon));
     soundEffects.vibrate(20);
 
     // Capturar coordenadas relativas del toque para la marca de fallo
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
+
+    fxRef.current?.strike(equippedWeapon, { x: clickX, y: clickY }, false);
 
     const missId = Date.now() + Math.random();
     setMissMarkers((prev) => [...prev, { id: missId, x: clickX, y: clickY }]);
@@ -471,10 +469,13 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     <div
       role="dialog"
       aria-label="Arena de Combate PvP"
-      className={`fixed inset-0 z-50 bg-black/90 backdrop-blur-md select-none ${
-        screenShake ? 'animate-pulse' : ''
-      }`}
+      className={`fixed inset-0 z-50 bg-black select-none ${screenShake ? 'arena-shake' : ''}`}
     >
+      <div
+        className={`pointer-events-none fixed inset-0 z-40 ring-[16px] ring-inset ring-red-500 bg-red-600/25 transition-opacity duration-200 ${
+          screenShake ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
       <div className="arena-layout h-full bg-gradient-to-b from-gray-950 via-gray-900 to-black">
         {/* 1. SECCIÓN DEL RIVAL: BARRA DE SALUD SUPERIOR + AVATAR CENTRAL INTERACTIVO */}
         <div className="arena-target flex flex-col gap-2 relative">
@@ -536,12 +537,13 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
           {/* Avatar Central Interactivo del Rival (Tap-to-Attack) */}
           <div className="flex-1 min-h-0 flex flex-col relative">
             {/* ZONA DE TIRO TÁCTICA: HITBOX DINÁMICA DEL RIVAL */}
-            <div 
-              className="relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden rounded-xl bg-slate-950/60 border border-red-950/60 cursor-crosshair select-none"
+            <div
+              ref={targetAreaRef}
+              className="relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden rounded-xl border border-red-950/60 cursor-crosshair select-none"
               onClick={handleMissClick}
             >
-              {/* Retícula de radar de fondo decorativa */}
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(239,68,68,0.08)_0,transparent_70%)] pointer-events-none" />
+              <ArenaBackdrop rgb="56,189,248" />
+              <ArenaFx ref={fxRef} />
 
               {/* Avisos tácticos de ataque/apoyo de mascotas en el flanco superior (despejado del centro) */}
               <div className="absolute top-2.5 right-2.5 z-30 pointer-events-none flex flex-col items-end gap-1 max-w-[190px]">
@@ -550,7 +552,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                   .map((d) => (
                     <div
                       key={d.id}
-                      className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl backdrop-blur-md"
+                      className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl"
                     >
                       {d.icon && (
                         <img
@@ -582,7 +584,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                   .map((d) => (
                     <div
                       key={d.id}
-                      className="floating-direct-hit pointer-events-none absolute flex items-center gap-1 animate-floatUp px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/60 shadow-2xl backdrop-blur-sm"
+                      className="floating-direct-hit pointer-events-none absolute flex items-center gap-1 animate-floatUp px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/60 shadow-2xl"
                     >
                       <span
                         className={`font-mono font-black text-sm sm:text-base tracking-wide whitespace-nowrap pointer-events-none ${
@@ -617,11 +619,11 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                 </div>
               ))}
 
-              {/* CONTENEDOR DEL OPONENTE EN MOVIMIENTO EVASIVO Y ESCALA DINÁMICA */}
+              {/* CONTENEDOR DEL OPONENTE EN MOVIMIENTO EVASIVO Y ESCALA DINÁMICA.
+                  Aquí va solo la posición: una animación con `transform` la anularía. */}
               <div
-                className={`absolute will-change-transform transition-all ease-out cursor-pointer z-10 ${evasionSpeedClass} ${
-                  isHitReaction ? 'brightness-150 animate-hitShake' : ''
-                }`}
+                ref={targetRef}
+                className={`absolute will-change-transform transition-all ease-out cursor-pointer z-10 ${evasionSpeedClass}`}
                 style={{
                   transform: `translate3d(${targetOffset.x}px, ${targetOffset.y}px, 0) scale(${
                     isHitReaction ? Number((targetScale * 0.88).toFixed(2)) : targetScale
@@ -629,29 +631,33 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleDirectTargetStrike();
+                  handleDirectTargetStrike(e);
                 }}
               >
-                {/* Halo de blanco / Retícula hostil compacta sobre la figura */}
-                <div className="relative group p-2 flex items-center justify-center">
-                  {/* Círculo indicador de impacto giratorio */}
-                  <div className="absolute inset-0 rounded-full border-2 border-dashed border-red-500/40 animate-spinSlow group-hover:border-red-400 pointer-events-none" />
-
-                  {/* Resplandor pulsante */}
-                  <div className="absolute inset-0 rounded-full bg-red-500/10 animate-ping pointer-events-none" />
-
-                  {/* Imagen 3D del Rival */}
-                  <img
-                    src={getRoleAvatar(opponentPlayer.role)}
-                    alt={opponentPlayer.nickname}
-                    className="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-[0_0_16px_rgba(239,68,68,0.8)] pointer-events-auto select-none"
-                    draggable={false}
-                  />
-
-                  {/* Destello de impacto */}
-                  {isOpponentHit && (
-                    <div className="absolute inset-0 rounded-full bg-white/40 animate-flash pointer-events-none" />
+                <div className="relative p-2 flex items-center justify-center">
+                  {/* Retícula giratoria: marca la zona que cuenta como acierto */}
+                  {!isOpponentFallen && (
+                    <div className="absolute inset-0 rounded-full border-2 border-dashed border-red-500/40 animate-spinSlow pointer-events-none" />
                   )}
+
+                  <div
+                    className={`pointer-events-none ${
+                      isOpponentFallen
+                        ? 'arena-fall'
+                        : screenShake
+                        ? 'arena-recoil'
+                        : isHitReaction
+                        ? 'animate-hitShake'
+                        : 'arena-idle'
+                    }`}
+                  >
+                    <img
+                      src={getRoleAvatar(opponentPlayer.role)}
+                      alt={opponentPlayer.nickname}
+                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] select-none"
+                      draggable={false}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -725,7 +731,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
         {/* Overlay de Desenlace del Duelo */}
         {duelOutcome !== 'ongoing' && (
-          <div className="fixed inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
+          <div className={`fixed inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-6 text-center ${isOpponentFallen ? 'arena-outcome-delayed' : 'animate-fadeIn'}`}>
             {duelOutcome === 'victory' && (
               <>
                 <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center p-2 mb-3 shadow-[0_0_30px_rgba(16,185,129,0.5)]">

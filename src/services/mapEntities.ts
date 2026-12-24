@@ -389,6 +389,8 @@ export const SEQUENTIAL_MONSTER_CONFIGS: SequentialMonsterConfig[] = [
 ];
 
 export interface MonsterVisualConfig {
+  /** Color de sus efectos, como «r,g,b». */
+  fxRgb: string;
   type: 'stalker' | 'alpha' | 'colossus';
   defaultName: string;
   label: string;
@@ -430,6 +432,7 @@ export const getMonsterVisualConfig = (monster?: Monster | null): MonsterVisualC
   if (key === 'monster_1' || key === 'stalker') {
     return {
       type: 'stalker',
+      fxRgb: '239,68,68',
       defaultName: 'Rastreador Sombrío',
       label: 'RASTREADOR SOMBRÍO',
       icon: '/assets/icons/monsters/monster-stalker.png',
@@ -465,6 +468,7 @@ export const getMonsterVisualConfig = (monster?: Monster | null): MonsterVisualC
   if (key === 'monster_2' || key === 'alpha') {
     return {
       type: 'alpha',
+      fxRgb: '168,85,247',
       defaultName: 'Devorador Alfa',
       label: 'DEVORADOR ALFA',
       icon: '/assets/icons/monsters/monster-alpha.png',
@@ -500,6 +504,7 @@ export const getMonsterVisualConfig = (monster?: Monster | null): MonsterVisualC
   // monster_3, colossus o por defecto
   return {
     type: 'colossus',
+    fxRgb: '245,158,11',
     defaultName: 'Coloso de Sombra',
     label: 'COLOSO DE SOMBRA',
     icon: '/assets/icons/monsters/monster-colossus.png',

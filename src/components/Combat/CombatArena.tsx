@@ -5,6 +5,8 @@ import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '
 import { getMonsterVisualConfig } from '../../services/mapEntities';
 import { soundEffects } from '../../services/soundEffects';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
+import { ArenaBackdrop } from './ArenaBackdrop';
+import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { ShieldAlert, Crosshair, Zap, Flame, Target, Footprints, Shield, Skull, Swords, AlertTriangle, Heart } from 'lucide-react';
 
 interface CombatArenaProps {
@@ -100,6 +102,9 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     myPlayer.hp <= 1;
 
   const lastAttackTimeRef = useRef<number>(0);
+  const fxRef = useRef<ArenaFxHandle>(null);
+  const targetAreaRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<HTMLDivElement>(null);
 
   // Motor de Evasión Procedimental del Monstruo (Puntería Activa y Escala Dinámica)
   const isCombatFinished = !isOpen || !isMonsterActive || isPlayerCriticallyWounded;
@@ -111,7 +116,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   // ==========================================
   // IMPACTO ACERTADO: DISPARO DIRECTO SOBRE EL BLANCO
   // ==========================================
-  const handleDirectTargetStrike = useCallback(() => {
+  const handleDirectTargetStrike = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!isOpen || isMonsterNeutralized) return;
 
     const now = Date.now();
@@ -134,16 +139,18 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     setCardHitAnim(true);
     setAttackCooldown(fireInterval);
 
-    // Evasión y micro-reacción física refleja
-    triggerHitReaction();
-
     // Audio y hápticos
-    soundEffects.playGunshot(equippedWeapon.type === 'melee' ? 'melee' : 'rifle');
+    soundEffects.playGunshot(getStrikeSound(equippedWeapon));
     soundEffects.vibrate(40);
 
     const isCrit = isMarksmanBoosted || Math.random() < 0.2;
     const finalDamage = isCrit ? Math.round(effectiveDamage * 1.3) : effectiveDamage;
     const newMonsterHp = Math.max(0, monster.hp - finalDamage);
+
+    const area = targetAreaRef.current!.getBoundingClientRect();
+    fxRef.current?.strike(equippedWeapon, { x: e.clientX - area.left, y: e.clientY - area.top }, true);
+    // Evasión y micro-reacción física refleja; el golpe final lo deja caer en el sitio
+    if (newMonsterHp > 0) triggerHitReaction();
 
     // Número de daño flotante
     const numId = Date.now() + Math.random();
@@ -186,7 +193,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     setAttackCooldown(fireInterval);
 
     // Audio y vibración de disparo errado
-    soundEffects.playGunshot(equippedWeapon.type === 'melee' ? 'melee' : 'rifle');
+    soundEffects.playGunshot(getStrikeSound(equippedWeapon));
     soundEffects.vibrate(20);
 
     // Descontar 1 bala por disparo errado al aire (0 daño infligido)
@@ -196,6 +203,8 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
+
+    fxRef.current?.strike(equippedWeapon, { x: clickX, y: clickY }, false);
 
     const missId = Date.now() + Math.random();
     setMissMarkers((prev) => [...prev, { id: missId, x: clickX, y: clickY }]);
@@ -451,6 +460,12 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     }
   }, [isOpen, myPlayer.hp, myPlayer.isCriticallyWounded, myPlayer.status, onClose]);
 
+  // Estallido en el sitio donde cae, lo haya abatido quien lo haya abatido
+  useEffect(() => {
+    if (!isOpen || !isMonsterNeutralized) return;
+    fxRef.current?.burst(centerWithin(targetRef.current, targetAreaRef.current), visual.fxRgb);
+  }, [isOpen, isMonsterNeutralized]);
+
   // Si el monstruo muere durante el combate, cerrar tras breve celebración
   useEffect(() => {
     if (isOpen && isMonsterNeutralized) {
@@ -470,9 +485,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
   return (
     <div
-      className={`arena-layout fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl select-none transition-transform duration-100 ${
-        screenShake ? 'translate-x-1.5 translate-y-1' : ''
-      }`}
+      className={`arena-layout fixed inset-0 z-50 bg-slate-950 select-none ${screenShake ? 'arena-shake' : ''}`}
     >
       {/* VIGNETTE DE IMPACTO ROJO AL RECIBIR DAÑO */}
       <div
@@ -482,6 +495,22 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
             : 'opacity-0'
         }`}
       />
+      {isMonsterAttacking && (
+        <svg
+          aria-hidden="true"
+          className="arena-claws pointer-events-none fixed inset-0 z-40 w-full h-full"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="#fecaca"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        >
+          <path pathLength={1} d="M30 12Q44 40 34 74" />
+          <path pathLength={1} d="M50 8Q64 40 52 80" />
+          <path pathLength={1} d="M70 12Q82 40 70 74" />
+        </svg>
+      )}
 
       {/* 1. CARTA CENTRAL DEL MONSTRUO (ESTILO POKÉMON / TÁCTICO) */}
       <div className="arena-target z-20 relative">
@@ -516,12 +545,12 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
           {/* Ilustración / Arena Táctica de Puntería y Evasión del Monstruo */}
           <div
-            className="relative flex-1 min-h-0 w-full bg-gradient-to-b from-black/70 via-black/90 to-slate-950 flex items-center justify-center overflow-hidden cursor-crosshair select-none"
+            ref={targetAreaRef}
+            className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden cursor-crosshair select-none"
             onClick={handleMissClick}
           >
-            {/* Retícula de radar de fondo decorativa */}
-            <div className={`absolute inset-0 ${visual.avatarRadialGlow} opacity-40 pointer-events-none`} />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(239,68,68,0.08)_0,transparent_70%)] pointer-events-none" />
+            <ArenaBackdrop rgb={visual.fxRgb} />
+            <ArenaFx ref={fxRef} />
 
             {/* Avisos tácticos de ataque/apoyo de mascotas en el flanco superior (despejado del centro) */}
             <div className="absolute top-2.5 right-2.5 z-30 pointer-events-none flex flex-col items-end gap-1 max-w-[190px]">
@@ -530,7 +559,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
                 .map((num) => (
                   <div
                     key={num.id}
-                    className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl backdrop-blur-md"
+                    className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl"
                   >
                     {num.icon && (
                       <img
@@ -562,7 +591,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
                 .map((num) => (
                   <div
                     key={num.id}
-                    className="floating-direct-hit pointer-events-none absolute flex items-center gap-1 animate-floatUp px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/60 shadow-2xl backdrop-blur-sm"
+                    className="floating-direct-hit pointer-events-none absolute flex items-center gap-1 animate-floatUp px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/60 shadow-2xl"
                   >
                     <span
                       className={`font-mono font-black text-sm sm:text-base tracking-wide whitespace-nowrap pointer-events-none ${
@@ -597,11 +626,11 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
               </div>
             ))}
 
-            {/* CONTENEDOR DEL MONSTRUO EN MOVIMIENTO EVASIVO Y ESCALA DINÁMICA */}
+            {/* CONTENEDOR DEL MONSTRUO EN MOVIMIENTO EVASIVO Y ESCALA DINÁMICA.
+                Aquí va solo la posición: una animación con `transform` la anularía. */}
             <div
-              className={`absolute will-change-transform transition-all ease-out cursor-pointer z-10 ${evasionSpeedClass} ${
-                isHitReaction ? 'brightness-150 animate-hitShake' : ''
-              }`}
+              ref={targetRef}
+              className={`absolute will-change-transform transition-all ease-out cursor-pointer z-10 ${evasionSpeedClass}`}
               style={{
                 transform: `translate3d(${targetOffset.x}px, ${targetOffset.y}px, 0) scale(${
                   isHitReaction ? Number((targetScale * 0.88).toFixed(2)) : targetScale
@@ -609,45 +638,57 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
               }}
               onClick={(e) => {
                 e.stopPropagation();
-                handleDirectTargetStrike();
+                handleDirectTargetStrike(e);
               }}
             >
-              {/* Halo de blanco / Retícula hostil compacta sobre la figura */}
-              <div className="relative group p-2 flex items-center justify-center">
-                {/* Círculo indicador de impacto giratorio */}
-                <div className="absolute inset-0 rounded-full border-2 border-dashed border-red-500/40 animate-spinSlow group-hover:border-red-400 pointer-events-none" />
+              <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center">
+                {/* Retícula giratoria: marca la zona que cuenta como acierto */}
+                {!isMonsterNeutralized && (
+                  <div className="absolute inset-0 rounded-full border-2 border-dashed border-red-500/40 animate-spinSlow pointer-events-none" />
+                )}
 
-                {/* Efecto de pulso en furia o combate */}
+                {/* La figura no recibe toques, para que la embestida no agrande el blanco */}
                 <div
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 ${visual.avatarBorder} flex items-center justify-center relative transition-all duration-300 ${
-                    cardHitAnim ? `scale-105 ${visual.avatarBg}` : visual.avatarBg
+                  className={`pointer-events-none ${
+                    isMonsterNeutralized
+                      ? 'arena-fall'
+                      : isMonsterAttacking
+                      ? 'arena-lunge'
+                      : isHitReaction
+                      ? 'animate-hitShake'
+                      : 'arena-idle'
                   }`}
                 >
                   <img
                     src={visual.icon}
                     alt={monster.name || visual.label}
-                    className={`w-14 h-14 sm:w-16 sm:h-16 object-contain pointer-events-auto select-none transition-all duration-300 ${
-                      monster.isEnraged ? 'scale-110 drop-shadow-[0_0_20px_rgba(249,115,22,0.8)] animate-pulse' : 'drop-shadow-xl'
-                    }`}
+                    className="w-[76px] h-[76px] sm:w-[92px] sm:h-[92px] object-contain select-none"
+                    style={{ filter: `drop-shadow(0 0 ${monster.isEnraged ? 14 : 8}px rgba(${monster.isEnraged ? '249,115,22' : visual.fxRgb},0.85))` }}
                     draggable={false}
                   />
-
-                  {/* Ojos brillantes / destello biomecánico */}
-                  <div className={`absolute top-3.5 left-3.5 w-1.5 h-1.5 rounded-full ${visual.eyeColor} animate-ping pointer-events-none`} />
-                  <div className={`absolute top-3.5 right-3.5 w-1.5 h-1.5 rounded-full ${visual.eyeColor} animate-ping pointer-events-none`} />
                 </div>
               </div>
             </div>
 
-            {/* Indicador táctico interactivo en la base de la carta */}
-            <div className="absolute bottom-2 inset-x-2 text-center pointer-events-none z-10 flex justify-center">
-              <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border border-red-500/40 bg-black/85 shadow-lg text-[10px] sm:text-[11px] font-mono font-bold text-red-300 tracking-wider uppercase max-w-full truncate animate-pulse">
-                <Target className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                <span className="truncate">
-                  {attackCooldown > 0 ? 'RECARGANDO ARMA...' : 'TOCA AL BLANCO PARA DISPARAR'}
+            {isMonsterNeutralized && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
+                <span className="arena-defeated-stamp px-4 py-1.5 rounded-lg border-2 border-emerald-400 bg-slate-950/90 font-mono font-black text-2xl tracking-widest text-emerald-300">
+                  ¡ABATIDO!
                 </span>
-              </span>
-            </div>
+              </div>
+            )}
+
+            {/* Indicador táctico interactivo en la base de la carta */}
+            {!isMonsterNeutralized && (
+              <div className="absolute bottom-2 inset-x-2 text-center pointer-events-none z-10 flex justify-center">
+                <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border border-red-500/40 bg-black/85 shadow-lg text-[10px] sm:text-[11px] font-mono font-bold text-red-300 tracking-wider uppercase max-w-full truncate animate-pulse">
+                  <Target className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                  <span className="truncate">
+                    {attackCooldown > 0 ? 'RECARGANDO ARMA...' : 'TOCA AL BLANCO PARA DISPARAR'}
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Barra de Vida Global del Monstruo */}
