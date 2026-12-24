@@ -482,6 +482,136 @@ header,
   bottom: 0;
 }
 
+/* Efectos de las arenas. Solo se animan `transform` y `opacity`: no obligan a repintar. */
+.arena-backdrop {
+  background:
+    radial-gradient(70% 55% at 50% 42%, rgba(var(--fx), 0.34), transparent 75%),
+    linear-gradient(#04060b, #0b0f1a 60%, #05070c);
+}
+.arena-ground {
+  background: linear-gradient(rgba(var(--fx), 0.2), transparent 70%), #05070c;
+  border-top: 1px solid rgba(var(--fx), 0.35);
+}
+.arena-mist {
+  background:
+    radial-gradient(22% 50% at 20% 50%, rgba(var(--fx), 0.2), transparent),
+    radial-gradient(26% 42% at 48% 60%, rgba(148, 163, 184, 0.16), transparent),
+    radial-gradient(22% 50% at 78% 45%, rgba(var(--fx), 0.18), transparent);
+  animation: arenaMist 16s ease-in-out infinite alternate;
+}
+.arena-ember {
+  position: absolute;
+  bottom: 0;
+  border-radius: 9999px;
+  background: rgb(var(--fx));
+  opacity: 0;
+  animation: arenaEmber 8s linear infinite;
+}
+@keyframes arenaMist {
+  from { transform: translateX(-12%); }
+  to { transform: translateX(12%); }
+}
+@keyframes arenaEmber {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  60% { transform: translate(14px, -170px); opacity: 0.6; }
+  100% { transform: translate(-8px, -300px); opacity: 0; }
+}
+
+/* Respiración en reposo */
+.arena-idle {
+  transform-origin: 50% 90%;
+  animation: arenaIdle 1.9s ease-in-out infinite;
+}
+@keyframes arenaIdle {
+  50% { transform: translateY(-3px) scale(1.04, 1.07); }
+}
+
+/* Embestida: llega a la pantalla a la vez que el daño y vuelve despacio */
+.arena-lunge {
+  animation: arenaLunge 0.55s ease-out;
+}
+@keyframes arenaLunge {
+  0% { transform: scale(1); }
+  22% { transform: translateY(26px) scale(2.5) rotate(-5deg); }
+  38% { transform: translateY(20px) scale(2.3) rotate(4deg); }
+  100% { transform: scale(1); }
+}
+
+/* Retroceso del rival al disparar */
+.arena-recoil {
+  animation: arenaRecoil 0.3s ease-out;
+}
+@keyframes arenaRecoil {
+  25% { transform: translateY(-7px) scale(1.2); }
+}
+
+/* Caída del enemigo abatido */
+.arena-fall {
+  animation: arenaFall 1s cubic-bezier(0.5, 0, 0.75, 0.6) forwards;
+}
+@keyframes arenaFall {
+  0% { transform: scale(1.25); opacity: 1; }
+  18% { transform: translateY(-10px) rotate(-8deg) scale(1.2); opacity: 1; }
+  60% { transform: translateY(40px) rotate(82deg) scale(1.05); opacity: 1; }
+  70% { transform: translateY(35px) rotate(78deg) scale(1.05); opacity: 1; }
+  100% { transform: translateY(42px) rotate(84deg) scale(1); opacity: 0; }
+}
+
+.arena-defeated-stamp {
+  animation: arenaStamp 0.35s 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes arenaStamp {
+  from { transform: scale(2.4) rotate(-6deg); opacity: 0; }
+  to { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+
+.arena-shake {
+  animation: arenaShake 0.35s ease-out;
+}
+@keyframes arenaShake {
+  15% { transform: translate(7px, 5px); }
+  35% { transform: translate(-6px, -3px); }
+  55% { transform: translate(4px, -4px); }
+  75% { transform: translate(-3px, 2px); }
+}
+
+/* Zarpazo sobre la pantalla */
+.arena-claws path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: arenaClaw 0.5s ease-out both;
+}
+.arena-claws path:nth-child(2) { animation-delay: 0.04s; }
+.arena-claws path:nth-child(3) { animation-delay: 0.08s; }
+@keyframes arenaClaw {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  35% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* El desenlace del duelo espera a que se vea caer al rival */
+.arena-outcome-delayed {
+  animation: fadeIn 0.25s 0.75s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-mist,
+  .arena-ember,
+  .arena-idle,
+  .arena-lunge,
+  .arena-recoil,
+  .arena-shake {
+    animation: none;
+  }
+  .arena-fall {
+    animation: fadeOut 0.8s forwards;
+  }
+}
+@keyframes fadeOut {
+  to { opacity: 0; }
+}
+
 /* Móvil en horizontal: el blanco a la izquierda; el estado y HUIR a la derecha */
 @media (orientation: landscape) and (max-height: 480px) {
   .arena-layout {

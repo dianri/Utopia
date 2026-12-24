@@ -5,6 +5,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.5.0 · Efectos en el combate (`ArenaFx.tsx`, `ArenaBackdrop.tsx`, `CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
+  - Cada arma tiene su efecto: fogonazo y trazadora en las de fuego, perdigones en la escopeta, tajo en cuchillo y hacha, y explosión en granada y lanzacohetes. En el combate contra el monstruo también suena distinto cada tipo de arma.
+  - El monstruo respira, embiste con un zarpazo cuando golpea y cae al morir. La arena espera 1,2 s para que se vea (`useMonsterCombat.ts`). En los duelos el rival dispara hacia la pantalla y también cae.
+  - Fondo de barrio en ruinas con bruma y pavesas, del color de cada monstruo. El dibujo del monstruo es más grande; la zona que cuenta como acierto no cambia.
+  - Rendimiento: se quita el desenfoque a pantalla completa sobre el mapa y los efectos solo piden fotogramas mientras duran. Con «reducir movimiento» activado en el teléfono, se reducen.
 - **v1.4.0 · Eventos durante la partida (`gameEvents.ts`, `useGameEvents.ts`, `EventBanner.tsx`, `monsterAI.ts`, `useMonsterAI.ts`, `GameMap.tsx`):**
   - A los 2 minutos salta el primero y después uno cada 2 o 3 minutos. **Cofre dorado:** suma 2 cofres a quien llega primero, sin cerrojos. **Monstruo suelto:** durante un minuto persigue a quien más cofres tiene. **Niebla:** durante un minuto solo se ve lo que entra en el radio de visión.
   - Todos los móviles calculan el mismo calendario con el id de la partida y la hora del servidor, así que no dependen del anfitrión ni del reloj de cada móvil.
@@ -22,6 +27,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.5.0 · Saltos del blanco al acertar (`CombatArena.tsx`, `PvPArena.tsx`):** con cada acierto el enemigo aparecía un instante en el centro, porque la animación del golpe anulaba su posición.
 - **v1.4.0 · Cofres al volver a entrar (`useJoinRoom.ts`):** quien reconectaba empezaba con 0 cofres aunque ya hubiera abierto alguno, y al abrir otro perdía los anteriores.
 - **v1.3.2 · Edificios fuera de la zona de juego (`matchRules.ts`, `CreateRoomModal.tsx`, `mapStructures.ts`, `mapEntities.ts`, `useSafeZones.ts`):**
   - El radio mínimo al crear una partida pasa de 200 m a 500 m, que también es el valor inicial (antes 350 m). Una revancha de una partida más pequeña se crea con 500 m.
