@@ -76,6 +76,8 @@ export function seedGame(overrides: Record<string, any> = {}) {
     center_lng: CENTER.lng,
     treasure_lat: treasure.lat,
     treasure_lng: treasure.lng,
+    // Los tests de otras reglas no deben cruzarse con un evento
+    events_enabled: false,
     active_crates: [],
     active_wild_pets: [],
     active_dropped_items: [],

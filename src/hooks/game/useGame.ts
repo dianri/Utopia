@@ -24,6 +24,7 @@ import { useCreateRoom } from './useCreateRoom';
 import { useJoinRoom } from './useJoinRoom';
 import { useRematch } from './useRematch';
 import { useMapActions } from './useMapActions';
+import { useGameEvents } from './useGameEvents';
 
 /**
  * Reúne la lógica de la partida. Cada hook recibe solo lo que usa de los anteriores.
@@ -56,6 +57,7 @@ export function useGame() {
   const joinRoom = useJoinRoom({ ...state, ...tacticalLog, ...playerPersistence, ...safeZones, ...movement });
   const rematch = useRematch({ ...state, ...realtimeSync, ...createRoom, ...joinRoom });
   const mapActions = useMapActions({ ...state, ...tacticalLog, ...safeZones, ...realtimeSync, ...movement, ...monsterCombat });
+  const gameEvents = useGameEvents({ ...state, ...safeZones, ...tacticalLog });
 
   return {
     ...state,
@@ -78,6 +80,7 @@ export function useGame() {
     ...joinRoom,
     ...rematch,
     ...mapActions,
+    ...gameEvents,
   };
 }
 

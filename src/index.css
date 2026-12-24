@@ -239,6 +239,14 @@
 /* ==========================================================================
    Overlay SVG en Espacio de Pantalla: Visión y Directriz Médica Táctica
    ========================================================================== */
+/* Evento «niebla» y cofre dorado */
+.event-fog {
+  fill: rgba(148, 163, 184, 0.72);
+}
+.golden-chest-img {
+  filter: saturate(1.6) brightness(1.45) drop-shadow(0 0 10px rgba(253, 224, 71, 0.95));
+}
+
 .player-vision-polygon {
   fill: rgba(0, 242, 254, 0.08);
   stroke: #00f2fe;
