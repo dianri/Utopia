@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Player, Weapon, Pet, Monster } from '../../types/game';
 import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '../../services/combatEngine';
+import { MEDBOT_HEAL, MEDBOT_INTERVAL_MS, findActivePet } from '../../services/petPowers';
 import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
 import { ArenaBackdrop } from './ArenaBackdrop';
+import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
 import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
@@ -30,7 +32,6 @@ interface PvPDamageItem {
   label?: string;
   icon?: string;
   isCrit: boolean;
-  isPet?: boolean;
   isIncoming?: boolean;
 }
 
@@ -73,6 +74,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
   const lastAttackTimeRef = useRef<number>(0);
   const fxRef = useRef<ArenaFxHandle>(null);
+  const arenaPetsRef = useRef<ArenaPetsHandle>(null);
+  const rivalPetsRef = useRef<ArenaPetsHandle>(null);
   const targetAreaRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLDivElement>(null);
   const opponentPoint = () => centerWithin(targetRef.current, targetAreaRef.current);
@@ -202,15 +205,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
       if (!isDuelLive()) return;
 
       soundEffects.vibrate(80);
-      const label = payload.petName ? `${payload.petName}: -${payload.damage} HP` : `-${payload.damage} HP`;
-      showDamageNumber({
-        icon: payload.petIcon ? payload.petIcon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png',
-        label,
-        text: `🐾 ${label}`,
-        isCrit: false,
-        isPet: true,
-        isIncoming: true,
-      });
+      rivalPetsRef.current?.strike(payload.petId, payload.damage);
 
       receiveHit(payload.damage, payload.seq);
     },
@@ -295,8 +290,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     if (!isDuelLive()) return;
     const icon = pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
     if (!strikeOpponent(pet.damage, (seq) => sendPetAttack(pet.damage, pet.id, pet.name, icon, seq))) return;
-    const label = `${pet.name}: -${pet.damage} HP`;
-    showDamageNumber({ icon, label, text: `🐾 ${label}`, isCrit: false, isPet: true, isIncoming: false });
+    arenaPetsRef.current?.strike(pet.id, pet.damage);
   };
   const isMyPlayerDowned = myPlayer.status === 'critically_wounded';
   const isOpponentDowned = opponentPlayer.status === 'critically_wounded';
@@ -447,6 +441,26 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     };
   }, [isOpen, combatId, myPlayer.pets]);
 
+  // Robot médico: aquí manda la salud del duelo, así que la cura se le confirma al rival
+  const healWithMedBot = () => {
+    const robot = findActivePet(myPlayerRef.current.pets, 'med_bot');
+    const maxHp = myPlayerRef.current.maxHp || (myPlayerRef.current.role === 'tank' ? 450 : 300);
+    if (!robot || !isDuelLive() || myHpRef.current >= maxHp) return;
+    const healedHp = Math.min(maxHp, myHpRef.current + MEDBOT_HEAL);
+    arenaPetsRef.current?.heal(robot.id, healedHp - myHpRef.current);
+    setMyHp(healedHp);
+    myHpRef.current = healedHp;
+    onPlayerDamaged(healedHp, opponentPlayerRef.current.nickname);
+    sendMyHp();
+  };
+  const healWithMedBotRef = useRef(healWithMedBot);
+  healWithMedBotRef.current = healWithMedBot;
+  useEffect(() => {
+    if (!isOpen) return;
+    const interval = setInterval(() => healWithMedBotRef.current(), MEDBOT_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [isOpen, combatId]);
+
   const handleFlee = () => {
     if (duelOutcomeRef.current !== 'ongoing' || isResolvingRef.current) return;
     duelOutcomeRef.current = 'fled';
@@ -545,42 +559,12 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
               <ArenaBackdrop rgb="56,189,248" />
               <ArenaFx ref={fxRef} />
 
-              {/* Avisos tácticos de ataque/apoyo de mascotas en el flanco superior (despejado del centro) */}
-              <div className="absolute top-2.5 right-2.5 z-30 pointer-events-none flex flex-col items-end gap-1 max-w-[190px]">
-                {damageNumbers
-                  .filter((d) => d.isPet)
-                  .map((d) => (
-                    <div
-                      key={d.id}
-                      className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl"
-                    >
-                      {d.icon && (
-                        <img
-                          src={d.icon.replace(/^\/+/, '/')}
-                          alt=""
-                          className="h-3.5 w-3.5 object-contain pointer-events-none select-none drop-shadow-[0_0_4px_rgba(251,191,36,0.6)]"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      )}
-                      <span
-                        className={`font-mono font-bold text-[10px] sm:text-[11px] pointer-events-none truncate max-w-[150px] ${
-                          d.isIncoming
-                            ? 'text-red-400 drop-shadow-[0_0_8px_rgba(239,68,68,0.8)]'
-                            : 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]'
-                        }`}
-                      >
-                        {d.label || d.text}
-                      </span>
-                    </div>
-                  ))}
-              </div>
+              <ArenaPets ref={rivalPetsRef} pets={opponentPlayer.pets || []} fxRef={fxRef} areaRef={targetAreaRef} targetRef={targetRef} isRival />
+              <ArenaPets ref={arenaPetsRef} pets={myPlayer.pets || []} fxRef={fxRef} areaRef={targetAreaRef} targetRef={targetRef} />
 
               {/* Números de daño directo de disparo en el centro */}
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-30">
                 {damageNumbers
-                  .filter((d) => !d.isPet)
                   .map((d) => (
                     <div
                       key={d.id}

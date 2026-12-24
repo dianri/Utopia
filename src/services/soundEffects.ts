@@ -364,6 +364,28 @@ class SoundEffectsService {
     osc.stop(now + duration);
   }
 
+  /** Dos ladridos cortos: el perro avisa de una amenaza. */
+  public playBark() {
+    if (this.stealthMode || this.isMuted) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+    for (const delay of [0, 0.19]) {
+      const start = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(430, start);
+      osc.frequency.exponentialRampToValueAtTime(150, start + 0.12);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.35, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.14);
+    }
+  }
+
   /**
    * Tono melódico específico según el color táctico de la cerradura (Simón Dice)
    */

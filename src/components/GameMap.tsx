@@ -16,6 +16,8 @@ import type {
 } from '../types/game';
 import { PLAYER_SPEED_MPS, isMonsterAlive } from '../types/game';
 import { createGeoJsonCircle, getDistanceMeters, getDestinationPoint } from '../services/geoUtils';
+import type { PetCue } from '../services/petPowers';
+import { usePetCueEffects } from './map/usePetCueEffects';
 import { getVisionRadius, getCrateVisualInfo } from '../services/combatEngine';
 import {
   MAX_PETS_PER_PLAYER,
@@ -268,7 +270,7 @@ export const getPetEscortOffset = (
   };
   const angles = upperAnglesMap[total] || [-90];
   const rad = ((angles[index] ?? -90) * Math.PI) / 180;
-  const distance = 40;
+  const distance = 44;
 
   const baseX = Math.round(Math.cos(rad) * distance);
   const baseY = Math.round(Math.sin(rad) * distance) - 8; // Despeje superior estricto
@@ -323,7 +325,7 @@ export const getPetAnimationStyles = (index: number, petType: string, isPlayerMo
   }
 
   // En reposo (Idle)
-  const isAerial = petType === 'drone' || petType === 'medbot';
+  const isAerial = petType === 'drone' || petType === 'med_bot';
   if (isAerial) {
     return {
       animation: `droneHoverWobble ${(3.2 + index * 0.3).toFixed(2)}s infinite ease-in-out`,
@@ -377,12 +379,12 @@ export const renderPlayerEscortPetsHtml = (
               <img 
                 src="${pet.icon}" 
                 alt="${pet.name}" 
-                width="28" 
-                height="28" 
+                width="36" 
+                height="36" 
                 class="marker-entity-img select-none drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)] ${
                   pet.isWounded ? 'grayscale opacity-60' : 'drop-shadow-[0_0_6px_rgba(52,211,153,0.7)]'
                 }" 
-                style="width: 28px !important; height: 28px !important; max-width: 28px !important; max-height: 28px !important;" 
+                style="width: 36px !important; height: 36px !important; max-width: 36px !important; max-height: 36px !important;" 
               />
               ${pet.isWounded ? '<span class="absolute -top-1 -right-1 text-[8px] animate-spin">💫</span>' : ''}
             </div>
@@ -485,6 +487,8 @@ interface GameMapProps {
   structures?: MapStructure[];
   droppedItems?: DroppedItem[];
   wildPets?: WildPet[];
+  /** Lo que acaban de hacer las mascotas propias. */
+  petCues?: PetCue[];
   inCombat?: boolean;
   isChestOpened?: boolean;
   isVictory?: boolean;
@@ -507,6 +511,7 @@ interface GameMapProps {
 const NOWHERE: Coordinates = { lat: 0, lng: 0 };
 const NO_ITEMS: DroppedItem[] = [];
 const NO_PETS: WildPet[] = [];
+const NO_CUES: PetCue[] = [];
 
 const GameMapComponent: React.FC<GameMapProps> = ({
   center,
@@ -524,6 +529,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
   structures = [],
   droppedItems: allDroppedItems = NO_ITEMS,
   wildPets: allWildPets = NO_PETS,
+  petCues = NO_CUES,
   inCombat = false,
   isChestOpened = false,
   isVictory = false,
@@ -3353,6 +3359,14 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       companionPetMarkersRef.current.clear();
     }
   }, []);
+
+  usePetCueEffects({
+    mapRef,
+    petCues,
+    playerId: myPlayer.id,
+    pets: myPlayer.pets,
+    position: { lat: myPlayer.lat ?? center.lat, lng: myPlayer.lng ?? center.lng },
+  });
 
   // ==========================================
   // 9. MARCADORES DE PINGS DE FANTASMA

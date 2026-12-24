@@ -7,6 +7,7 @@ import {
 } from '../../services/combatEngine';
 import { soundEffects } from '../../services/soundEffects';
 import { applyDroppedItemPickup } from '../../services/lootService';
+import { PET_POWERS } from '../../services/petPowers';
 import { MAX_PETS_PER_PLAYER, PET_ADOPTION_RADIUS_METERS } from '../../services/mapEntities';
 import type { InventoryItem, DroppedItem, Coordinates, WildPet } from '../../types/game';
 import type { GameState } from './useGameState';
@@ -217,7 +218,7 @@ export function useInventory({
       if (prevPets.some((p) => p.id === wp.pet.id) || prevPets.length >= MAX_PETS_PER_PLAYER) return prev;
 
       const updatedPets = [...prevPets, wp.pet];
-      addLog(`¡Has adoptado a ${wp.pet.name}! Te acompañará fielmente en la misión.`, 'loot');
+      addLog(`¡${wp.pet.name} va contigo! ${PET_POWERS[wp.pet.type].tip}`, 'loot');
       soundEffects.playCrateLoot();
 
       realtimeRef.current.broadcastPetAdopted(wp.id, prev.nickname, wp.pet);

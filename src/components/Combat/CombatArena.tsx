@@ -3,9 +3,17 @@ import type { Player, Monster, Weapon, Pet } from '../../types/game';
 import { isMonsterAlive } from '../../types/game';
 import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '../../services/combatEngine';
 import { getMonsterVisualConfig } from '../../services/mapEntities';
+import {
+  CAT_DODGE_CHANCE,
+  MOUSE_STUN_COOLDOWN_MS,
+  MOUSE_STUN_MS,
+  findActivePet,
+  type PetCue,
+} from '../../services/petPowers';
 import { soundEffects } from '../../services/soundEffects';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
 import { ArenaBackdrop } from './ArenaBackdrop';
+import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { ShieldAlert, Crosshair, Zap, Flame, Target, Footprints, Shield, Skull, Swords, AlertTriangle, Heart } from 'lucide-react';
 
@@ -14,7 +22,10 @@ interface CombatArenaProps {
   myPlayer: Player;
   monster: Monster;
   isRoleSkillActive?: boolean;
-  onAttack: (damage: number, newHp: number, weapon: Weapon) => void;
+  /** Lo último que han hecho las mascotas; aquí se enseñan las curas del robot médico. */
+  petCues?: PetCue[];
+  /** `weapon` es null cuando golpea una mascota. */
+  onAttack: (damage: number, newHp: number, weapon: Weapon | null) => void;
   onPlayerDamaged: (damage: number) => void;
   onPetDamaged?: (updatedPets: Pet[]) => void;
   onAddLog?: (message: string, type?: 'info' | 'combat' | 'warning' | 'loot') => void;
@@ -28,7 +39,6 @@ interface CombatDamageItem {
   label?: string;
   icon?: string;
   isCrit: boolean;
-  isPet?: boolean;
   isIncoming?: boolean;
 }
 
@@ -37,6 +47,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   myPlayer,
   monster,
   isRoleSkillActive = false,
+  petCues,
   onAttack,
   onPlayerDamaged,
   onPetDamaged,
@@ -50,6 +61,8 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   const [cardHitAnim, setCardHitAnim] = useState<boolean>(false);
   const [attackCooldown, setAttackCooldown] = useState<number>(0);
   const [damagedPetId, setDamagedPetId] = useState<string | null>(null);
+  const [isStunned, setIsStunned] = useState<boolean>(false);
+  const lastStunAtRef = useRef<number>(-Infinity);
   const [damageNumbers, setDamageNumbers] = useState<CombatDamageItem[]>([]);
   const [missMarkers, setMissMarkers] = useState<{ id: number; x: number; y: number }[]>([]);
 
@@ -103,6 +116,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
   const lastAttackTimeRef = useRef<number>(0);
   const fxRef = useRef<ArenaFxHandle>(null);
+  const arenaPetsRef = useRef<ArenaPetsHandle>(null);
   const targetAreaRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLDivElement>(null);
 
@@ -110,7 +124,8 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   const isCombatFinished = !isOpen || !isMonsterActive || isPlayerCriticallyWounded;
   const { targetOffset, targetScale, isHitReaction, evasionSpeedClass, triggerHitReaction } = useEnemyEvasion({
     enemyType: monster.type || monster.id,
-    isCombatFinished,
+    // Paralizado se queda clavado donde está
+    isCombatFinished: isCombatFinished || isStunned,
   });
 
   // ==========================================
@@ -150,7 +165,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     const area = targetAreaRef.current!.getBoundingClientRect();
     fxRef.current?.strike(equippedWeapon, { x: e.clientX - area.left, y: e.clientY - area.top }, true);
     // Evasión y micro-reacción física refleja; el golpe final lo deja caer en el sitio
-    if (newMonsterHp > 0) triggerHitReaction();
+    if (newMonsterHp > 0 && !isStunned) triggerHitReaction();
 
     // Número de daño flotante
     const numId = Date.now() + Math.random();
@@ -168,7 +183,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
       setIsAttacking(false);
       setCardHitAnim(false);
     }, 200);
-  }, [isOpen, monster.hp, monster.state, equippedWeapon, isMarksmanBoosted, effectiveDamage, onAttack, triggerHitReaction]);
+  }, [isOpen, monster.hp, monster.state, equippedWeapon, isMarksmanBoosted, effectiveDamage, onAttack, triggerHitReaction, isStunned]);
 
   // ==========================================
   // DISPARO FALLIDO: TOQUE EN EL ÁREA VACÍA DE LA ARENA
@@ -253,27 +268,19 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         const dmg = pet.damage;
         const newHp = Math.max(0, curMonster.hp - dmg);
 
-        // Efecto visual y daño flotante de mascota
-        const cleanIcon = pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
-        const numId = Date.now() + Math.random();
-        setDamageNumbers((prev) => [
-          ...prev,
-          {
-            id: numId,
-            icon: cleanIcon,
-            label: `${pet.name}: -${dmg} HP`,
-            text: `🐾 ${pet.name}: -${dmg} HP`,
-            isCrit: false,
-            isPet: true,
-          },
-        ]);
-        setTimeout(() => {
-          setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-        }, 800);
+        // Dos mascotas pueden golpear en el mismo instante, antes de que React repinte
+        monsterRef.current = { ...curMonster, hp: newHp };
+        arenaPetsRef.current?.strike(pet.id, dmg);
 
-        // Pequeño sonido de impacto asistido
+        const now = Date.now();
+        if (pet.type === 'electric_mouse' && newHp > 0 && now - lastStunAtRef.current >= MOUSE_STUN_COOLDOWN_MS) {
+          lastStunAtRef.current = now;
+          setIsStunned(true);
+          arenaPetsRef.current?.stun();
+        }
+
         soundEffects.playGunshot('melee');
-        onAttackRef.current(dmg, newHp, equippedWeaponRef.current);
+        onAttackRef.current(dmg, newHp, null);
       }, pet.attackIntervalMs || 2000);
     });
 
@@ -282,11 +289,33 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     };
   }, [isOpen, isMonsterActive]);
 
+  useEffect(() => {
+    if (!isStunned) return;
+    const timer = setTimeout(() => setIsStunned(false), MOUSE_STUN_MS);
+    return () => clearTimeout(timer);
+  }, [isStunned]);
+
+  // La arena no se desmonta al pasar al siguiente monstruo, que no hereda la parálisis
+  useEffect(() => {
+    setIsStunned(false);
+    lastStunAtRef.current = -Infinity;
+  }, [monster.id]);
+
+  // La cura la aplica usePetPowers; aquí se enseña
+  const lastHeal = petCues?.filter((cue) => cue.kind === 'heal').at(-1);
+  const shownHealIdRef = useRef<string | undefined>(lastHeal?.id);
+  useEffect(() => {
+    if (lastHeal?.kind !== 'heal' || lastHeal.id === shownHealIdRef.current) return;
+    shownHealIdRef.current = lastHeal.id;
+    arenaPetsRef.current?.heal(lastHeal.petId, lastHeal.amount);
+  }, [lastHeal?.id]);
+
   // ==========================================
   // BUCLE PERIÓDICO CONTINUO DE ATAQUE DEL MONSTRUO (2.5S NORMAL / 1.8S EN FURIA)
   // ==========================================
   useEffect(() => {
-    if (!isOpen || !isMonsterActive || isPlayerCriticallyWounded) {
+    // Al pasar la parálisis, el monstruo empieza de nuevo a preparar su golpe
+    if (!isOpen || !isMonsterActive || isPlayerCriticallyWounded || isStunned) {
       return;
     }
 
@@ -312,26 +341,10 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         return;
       }
 
-      // Habilidad pasiva del Gato Callejero: +10% evasión
-      const hasActiveCat = (curPlayer.pets || []).some((p) => p.type === 'cat' && !p.isWounded && p.hp > 0);
-      if (hasActiveCat && Math.random() < 0.1) {
-        const catPet = (curPlayer.pets || []).find((p) => p.type === 'cat');
-        const cleanIcon = catPet?.icon ? catPet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-cat.png';
-        const numId = Date.now() + Math.random();
-        setDamageNumbers((prev) => [
-          ...prev,
-          {
-            id: numId,
-            icon: cleanIcon,
-            label: '¡ESQUIVADO!',
-            text: '🐈 ¡ESQUIVADO!',
-            isCrit: true,
-            isPet: true,
-          },
-        ]);
-        setTimeout(() => {
-          setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-        }, 1000);
+      const cat = findActivePet(curPlayer.pets, 'cat');
+      if (cat && Math.random() < CAT_DODGE_CHANCE) {
+        arenaPetsRef.current?.dodge(cat.id);
+        soundEffects.vibrate(30);
         return;
       }
 
@@ -380,24 +393,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         }
         soundEffects.triggerDamageHaptics();
 
-        // Indicador de daño flotante sobre el escudo
-        const cleanIcon = targetPet.icon ? targetPet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
-        const numId = Date.now() + Math.random();
-        setDamageNumbers((prev) => [
-          ...prev,
-          {
-            id: numId,
-            icon: cleanIcon,
-            label: `${targetPet.name}: -${effectiveMonsterDamage} HP`,
-            text: `🛡️ ${targetPet.name}: -${effectiveMonsterDamage} HP`,
-            isCrit: isWounded,
-            isPet: true,
-            isIncoming: true,
-          },
-        ]);
-        setTimeout(() => {
-          setDamageNumbers((prev) => prev.filter((n) => n.id !== numId));
-        }, 1200);
+        arenaPetsRef.current?.guard(targetPet.id, effectiveMonsterDamage, isWounded);
 
         // Registro táctico en el log de combate
         onAddLogRef.current?.(
@@ -427,7 +423,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         soundEffects.triggerDamageHaptics();
 
         // Evaluar anticipadamente si el impacto es letal para forzar salida inmediata sin retrasos
-        const estimatedRemainingHp = myPlayer.hp - currentDamage;
+        const estimatedRemainingHp = curPlayer.hp - currentDamage;
         const isLethal = estimatedRemainingHp <= 1 || myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded';
 
         // Infligir daño continuo al jugador local (la mitigación de rol se aplica en el manejador central)
@@ -451,7 +447,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
     return () => {
       clearInterval(attackInterval);
     };
-  }, [isOpen, isMonsterActive, monster.isEnraged, isPlayerCriticallyWounded]);
+  }, [isOpen, isMonsterActive, monster.isEnraged, isPlayerCriticallyWounded, isStunned]);
 
   // Si los HP del jugador caen a 0 o entra en estado crítico, cerrar inmediatamente la arena
   useEffect(() => {
@@ -552,42 +548,11 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
             <ArenaBackdrop rgb={visual.fxRgb} />
             <ArenaFx ref={fxRef} />
 
-            {/* Avisos tácticos de ataque/apoyo de mascotas en el flanco superior (despejado del centro) */}
-            <div className="absolute top-2.5 right-2.5 z-30 pointer-events-none flex flex-col items-end gap-1 max-w-[190px]">
-              {damageNumbers
-                .filter((n) => n.isPet)
-                .map((num) => (
-                  <div
-                    key={num.id}
-                    className="floating-pet-notice pointer-events-none flex items-center gap-1.5 animate-floatNotice px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 shadow-xl"
-                  >
-                    {num.icon && (
-                      <img
-                        src={num.icon.replace(/^\/+/, '/')}
-                        alt=""
-                        className="h-3.5 w-3.5 object-contain pointer-events-none select-none drop-shadow-[0_0_4px_rgba(251,191,36,0.6)]"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    )}
-                    <span
-                      className={`font-mono font-bold text-[10px] sm:text-[11px] pointer-events-none truncate max-w-[150px] ${
-                        num.isIncoming
-                          ? 'text-red-400 drop-shadow-[0_0_8px_rgba(239,68,68,0.8)]'
-                          : 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]'
-                      }`}
-                    >
-                      {num.label || num.text}
-                    </span>
-                  </div>
-                ))}
-            </div>
+            <ArenaPets ref={arenaPetsRef} pets={myPlayer.pets || []} fxRef={fxRef} areaRef={targetAreaRef} targetRef={targetRef} />
 
             {/* Números de daño directo de disparo del jugador en el centro */}
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-30">
               {damageNumbers
-                .filter((n) => !n.isPet)
                 .map((num) => (
                   <div
                     key={num.id}
@@ -647,6 +612,12 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
                   <div className="absolute inset-0 rounded-full border-2 border-dashed border-red-500/40 animate-spinSlow pointer-events-none" />
                 )}
 
+                {isStunned && !isMonsterNeutralized && (
+                  <div className="arena-stun-ring absolute inset-0 rounded-full pointer-events-none">
+                    <Zap className="absolute -top-3 left-1/2 -ml-3 w-6 h-6 text-cyan-200 fill-cyan-300" />
+                  </div>
+                )}
+
                 {/* La figura no recibe toques, para que la embestida no agrande el blanco */}
                 <div
                   className={`pointer-events-none ${
@@ -654,6 +625,8 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
                       ? 'arena-fall'
                       : isMonsterAttacking
                       ? 'arena-lunge'
+                      : isStunned
+                      ? 'arena-stunned'
                       : isHitReaction
                       ? 'animate-hitShake'
                       : 'arena-idle'
