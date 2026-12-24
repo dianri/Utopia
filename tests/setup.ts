@@ -2,6 +2,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { server } from './support/fakeSupabase';
 import { gps, map } from './support/device';
+import { setModeContent } from '../src/services/modeContent';
+import { TREASURE_HUNT_CONTENT } from '../src/modes/treasure-hunt/content';
 
 vi.mock('../src/lib/supabase', async () => {
   const { server } = await import('./support/fakeSupabase');
@@ -56,6 +58,7 @@ beforeEach(() => {
   });
   vi.spyOn(Math, 'random').mockImplementation(seededRandom(7));
   window.alert = vi.fn();
+  setModeContent(TREASURE_HUNT_CONTENT);
   localStorage.clear();
   sessionStorage.clear();
   window.history.replaceState({}, '', '/');

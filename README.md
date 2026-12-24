@@ -289,7 +289,7 @@ Gobernado por [`MonsterAIController`](file:///Users/dian/antigravity/Utopia/src/
   - **Tap-to-Move:** Navegación táctil configurable al crear la partida con 5 niveles de velocidad de desplazamiento: Ágil (6 m/s ~22 km/h, por defecto), Lento (0.8 m/s ~3 km/h), Normal (1.4 m/s ~5 km/h), Rápido (2.8 m/s ~10 km/h) y Muy Rápido (27.8 m/s ~100 km/h), con reajuste perimetral automático si pulsas fuera del radio de juego. Tocar otro sitio en marcha cambia el destino al momento, y se puede arrastrar el mapa mientras el personaje anda.
 - **Lobby y Explorador de Operaciones en Vivo:**
   - **Selector Interactivo de Centro de Zona sobre Mapa Satelital (`LocationPickerModal.tsx`, `CreateRoomModal.tsx`):** Integrado un visor cartográfico táctico en pantalla completa con ortofoto satelital de alta resolución (ArcGIS World Imagery) para fijar interactivamente las coordenadas del centro de juego al crear una sala. El anfitrión puede tocar cualquier punto del terreno o arrastrar un marcador cian con retícula y halo pulsante, visualizando en tiempo real el círculo perimetral del radio operativo y la telemetría precisa de latitud y longitud antes de confirmar la ubicación.
-  - **Radio de la zona de 0.5 a 2 km y edificios siempre dentro (`CreateRoomModal.tsx`, `matchRules.ts`, `mapStructures.ts`):** Selector en pasos de 0.05 km, con 0.5 km (500 m) como mínimo y valor inicial. El hospital y los 4 refugios caen siempre enteros dentro de la zona: en Las Meriendas ocupan sus coordenadas fijas si todas caben en ella y, si no, se reparten alrededor del centro elegido. Su posición depende solo del centro y del radio, así que es la misma para todos los jugadores durante toda la partida.
+  - **Radio de la zona de 0.5 a 2 km y edificios siempre dentro (`CreateRoomModal.tsx`, `huntRules.ts`, `mapStructures.ts`):** Selector en pasos de 0.05 km, con 0.5 km (500 m) como mínimo y valor inicial. El hospital y los 4 refugios caen siempre enteros dentro de la zona: en Las Meriendas ocupan sus coordenadas fijas si todas caben en ella y, si no, se reparten alrededor del centro elegido. Su posición depende solo del centro y del radio, así que es la misma para todos los jugadores durante toda la partida.
   - **Botón Táctico de Compartir Partida con Web Share API (`TacticalHeader.tsx`, `WaitingRoom.tsx`):** Acceso directo en el HUD superior junto al identificador de sala que invoca la API nativa `navigator.share` en dispositivos móviles para compartir instantáneamente la invitación por WhatsApp, Telegram u otras aplicaciones del sistema, con respaldo automático al portapapeles y notificación toast confirmatoria en navegadores de escritorio.
   - **Selector Táctico de Clases con Iconos 3D (`RoleSelectionModal.tsx`, `RoleSelectorGrid`):** La elección de rol militar (Explorador, Médico, Tanque y Tirador) en los modales de Crear Partida, Unirse a Partida y Sala de Espera incorpora miniaturas de render 3D de alta definición (`w-16 h-16 object-contain`), tarjetas tácticas interactivas con estados activos y resumen de pasivas operativas.
   - **Validación Visual Reactiva por Campo (`CreateRoomModal.tsx`, `JoinRoomModal.tsx`):** Control estricto de campos obligatorios en los formularios de Crear y Unirse a Partida. Si el usuario pulsa "CREAR PARTIDA" o "UNIRSE A LA PARTIDA" con campos vacíos, el sistema activa al instante bordes carmesí brillantes (`border-red-500`), fondo tintado (`bg-red-950/25`), resplandor táctico y microtexto de advertencia explicativo (*"⚠️ El nombre de agente es obligatorio..."* / *"⚠️ El código de sala es obligatorio..."*), enfocando automáticamente el primer campo no completado sin bloqueos silenciosos. Al teclear el primer carácter, el error se disipa de inmediato restaurando el estilo cian táctico estándar.
@@ -312,16 +312,16 @@ Gobernado por [`MonsterAIController`](file:///Users/dian/antigravity/Utopia/src/
 
 | Clase | Icono Táctico | Rol Táctico | Habilidad Especial / Ventaja |
 | :--- | :--- | :--- | :--- |
-| **Médico** | `/assets/icons/roles/role-medic.png` | Soporte y Sanación | Reanimación rápida y radio de curación táctica ampliado a 35m. |
-| **Tanque** | `/assets/icons/roles/role-tank.png` | Primera Línea | +50% de vida base (450 HP frente a los 300 HP estándar) y atracción prioritaria del aggro del monstruo. |
-| **Explorador** | `/assets/icons/roles/role-scout.png` | Reconocimiento | Radio de visión de 105m y habilidad activa **Radar Táctico** (revela al monstruo a toda la escuadra). |
-| **Tirador** | `/assets/icons/roles/role-marksman.png` | Daño a Distancia | +35% de daño con armas de fuego y mayor alcance efectivo de disparo. |
+| **Médico** | `/assets/modes/treasure-hunt/roles/role-medic.png` | Soporte y Sanación | Reanimación rápida y radio de curación táctica ampliado a 35m. |
+| **Tanque** | `/assets/modes/treasure-hunt/roles/role-tank.png` | Primera Línea | +50% de vida base (450 HP frente a los 300 HP estándar) y atracción prioritaria del aggro del monstruo. |
+| **Explorador** | `/assets/modes/treasure-hunt/roles/role-scout.png` | Reconocimiento | Radio de visión de 105m y habilidad activa **Radar Táctico** (revela al monstruo a toda la escuadra). |
+| **Tirador** | `/assets/modes/treasure-hunt/roles/role-marksman.png` | Daño a Distancia | +35% de daño con armas de fuego y mayor alcance efectivo de disparo. |
 
 ---
 
 ## 🎨 Iconografía Táctica Militar (Suite 50 Assets PNG)
 
-El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpunk** con transparencia alfa limpia generados y organizados en `public/assets/icons/`:
+El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpunk** con transparencia alfa limpia generados. `app/` y `hud/` son comunes y están en `public/assets/icons/`; el resto es de «Caza del tesoro» y está en `public/assets/modes/treasure-hunt/`:
 
 - **App & Hero (`app/`):** Logo táctico vectorial (`app-logo.png`) y emblema biomecánico de portada (`app-hero.png`).
 - **Cofres del Tesoro (`chests/`):** Cofre activo iluminado (`chest-active.png`), custodiado bajo alarma perimetral (`chest-guarded.png`), saqueado/abierto (`chest-looted.png`) y microchip de cerrojos (`chest-key-chip.png`).
@@ -341,7 +341,8 @@ El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpu
 - **Estilos & HUD:** Tailwind CSS (diseño táctico oscuro mobile-first), Lucide React, Canvas Confetti.
 - **Motor de Mapas:** `maplibre-gl` con azulejos vectoriales libres de OpenFreeMap (aceleración WebGL a 60 FPS).
 - **Audio y Hápticos:** Web Audio API procedural (síntesis de sonido sin archivos de audio pesados) + Navigator Vibration API.
-- **Lógica de la partida:** `src/App.tsx` solo compone las pantallas. Cada tema tiene su hook en `src/hooks/game/`, reunidos en `useGame.ts`; los eventos de Realtime se tratan en `src/hooks/game/realtime/`.
+- **Modos de juego:** `src/App.tsx` activa un modo de `src/modes/registry.ts` y le cede la pantalla. Cada modo tiene en su carpeta sus pantallas, reglas, textos, números y dibujos, y no comparte nada con los demás salvo el motor (mapa, movimiento, combate y sonido). Hoy hay uno, «Caza del tesoro» (`src/modes/treasure-hunt/`).
+- **Lógica de la partida:** cada tema tiene su hook en `src/modes/treasure-hunt/hooks/`, reunidos en `useGame.ts`; los eventos de Realtime se tratan en su carpeta `realtime/`.
 - **PWA:** `vite-plugin-pwa` con Service Worker agresivo, precache de assets (unos 1,4 MB de descarga) y soporte offline. El mapa se carga aparte (`src/components/LazyMap.tsx`) para que la pantalla de inicio no espere a MapLibre.
 - **Versión y actualización:** el botón de versión del inicio (`VersionBadge.tsx`) avisa cuando hay una versión nueva y la carga con un toque, sin perder la sesión ni la partida en curso. Compara la versión instalada con `/version.json`, que se genera en cada compilación.
 - **Backend & Realtime:** Supabase.

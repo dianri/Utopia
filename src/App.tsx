@@ -1,50 +1,14 @@
-import React from 'react';
-import { EncounterModals } from './components/EncounterModals';
-import { GameMapView } from './components/GameMapView';
-import { GameHud } from './components/HUD/GameHud';
-import { HomeScreen } from './components/Lobby/HomeScreen';
-import { HowToPlay } from './components/Lobby/HowToPlay';
-import { LobbyModals } from './components/Lobby/LobbyModals';
-import { MatchStatusScreens } from './components/PostGame/MatchStatusScreens';
-import { useGame } from './hooks/game/useGame';
+import React, { useState } from 'react';
+import { GAME_MODES } from './modes/registry';
+import { setModeContent } from './services/modeContent';
 
+/** Activa un modo de juego y le cede la pantalla. Con un solo modo no hay nada que elegir. */
 export const App: React.FC = () => {
-  const game = useGame();
-  const { room, myPlayer, cancelledAlertMessage } = game;
-
-  return (
-    <div className="relative w-screen h-screen overflow-hidden bg-hud-dark font-sans select-none">
-      {room && myPlayer ? (
-        <GameMapView key={room.id} game={game} room={room} myPlayer={myPlayer} />
-      ) : (
-        <HomeScreen game={game} />
-      )}
-
-      {room && myPlayer && room.status === 'playing' && (
-        <GameHud game={game} room={room} myPlayer={myPlayer} />
-      )}
-
-      <MatchStatusScreens game={game} />
-      <LobbyModals game={game} />
-      <EncounterModals game={game} />
-      <HowToPlay game={game} />
-
-      {/* OVERLAY DE CANCELACIÓN DE PARTIDA */}
-      {cancelledAlertMessage && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-hud-dark border-2 border-red-500 rounded-2xl p-6 max-w-sm w-full text-center flex flex-col items-center gap-3 shadow-2xl shadow-red-500/30 animate-pulse">
-            <span className="text-4xl">⚠️</span>
-            <h2 className="text-base font-mono font-black text-red-400 uppercase tracking-wider">
-              {cancelledAlertMessage}
-            </h2>
-            <p className="text-xs font-mono text-hud-muted">
-              Redirigiendo al lobby táctico principal...
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const [mode] = useState(() => {
+    setModeContent(GAME_MODES[0].content);
+    return GAME_MODES[0];
+  });
+  return <mode.Screen />;
 };
 
 export default App;

@@ -25,6 +25,9 @@ arr = np.array(img)
 gray = arr[:, :, :3].mean(axis=2)
 
 OUTPUT_BASE = os.path.join("public", "assets", "icons")
+MODE_OUTPUT_BASE = os.path.join("public", "assets", "modes", "treasure-hunt")
+# Lo que comparten todos los modos; el resto es de «Caza del tesoro».
+COMMON_FOLDERS = {"app", "hud"}
 
 # Catálogo canónico de los 50 activos
 ASSETS = [
@@ -204,7 +207,7 @@ def main():
             trans = make_background_transparent(cropped)
             final_icon = make_square_and_resize(trans, target_size=512, padding=24)
 
-            dest_dir = os.path.join(OUTPUT_BASE, subfolder)
+            dest_dir = os.path.join(OUTPUT_BASE if subfolder in COMMON_FOLDERS else MODE_OUTPUT_BASE, subfolder)
             os.makedirs(dest_dir, exist_ok=True)
             dest_file = os.path.join(dest_dir, filename)
 
