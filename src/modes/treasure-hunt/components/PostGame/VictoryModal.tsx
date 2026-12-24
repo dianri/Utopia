@@ -72,7 +72,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   // 2º Enemigos/Monstruos eliminados y bajas (kills / monsterKills / monsters_slain)
   // 3º Daño total infligido
   // 4º Menor cantidad de caídas a estado herido grave
-  const rankedPlayers = useMemo(() => rankPlayers(allPlayers), [allPlayers]);
+  // El vencedor anunciado va siempre primero, aunque un empate se deshiciera con datos que llegaron después
+  const rankedPlayers = useMemo(() => {
+    const ranked = rankPlayers(allPlayers);
+    const winner = ranked.find((p) => p.nickname === winnerNickname);
+    return winner ? [winner, ...ranked.filter((p) => p !== winner)] : ranked;
+  }, [allPlayers, winnerNickname]);
+
+  // Los cofres dorados suman dos, así que el total puede pasar de tres
+  const totalChests = rankedPlayers.reduce((sum, p) => sum + (p.chests_opened ?? p.chestsOpened ?? 0), 0);
 
   // Determinar vencedor absoluto de la partida
   const absoluteWinner = useMemo(() => {
@@ -215,7 +223,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
           <div className="flex flex-col border-x border-slate-800">
             <span className="text-[9px] text-slate-400 uppercase tracking-wider">Cofres Totales</span>
-            <span className="text-xs font-black text-emerald-400">3 / 3 (100%)</span>
+            <span className="text-xs font-black text-emerald-400">{totalChests}</span>
           </div>
           <div className="flex flex-col">
             <span className="text-[9px] text-slate-400 uppercase tracking-wider">Jugadores</span>
@@ -246,7 +254,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 {absoluteWinner.chests_opened ?? absoluteWinner.chestsOpened ?? 0} COFRES
               </span>
               <span className="text-[10px] text-gray-400">
-                {absoluteWinner.damageDealt ?? 0} DMG
+                {Math.round(absoluteWinner.damageDealt || 0)} de daño
               </span>
             </div>
           </div>
@@ -287,7 +295,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
                     {/* Columna 2: Agente */}
                     <div className="col-span-5 flex items-center gap-1.5 min-w-0 text-left">
-                      <span className="truncate font-black">{p.nickname}</span>
+                      <span className="flex flex-col min-w-0">
+                        <span className="truncate font-black">{p.nickname}</span>
+                        <span className="text-[10px] text-slate-400">{Math.round(p.damageDealt || 0)} de daño</span>
+                      </span>
                       {me && (
                         <span className="shrink-0 text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-cyan-500 text-black shadow">
                           TÚ
@@ -298,7 +309,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                     {/* Columna 3: Cofres */}
                     <div className="col-span-2 flex items-center justify-center font-bold text-amber-400">
                       <span className="mr-0.5">👑</span>
-                      <span>{chests}/3</span>
+                      <span>{chests}</span>
                     </div>
 
                     {/* Columna 4: Bajas */}
