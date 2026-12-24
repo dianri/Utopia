@@ -139,6 +139,7 @@ export function useDatabaseSync({
                 status: updated.status,
                 ...(updated.host_id ? { hostId: updated.host_id } : {}),
                 ...(updated.started_at ? { startedAt: updated.started_at } : {}),
+                ...(updated.golden_claims ? { goldenClaims: updated.golden_claims } : {}),
                 ...(updated.winner ? { winner: updated.winner } : {}),
                 ...(updated.ended_at ? { endedAt: updated.ended_at } : {}),
                 ...(updatedSpeed ? { playerSpeed: updatedSpeed } : {}),

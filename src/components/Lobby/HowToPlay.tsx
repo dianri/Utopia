@@ -11,7 +11,7 @@ const hasSeenRules = () => {
   }
 };
 
-/** Reglas en tres pantallas. Salen solas la primera vez que se entra en una sala. */
+/** Reglas en tres pantallas, más una si la sala tiene eventos. Salen solas la primera vez que se entra en una sala. */
 export const HowToPlay: React.FC<{ game: Game }> = ({ game }) => {
   const { room, showHowToPlay, setShowHowToPlay } = game;
   const [page, setPage] = useState(0);
@@ -51,6 +51,19 @@ export const HowToPlay: React.FC<{ game: Game }> = ({ game }) => {
         'Si caes, sigues en juego: ve al hospital y te curas.',
       ],
     },
+    ...(room && !room.eventsEnabled
+      ? []
+      : [
+          {
+            image: '/assets/icons/hud/hud-trophy.png',
+            title: 'Cada pocos minutos, un evento',
+            lines: [
+              'Cofre dorado: vale por 2 y es del primero que llegue.',
+              'Monstruo suelto: persigue un minuto a quien más cofres tiene.',
+              'Niebla: durante un minuto solo ves lo que tienes cerca.',
+            ],
+          },
+        ]),
   ];
   const { image, title, lines } = pages[page];
   const isLast = page === pages.length - 1;

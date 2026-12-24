@@ -15,7 +15,7 @@ export const GameMapView: React.FC<GameMapViewProps> = ({ game, room, myPlayer }
     mapCenter, mapTreasureLocation, players, monster, monsters, crates, ghostPings, isRadarActive,
     structures, droppedItems, wildPets, isCombatArenaOpen, isChestLockModalOpen,
     isChestTransitioning, isChestGuarded, handleMapClick, handlePickDroppedItem,
-    handleAdoptWildPet, handleOpenChestModal, handlePlayerMarkerClick, handleMonsterMarkerClick,
+    handleAdoptWildPet, handleOpenChestModal, handlePlayerMarkerClick, handleMonsterMarkerClick, goldenChest, isFoggy,
   } = game;
 
   return (
@@ -41,6 +41,8 @@ export const GameMapView: React.FC<GameMapViewProps> = ({ game, room, myPlayer }
       isChestLockModalOpen={isChestLockModalOpen}
       isChestTransitioning={isChestTransitioning}
       isChestGuarded={isChestGuarded}
+      goldenChest={goldenChest}
+      isFoggy={isFoggy}
       onMapClick={handleMapClick}
       onPickDroppedItem={handlePickDroppedItem}
       onAdoptWildPet={handleAdoptWildPet}

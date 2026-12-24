@@ -58,6 +58,8 @@ describe('revancha', () => {
       status: 'lobby', host_id: server.userId, is_public: false, play_area_radius: 650, player_speed: 'agile', movement_mode: 'gps',
     });
     expect(old.rematch_code).toBe('NUEVA1');
+    // La partida terminada no tenía eventos: la revancha tampoco
+    expect(room.events_enabled).toBe(false);
     expect(server.sent.filter((m) => m.event === 'rematch_ready')).toEqual([
       { channel: `game_room:${old.id}`, event: 'rematch_ready', payload: { code: 'NUEVA1', nickname: ME } },
     ]);

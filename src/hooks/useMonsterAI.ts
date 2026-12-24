@@ -12,6 +12,8 @@ import { supabase } from '../lib/supabase';
 export interface UseMonsterAIParams {
   monsterAIsRef: MutableRefObject<Map<string, MonsterAIController>>;
   monsterTauntRef: MutableRefObject<MonsterTaunt | null>;
+  /** Jugador al que persigue el monstruo suelto (evento), o null. */
+  monsterHuntRef: MutableRefObject<string | null>;
   room: GameRoom | null;
   isHost: boolean;
   presenceState?: Record<string, any[]>;
@@ -40,6 +42,7 @@ export interface UseMonsterAIParams {
 export function useMonsterAI({
   monsterAIsRef,
   monsterTauntRef,
+  monsterHuntRef,
   room,
   isHost,
   presenceState,
@@ -268,6 +271,14 @@ export function useMonsterAI({
       const currentMonsters = monstersRef.current.length > 0 ? monstersRef.current : [monsterRef.current];
       const updatedMonsters: Monster[] = [];
 
+      // Evento «monstruo suelto»: el monstruo en pie más cercano va a por quien más cofres tiene
+      const hunted = playersRef.current.find((p) => p.id === monsterHuntRef.current);
+      const huntDistance = (m: Monster) =>
+        hunted && isMonsterAlive(m) ? getDistanceMeters(m, { lat: hunted.lat, lng: hunted.lng }) : Infinity;
+      const hunterDistance = Math.min(...currentMonsters.map(huntDistance));
+      const hunter =
+        hunterDistance < Infinity ? currentMonsters.find((m) => huntDistance(m) === hunterDistance) : undefined;
+
       for (const m of currentMonsters) {
         const mKey = m.id || 'monster_1';
         let ai = monsterAIsRef.current.get(mKey);
@@ -290,7 +301,7 @@ export function useMonsterAI({
           m.state === 'wounded' ||
           m.state === 'defeated';
 
-        const result = ai.update(m, playersRef.current, isContest, tauntingPlayerId);
+        const result = ai.update(m, playersRef.current, isContest, tauntingPlayerId, m === hunter ? hunted!.id : null);
         updatedMonsters.push(result.updatedMonster);
 
         // Disparador soberano de botín táctico en el Host

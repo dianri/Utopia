@@ -505,7 +505,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
                   <div className="text-[10px] sm:text-[11px] text-gray-400 flex items-center gap-1">
                     <span>Cofres conquistados:</span>
                     <span className="font-bold text-amber-400">
-                      👑 {opponentPlayer.chests_opened || opponentPlayer.chestsOpened || 0}/3
+                      👑 {opponentPlayer.chests_opened || opponentPlayer.chestsOpened || 0}
                     </span>
                   </div>
                 </div>

@@ -243,7 +243,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             </div>
             <div className="text-right font-mono shrink-0">
               <span className="text-xs font-black text-amber-300 block">
-                {absoluteWinner.chests_opened ?? absoluteWinner.chestsOpened ?? 0} / 3 COFRES
+                {absoluteWinner.chests_opened ?? absoluteWinner.chestsOpened ?? 0} COFRES
               </span>
               <span className="text-[10px] text-gray-400">
                 {absoluteWinner.damageDealt ?? 0} DMG
