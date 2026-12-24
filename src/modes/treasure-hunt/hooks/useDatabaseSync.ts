@@ -43,6 +43,8 @@ export function useDatabaseSync({
             const existing = prev.find(
               (p) => p.id === d.id || (d.user_id && p.userId === d.user_id)
             );
+            // Lo que haya sumado en una partida anterior no cuenta en esta
+            const sameGame = existing?.gameId === d.game_id ? existing : undefined;
             const teammateRole = (d.role as PlayerRole) || existing?.role || 'medic';
             const dbStatus = (d.status as PlayerStatus) || (d.hp <= 0 ? 'critically_wounded' : 'active');
             const isHealedInDb = dbStatus === 'active' && d.hp > 1;
@@ -70,10 +72,10 @@ export function useDatabaseSync({
               isCriticallyWounded: teammateCriticallyWounded,
               lat: existing?.lat ?? d.lat ?? room.centerLat,
               lng: existing?.lng ?? d.lng ?? room.centerLng,
-              damageDealt: existing ? existing.damageDealt : d.damage_dealt,
-              revivesDone: existing ? existing.revivesDone : d.revives_done,
-              cratesOpened: existing ? existing.cratesOpened : d.crates_opened,
-              monsterKills: existing ? existing.monsterKills : d.monster_kills,
+              damageDealt: Math.max(sameGame?.damageDealt ?? 0, d.damage_dealt ?? 0),
+              revivesDone: Math.max(sameGame?.revivesDone ?? 0, d.revives_done ?? 0),
+              cratesOpened: Math.max(sameGame?.cratesOpened ?? 0, d.crates_opened ?? 0),
+              monsterKills: Math.max(sameGame?.monsterKills ?? 0, d.monster_kills ?? 0),
               chestsOpened: d.chests_opened ?? existing?.chestsOpened ?? existing?.chests_opened ?? 0,
               chests_opened: d.chests_opened ?? existing?.chests_opened ?? existing?.chestsOpened ?? 0,
               isHost: d.user_id === (roomRef.current?.hostId || room.hostId),

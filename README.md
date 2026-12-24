@@ -350,6 +350,7 @@ El juego cuenta con un atlas completo de **50 iconos tácticos militares ciberpu
   - Base de datos PostgreSQL con RLS estricto y triggers automáticos.
   - Solo el anfitrión y los jugadores de una partida pueden leer su fila de `games` y las de `players` (ubicaciones). El explorador de salas y la unión por código usan las RPC `list_open_games` y `find_game_by_code`, que no exponen el tesoro ni las ubicaciones. Las salas privadas no aparecen en el explorador.
   - Estado, ganador, cofre y tesoro de la partida solo cambian mediante RPC (`set_game_status`, `finish_game_victory`, `update_chest_progress`, `transition_to_next_chest`, `claim_golden_chest`), que comprueban que eres jugador de la partida. Las estadísticas de cada partida se guardan con `record_match_stats`; la puntuación es una columna generada en la BD.
+  - **Salón de la Fama:** la vista `hall_of_fame` suma `match_stats` por jugador (victorias, cofres, monstruos y daño) y solo cuenta partidas de dos o más jugadores con datos guardados. Los méritos de cada jugador se guardan en su fila de `players` durante la partida.
   - `cleanup_stale_games` borra salas en espera sin actividad durante 1 hora y cancela partidas en curso sin actividad durante 3 horas (columna `updated_at` con trigger).
   - Supabase Realtime (Canales combinados con `broadcast` para movimiento sin saturar la BD y `presence` para sincronización de escuadra).
 

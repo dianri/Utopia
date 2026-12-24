@@ -239,6 +239,18 @@ export type Database = {
       }
     }
     Views: {
+      hall_of_fame: {
+        Row: {
+          chests_opened: number
+          damage_dealt: number
+          games: number
+          monster_kills: number
+          nickname: string
+          player_key: string
+          wins: number
+        }
+        Relationships: []
+      }
       leaderboard: {
         Row: {
           crates_opened: number | null

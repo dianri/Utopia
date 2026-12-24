@@ -27,6 +27,10 @@ export function usePlayerPersistence({
             is_alive: player.isAlive,
             inventory: player.inventory || [],
             pets: player.pets || [],
+            damage_dealt: Math.round(player.damageDealt || 0),
+            monster_kills: player.monsterKills || 0,
+            crates_opened: player.cratesOpened || 0,
+            revives_done: player.revivesDone || 0,
             status:
               player.status ||
               (player.hp <= 0 || player.isCriticallyWounded
@@ -75,6 +79,21 @@ export function usePlayerPersistence({
     },
     []
   );
+
+  // Guardar los méritos en cuanto cambian: los demás los ven en la clasificación final, y cuentan
+  // en el Salón de la Fama aunque este móvil no llegue al final de la partida
+  const merits = myPlayer
+    ? [myPlayer.id, myPlayer.damageDealt, myPlayer.monsterKills, myPlayer.cratesOpened, myPlayer.revivesDone].join()
+    : null;
+  const savedMeritsRef = useRef<{ id: string; merits: string } | null>(null);
+  useEffect(() => {
+    if (!myPlayer || !merits) return;
+    const saved = savedMeritsRef.current;
+    savedMeritsRef.current = { id: myPlayer.id, merits };
+    if (saved?.id === myPlayer.id && saved.merits !== merits) {
+      syncPlayerToSupabase(myPlayerRef.current ?? myPlayer);
+    }
+  }, [merits]);
 
   // Última derrota en duelo registrada en la base de datos que este cliente ya ha aplicado
   const lastPvPDownedAtRef = useRef<string | null>(null);
