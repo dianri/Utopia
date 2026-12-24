@@ -13,7 +13,7 @@ interface GameMapViewProps {
 export const GameMapView: React.FC<GameMapViewProps> = ({ game, room, myPlayer }) => {
   const {
     mapCenter, mapTreasureLocation, players, monster, monsters, crates, ghostPings, isRadarActive,
-    structures, droppedItems, wildPets, isCombatArenaOpen, isChestLockModalOpen,
+    structures, droppedItems, wildPets, petCues, isCombatArenaOpen, isChestLockModalOpen,
     isChestTransitioning, isChestGuarded, handleMapClick, handlePickDroppedItem,
     handleAdoptWildPet, handleOpenChestModal, handlePlayerMarkerClick, handleMonsterMarkerClick, goldenChest, isFoggy,
   } = game;
@@ -35,6 +35,7 @@ export const GameMapView: React.FC<GameMapViewProps> = ({ game, room, myPlayer }
       structures={structures}
       droppedItems={droppedItems}
       wildPets={wildPets}
+      petCues={petCues}
       inCombat={isCombatArenaOpen}
       isChestOpened={room.status === 'victory'}
       isVictory={room.status === 'victory'}

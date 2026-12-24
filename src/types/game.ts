@@ -106,7 +106,6 @@ export interface Pet {
   maxHp: number;
   damage: number;           // Daño pasivo continuo
   attackIntervalMs: number; // Cadencia de ataque automático
-  fetchRadiusMeters: number;// Radio de recogida de loot
   isWounded: boolean;       // Estado desmayada / fuera de combate
 }
 

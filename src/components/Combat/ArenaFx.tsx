@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import type { Weapon, WeaponType } from '../../types/game';
+import type { PetType, Weapon, WeaponType } from '../../types/game';
 
 /** Punto dentro de la zona de tiro, en píxeles desde su esquina superior izquierda. */
 export interface FxPoint {
@@ -14,6 +14,11 @@ export interface ArenaFxHandle {
   incoming: (from: FxPoint) => void;
   /** Estallido al caer el enemigo. */
   burst: (at: FxPoint, rgb: string) => void;
+  /** Golpe de una mascota: zarpazo, rayo o disparo según cuál sea. */
+  petStrike: (type: PetType, from: FxPoint, to: FxPoint) => void;
+  /** La mascota para el golpe. */
+  petGuard: (at: FxPoint) => void;
+  petHeal: (at: FxPoint) => void;
 }
 
 const MAX_PARTICLES = 90;
@@ -25,6 +30,8 @@ const ORANGE = '255,130,40';
 const STEEL = '190,230,255';
 const DUST = '148,163,184';
 const RED = '255,70,70';
+const ELECTRIC = '110,200,255';
+const GREEN = '70,240,160';
 
 export function getStrikeType(weapon: Weapon): WeaponType {
   return weapon.weaponType ?? (weapon.type === 'melee' ? 'knife' : 'rifle');
@@ -141,8 +148,9 @@ export const ArenaFx = forwardRef<ArenaFxHandle>((_props, ref) => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
-      // Tras un parón (cambio de app) no se da un salto
-      const dt = Math.min(50, time - lastTimeRef.current);
+      // Tras un parón (cambio de app) no se da un salto. El primer fotograma puede traer una hora
+      // anterior a la de `start`; un tiempo negativo haría fallar `arc` y pararía los efectos.
+      const dt = Math.max(0, Math.min(50, time - lastTimeRef.current));
       lastTimeRef.current = time;
       const seconds = dt / 1000;
 
@@ -261,6 +269,27 @@ export const ArenaFx = forwardRef<ArenaFxHandle>((_props, ref) => {
       });
     };
 
+    /** Rayo quebrado que cambia de forma mientras dura. */
+    const bolt = (from: FxPoint, to: FxPoint) =>
+      addShape(320, (ctx, t) => {
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const points = Array.from({ length: 9 }, (_, i) => {
+          const k = i / 8;
+          const sway = i === 0 || i === 8 ? 0 : (Math.random() - 0.5) * 30;
+          return { x: from.x + dx * k - (dy / length) * sway, y: from.y + dy * k + (dx / length) * sway };
+        });
+        for (const [color, w, alpha] of [[ELECTRIC, 7, 0.45], ['255,255,255', 2.2, 1]] as const) {
+          ctx.globalAlpha = alpha * (1 - t);
+          ctx.strokeStyle = `rgb(${color})`;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          points.forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.stroke();
+        }
+      });
+
     const explosion = (at: FxPoint, size: number) => {
       flash(at, ORANGE, size * 1.5, 320);
       flash(at, GOLD, size * 0.8, 200);
@@ -340,6 +369,48 @@ export const ArenaFx = forwardRef<ArenaFxHandle>((_props, ref) => {
         ring(at, '255,255,255', 78, 3, 420);
         sparks(at, 34, rgb, 330, 8, 420);
         sparks(at, 12, GOLD, 390, 5, 420);
+        start();
+      },
+
+      petStrike: (type, from, to) => {
+        if (!prepare()) return;
+        switch (type) {
+          case 'electric_mouse':
+            flash(from, ELECTRIC, 30);
+            bolt(from, to);
+            flash(to, ELECTRIC, 42, 260);
+            sparks(to, 10, ELECTRIC, 210, 4);
+            break;
+          case 'drone':
+          case 'med_bot': {
+            const rgb = type === 'drone' ? STEEL : GREEN;
+            flash(from, rgb, 24);
+            tracer(from, to, rgb, 2, 170);
+            flash(to, rgb, 22);
+            sparks(to, 6, rgb, 180, 4);
+            break;
+          }
+          default:
+            slash(to, GOLD, 58, 3);
+            flash(to, GOLD, 26);
+            sparks(to, 7, GOLD, 190, 4);
+        }
+        start();
+      },
+
+      petGuard: (at) => {
+        if (!prepare()) return;
+        flash(at, GREEN, 60, 260);
+        ring(at, GREEN, 62, 7, 420);
+        sparks(at, 10, GREEN, 220, 5);
+        start();
+      },
+
+      petHeal: (at) => {
+        if (!prepare()) return;
+        flash(at, GREEN, 42, 420);
+        ring(at, GREEN, 44, 4, 520);
+        sparks(at, 9, GREEN, 120, 5, -160);
         start();
       },
     };

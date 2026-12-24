@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { InventoryItem, DroppedItem, Pet, PetType } from '../../types/game';
+import { PET_POWERS } from '../../services/petPowers';
+import type { InventoryItem, DroppedItem, Pet } from '../../types/game';
 import { MAX_PETS_PER_PLAYER } from '../../services/mapEntities';
 import {
   Package,
@@ -152,46 +153,6 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
           badgeBg: 'bg-zinc-500/20 border-zinc-500 text-zinc-300',
           cardBorder: 'border-zinc-500/60 shadow-zinc-950/50',
           icon: <ShieldAlert className="w-5 h-5 text-zinc-400" />,
-        };
-    }
-  };
-
-  const getPetTraitInfo = (type: PetType) => {
-    switch (type) {
-      case 'dog':
-        return {
-          title: 'Rastreo Avanzado',
-          desc: 'Recoge suministros automáticamente en un radio ampliado de 25 metros.',
-        };
-      case 'drone':
-        return {
-          title: 'Apoyo Aéreo',
-          desc: 'Inflige 10 DMG continuo a distancia y amplía el campo de visión táctica.',
-        };
-      case 'electric_mouse':
-        return {
-          title: 'Sobrecarga Eléctrica',
-          desc: 'Descargas periódicas de 8 DMG que desestabilizan al monstruo.',
-        };
-      case 'rabbit':
-        return {
-          title: 'Avance Veloz',
-          desc: 'Máxima velocidad de desplazamiento hacia suministros distantes.',
-        };
-      case 'cat':
-        return {
-          title: 'Reflejos Felinos',
-          desc: 'Concede al jugador un +10% de evasión frente a los ataques del enemigo.',
-        };
-      case 'med_bot':
-        return {
-          title: 'Nanobots Médicos',
-          desc: 'Regenera de forma pasiva +2 HP cada 5 segundos fuera de combate.',
-        };
-      default:
-        return {
-          title: 'Compañero Fiel',
-          desc: 'Asiste activamente en la exploración y combate en Utopia.',
         };
     }
   };
@@ -487,7 +448,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                 </div>
               ) : (
                 pets.map((pet) => {
-                  const traitInfo = getPetTraitInfo(pet.type);
+                  const traitInfo = PET_POWERS[pet.type];
                   const petHpPercent = Math.max(0, Math.min(100, Math.round((pet.hp / pet.maxHp) * 100)));
 
                   return (

@@ -117,8 +117,6 @@ export interface PetConfig {
   maxHp: number;
   damage: number;
   attackIntervalMs: number;
-  fetchRadiusMeters: number;
-  description: string;
 }
 
 export const PET_CONFIGS: Record<PetType, PetConfig> = {
@@ -130,8 +128,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 60,
     damage: 6,
     attackIntervalMs: 2000,
-    fetchRadiusMeters: 25,
-    description: 'Rastreo extendido: recoge loot hasta a 25 metros.',
   },
   drone: {
     type: 'drone',
@@ -141,8 +137,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 45,
     damage: 10,
     attackIntervalMs: 2500,
-    fetchRadiusMeters: 18,
-    description: 'Fuego aéreo continuo y visión táctica ampliada (+15m).',
   },
   electric_mouse: {
     type: 'electric_mouse',
@@ -152,8 +146,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 50,
     damage: 8,
     attackIntervalMs: 1800,
-    fetchRadiusMeters: 16,
-    description: 'Descargas que pueden ralentizar el ataque del monstruo.',
   },
   rabbit: {
     type: 'rabbit',
@@ -163,8 +155,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 40,
     damage: 4,
     attackIntervalMs: 1500,
-    fetchRadiusMeters: 22,
-    description: 'Velocidad máxima: se adelanta rápidamente para alcanzar cofres.',
   },
   cat: {
     type: 'cat',
@@ -174,8 +164,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 45,
     damage: 7,
     attackIntervalMs: 2000,
-    fetchRadiusMeters: 16,
-    description: 'Sigilo felino: otorga +10% evasión frente a ataques del monstruo.',
   },
   med_bot: {
     type: 'med_bot',
@@ -185,8 +173,6 @@ export const PET_CONFIGS: Record<PetType, PetConfig> = {
     maxHp: 50,
     damage: 3,
     attackIntervalMs: 3000,
-    fetchRadiusMeters: 15,
-    description: 'Nanobots curativos: regenera +2 HP cada 5s fuera de combate.',
   },
 };
 
@@ -204,7 +190,6 @@ export function createPet(type: PetType): Pet {
     maxHp: cfg.maxHp,
     damage: cfg.damage,
     attackIntervalMs: cfg.attackIntervalMs,
-    fetchRadiusMeters: cfg.fetchRadiusMeters,
     isWounded: false,
   };
 }

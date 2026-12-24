@@ -1,18 +1,19 @@
 import { useEffect } from 'react';
 import { getDistanceMeters } from '../../services/geoUtils';
-import { applyCratePickup, applyPetCratePickup } from '../../services/lootService';
+import { applyCratePickup } from '../../services/lootService';
 import { soundEffects } from '../../services/soundEffects';
 import { MAX_PETS_PER_PLAYER, PET_ADOPTION_RADIUS_METERS } from '../../services/mapEntities';
+import { CRATE_PICKUP_RADIUS_METERS, PET_POWERS } from '../../services/petPowers';
 import type { Coordinates } from '../../types/game';
 import type { GameState } from './useGameState';
 import type { PlayerPersistenceApi } from './usePlayerPersistence';
 import type { RealtimeSyncApi } from './useRealtimeSync';
 import type { TacticalLogApi } from './useTacticalLog';
 
-/** Suministros y mascotas que se recogen por proximidad, y mascotas que ayudan. */
+/** Suministros y mascotas que se recogen por proximidad. */
 export function useAutoPickups({
   room, myPlayer, crates, setCrates, syncRoomEntitiesToSupabase, setMyPlayer, addLogRef, realtime,
-  wildPets, lastPetCapacityWarningRef, addLog, setWildPets, isCombatArenaOpen,
+  wildPets, lastPetCapacityWarningRef, addLog, setWildPets,
 }: GameState & PlayerPersistenceApi & RealtimeSyncApi & TacticalLogApi) {
   // ==========================================
   // SAQUEO DE AIRDROPS (CAJAS DE SUMINISTROS A 40 METROS)
@@ -34,7 +35,7 @@ export function useAutoPickups({
     crates.forEach((crate) => {
       if (crate.opened) return;
       const dist = getDistanceMeters(myCoord, crate);
-      if (dist <= 40) {
+      if (dist <= CRATE_PICKUP_RADIUS_METERS) {
         // Saquear caja
         setCrates((prev) => {
           const updated = prev.filter((c) => c.id !== crate.id);
@@ -110,7 +111,7 @@ export function useAutoPickups({
           if (prevPets.some((p) => p.id === wp.pet.id) || prevPets.length >= MAX_PETS_PER_PLAYER) return prev;
 
           const updatedPets = [...prevPets, wp.pet];
-          addLog(`¡Has adoptado a ${wp.pet.name}! Te acompañará fielmente en la misión.`, 'loot');
+          addLog(`¡${wp.pet.name} va contigo! ${PET_POWERS[wp.pet.type].tip}`, 'loot');
           soundEffects.playCrateLoot();
 
           // Sincronizar adopción a la sala
@@ -139,86 +140,4 @@ export function useAutoPickups({
       }
     });
   }, [myPlayer?.lat, myPlayer?.lng, myPlayer?.isAlive, myPlayer?.pets, wildPets, room?.centerLat, room?.centerLng, realtime, addLog]);
-
-  // ==========================================
-  // RECOGIDA PASIVA AUTOMÁTICA DE SUMINISTROS POR MASCOTAS (FETCH LOOT)
-  // ==========================================
-  useEffect(() => {
-    if (
-      room?.status !== 'playing' ||
-      !myPlayer?.isAlive ||
-      myPlayer?.isCriticallyWounded ||
-      myPlayer?.status === 'critically_wounded'
-    )
-      return;
-
-    const activePets = (myPlayer.pets || []).filter((p) => !p.isWounded && p.hp > 0);
-    if (activePets.length === 0) return;
-
-    const myCoord: Coordinates = {
-      lat: myPlayer.lat ?? room.centerLat,
-      lng: myPlayer.lng ?? room.centerLng,
-    };
-
-    crates.forEach((crate) => {
-      if (crate.opened) return;
-      const dist = getDistanceMeters(myCoord, crate);
-
-      // Comprobar si alguna mascota activa tiene al alcance el suministro según su fetchRadiusMeters
-      const fetchingPet = activePets.find((pet) => dist <= pet.fetchRadiusMeters);
-      if (fetchingPet) {
-        // Marcar caja como abierta
-        setCrates((prev) => {
-          const updated = prev.filter((c) => c.id !== crate.id);
-          if (room?.id) {
-            syncRoomEntitiesToSupabase(room.id, { crates: updated });
-          }
-          return updated;
-        });
-
-        let lootedName = 'Suministros';
-        setMyPlayer((prev) => {
-          if (!prev) return null;
-          const result = applyPetCratePickup(crate, prev, fetchingPet);
-          lootedName = result.lootedItemName;
-          addLogRef.current(result.logMessage, result.logType);
-          return result.updatedPlayer;
-        });
-
-        realtime.broadcastCrateLooted(crate.id, myPlayer.nickname, lootedName);
-        realtime.broadcastEntityCollected('crate', crate.id);
-        soundEffects.playCrateLoot();
-      }
-    });
-  }, [myPlayer?.lat, myPlayer?.lng, myPlayer?.isAlive, myPlayer?.pets, crates, room?.centerLat, room?.centerLng, realtime]);
-
-  // ==========================================
-  // HABILIDAD PASIVA DEL MINI ROBOT MÉDICO (+2 HP CADA 5S FUERA DE COMBATE)
-  // ==========================================
-  useEffect(() => {
-    if (
-      room?.status !== 'playing' ||
-      !myPlayer?.isAlive ||
-      myPlayer?.isCriticallyWounded ||
-      myPlayer?.status === 'critically_wounded' ||
-      isCombatArenaOpen
-    )
-      return;
-
-    const hasActiveMedBot = (myPlayer.pets || []).some((p) => p.type === 'med_bot' && !p.isWounded);
-    if (!hasActiveMedBot) return;
-
-    const interval = setInterval(() => {
-      setMyPlayer((prev) => {
-        if (!prev || prev.hp >= prev.maxHp) return prev;
-        const newHp = Math.min(prev.maxHp, prev.hp + 2);
-        return {
-          ...prev,
-          hp: newHp,
-        };
-      });
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [room?.status, myPlayer?.isAlive, myPlayer?.pets, isCombatArenaOpen]);
 }

@@ -15,6 +15,7 @@ import { useChestAccess } from './useChestAccess';
 import { useChestProgress } from './useChestProgress';
 import { useShelterHealing } from './useShelterHealing';
 import { useAutoPickups } from './useAutoPickups';
+import { usePetPowers } from './usePetPowers';
 import { useRoleSkill } from './useRoleSkill';
 import { useWorldSpawner } from './useWorldSpawner';
 import { useRevive } from './useRevive';
@@ -48,6 +49,7 @@ export function useGame() {
   const chestProgress = useChestProgress({ ...state, ...tacticalLog });
   useShelterHealing({ ...state, ...safeZones, ...realtimeSync, ...playerPersistence, ...hospital });
   useAutoPickups({ ...state, ...playerPersistence, ...realtimeSync, ...tacticalLog });
+  const petPowers = usePetPowers({ ...state, ...playerPersistence, ...tacticalLog, ...monsterCombat });
   const roleSkill = useRoleSkill({ ...state, ...realtimeSync, ...tacticalLog });
   useWorldSpawner({ ...state, ...realtimeSync, ...playerPersistence, ...tacticalLog });
   useRevive({ ...state, ...realtimeSync });
@@ -73,6 +75,7 @@ export function useGame() {
     ...hospital,
     ...chestAccess,
     ...chestProgress,
+    ...petPowers,
     ...roleSkill,
     ...leaveGame,
     ...inventory,
