@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Player, Weapon, Pet, Monster } from '../../types/game';
-import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '../../services/combatEngine';
-import { MEDBOT_HEAL, MEDBOT_INTERVAL_MS, findActivePet } from '../../services/petPowers';
+import {
+  getModifiedWeaponStats,
+  getWeaponIcon,
+  getMaxHpForRole,
+  getDefaultWeapon,
+} from '../../services/combatEngine';
+import { findActivePet, getPetIcon } from '../../services/petPowers';
 import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
@@ -12,6 +17,7 @@ import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
 import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, AlertTriangle, Target } from 'lucide-react';
+import { getModeContent } from '../../services/modeContent';
 
 /** Tiempo sin conexión con el rival tras el que se puede huir con cualquier vida. */
 const STALLED_DUEL_MS = 10_000;
@@ -54,8 +60,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   onFlee,
   onClose,
 }) => {
-  const [opponentHp, setOpponentHp] = useState<number>(opponentPlayer.hp ?? (opponentPlayer.maxHp || (opponentPlayer.role === 'tank' ? 450 : 300)));
-  const [myHp, setMyHp] = useState<number>(myPlayer.hp ?? (myPlayer.maxHp || (myPlayer.role === 'tank' ? 450 : 300)));
+  const [opponentHp, setOpponentHp] = useState<number>(opponentPlayer.hp ?? (opponentPlayer.maxHp || getMaxHpForRole(opponentPlayer.role)));
+  const [myHp, setMyHp] = useState<number>(myPlayer.hp ?? (myPlayer.maxHp || getMaxHpForRole(myPlayer.role)));
   const [screenShake, setScreenShake] = useState<boolean>(false);
   const [attackCooldown, setAttackCooldown] = useState<number>(0);
   const [duelOutcome, setDuelOutcome] = useState<'ongoing' | 'victory' | 'defeat' | 'fled'>('ongoing');
@@ -99,7 +105,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     isCombatFinished,
   });
 
-  const equippedWeapon: Weapon = myPlayer.equippedWeapon || DEFAULT_WEAPONS_BY_ROLE[myPlayer.role];
+  const equippedWeapon: Weapon = myPlayer.equippedWeapon || getDefaultWeapon(myPlayer.role);
   const weaponStats = getModifiedWeaponStats(equippedWeapon, myPlayer.role);
   const isMarksmanBoosted = isRoleSkillActive && myPlayer.role === 'marksman';
   const effectiveDamage = isMarksmanBoosted ? Math.round(weaponStats.damage * 1.25) : weaponStats.damage;
@@ -110,8 +116,8 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     if (isOpen) {
       soundEffects.playAlarm();
       soundEffects.vibrate([100, 50, 100]);
-      const initialOpponentHp = opponentPlayer.hp ?? (opponentPlayer.maxHp || (opponentPlayer.role === 'tank' ? 450 : 300));
-      const initialMyHp = myPlayer.hp ?? (myPlayer.maxHp || (myPlayer.role === 'tank' ? 450 : 300));
+      const initialOpponentHp = opponentPlayer.hp ?? (opponentPlayer.maxHp || getMaxHpForRole(opponentPlayer.role));
+      const initialMyHp = myPlayer.hp ?? (myPlayer.maxHp || getMaxHpForRole(myPlayer.role));
       setOpponentHp(initialOpponentHp);
       setMyHp(initialMyHp);
       opponentHpRef.current = initialOpponentHp;
@@ -250,7 +256,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
   const sendMyHp = (hello = false) => {
     const me = myPlayerRef.current;
-    const maxHp = me.maxHp || (me.role === 'tank' ? 450 : 300);
+    const maxHp = me.maxHp || getMaxHpForRole(me.role);
     sendHpSync(myHpRef.current, maxHp, lastReceivedSeqRef.current, hello);
   };
 
@@ -293,7 +299,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   // Ataque de mascota siempre con el estado actual, sin reiniciar sus temporizadores en cada render
   const petStrike = (pet: Pet) => {
     if (!isDuelLive()) return;
-    const icon = pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png';
+    const icon = getPetIcon(pet);
     if (!strikeOpponent(pet.damage, (seq) => sendPetAttack(pet.damage, pet.id, pet.name, icon, seq))) return;
     arenaPetsRef.current?.strike(pet.id, pet.damage);
   };
@@ -329,15 +335,15 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   const getRoleAvatar = (role?: string) => {
     switch (role) {
       case 'tank':
-        return '/assets/icons/roles/role-tank.png';
+        return getModeContent().icons.roles.tank;
       case 'scout':
-        return '/assets/icons/roles/role-scout.png';
+        return getModeContent().icons.roles.scout;
       case 'marksman':
-        return '/assets/icons/roles/role-marksman.png';
+        return getModeContent().icons.roles.marksman;
       case 'medic':
-        return '/assets/icons/roles/role-medic.png';
+        return getModeContent().icons.roles.medic;
       default:
-        return '/assets/icons/roles/role-scout.png';
+        return getModeContent().icons.roles.scout;
     }
   };
 
@@ -458,9 +464,9 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   // Robot médico: aquí manda la salud del duelo, así que la cura se le confirma al rival
   const healWithMedBot = () => {
     const robot = findActivePet(myPlayerRef.current.pets, 'med_bot');
-    const maxHp = myPlayerRef.current.maxHp || (myPlayerRef.current.role === 'tank' ? 450 : 300);
+    const maxHp = myPlayerRef.current.maxHp || getMaxHpForRole(myPlayerRef.current.role);
     if (!robot || !isDuelLive() || myHpRef.current >= maxHp) return;
-    const healedHp = Math.min(maxHp, myHpRef.current + MEDBOT_HEAL);
+    const healedHp = Math.min(maxHp, myHpRef.current + getModeContent().petRules.medbotHeal);
     arenaPetsRef.current?.heal(robot.id, healedHp - myHpRef.current);
     setMyHp(healedHp);
     myHpRef.current = healedHp;
@@ -471,7 +477,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
   healWithMedBotRef.current = healWithMedBot;
   useEffect(() => {
     if (!isOpen) return;
-    const interval = setInterval(() => healWithMedBotRef.current(), MEDBOT_INTERVAL_MS);
+    const interval = setInterval(() => healWithMedBotRef.current(), getModeContent().petRules.medbotIntervalMs);
     return () => clearInterval(interval);
   }, [isOpen, combatId]);
 
@@ -488,9 +494,9 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
   if (!isOpen) return null;
 
-  const opponentMaxHp = opponentPlayer.maxHp || (opponentPlayer.role === 'tank' ? 450 : 300);
+  const opponentMaxHp = opponentPlayer.maxHp || getMaxHpForRole(opponentPlayer.role);
   const opponentHpPct = Math.max(0, Math.min(100, Math.round((opponentHp / opponentMaxHp) * 100)));
-  const myMaxHp = myPlayer.maxHp || (myPlayer.role === 'tank' ? 450 : 300);
+  const myMaxHp = myPlayer.maxHp || getMaxHpForRole(myPlayer.role);
   const myHpPct = Math.max(0, Math.min(100, Math.round((myHp / myMaxHp) * 100)));
 
   return (
@@ -746,7 +752,7 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
             {duelOutcome === 'defeat' && (
               <>
                 <div className="w-16 h-16 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center p-2 mb-3 shadow-[0_0_30px_rgba(239,68,68,0.5)] animate-pulse">
-                  <img src="/assets/icons/roles/player-wounded.png" alt="Derrota" className="w-10 h-10 object-contain drop-shadow" />
+                  <img src={getModeContent().icons.playerWounded} alt="Derrota" className="w-10 h-10 object-contain drop-shadow" />
                 </div>
                 <h3 className="text-xl font-black text-red-500 uppercase tracking-widest mb-1">
                   CAÍDO EN DUELO TÁCTICO

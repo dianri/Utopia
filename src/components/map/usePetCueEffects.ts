@@ -4,6 +4,7 @@ import maplibregl from 'maplibre-gl';
 import type { Coordinates, Pet } from '../../types/game';
 import type { PetCue } from '../../services/petPowers';
 import { prefersReducedMotion } from '../Combat/ArenaFx';
+import { getPetIcon } from '../../services/petPowers';
 
 const BARK_MS = 3500;
 const SHOT_MS = 320;
@@ -103,7 +104,7 @@ export function usePetCueEffects({ mapRef, petCues, playerId, pets, position }: 
           const from = isGoing ? { ...positionRef.current } : cue;
           const marker = addMarker(
             `<div class="pet-cue-runner">
-              <img src="${pet.icon}" alt="" />
+              <img src="${getPetIcon(pet)}" alt="" />
               ${cue.hasCrate ? '<span class="pet-cue-cargo">📦</span>' : ''}
             </div>`,
             from

@@ -2,140 +2,16 @@ import {
   type Weapon,
   type PlayerRole,
   type SupplyCrate,
-  type CrateType,
   type WeaponType,
   type InventoryItem,
-  PLAYER_BASE_HP,
-  TANK_MAX_HP,
 } from '../types/game';
-
-export const WEAPON_TIER_CONFIG: Record<WeaponType, Omit<InventoryItem, 'id'>> = {
-  rocket_launcher: {
-    type: 'rocket_launcher',
-    name: 'Lanzacohetes RPG',
-    category: 'weapon',
-    tier: 7,
-    damage: 250,
-    cadenceMs: 2200,
-    ammo: 3,
-    maxAmmo: 3,
-    durability: -1,
-    isInfinite: false,
-    rangeMeters: 60,
-    iconName: 'Target',
-  },
-  grenade: {
-    type: 'grenade',
-    name: 'Granadas Tácticas',
-    category: 'weapon',
-    tier: 6,
-    damage: 160,
-    cadenceMs: 1600,
-    ammo: 5,
-    maxAmmo: 5,
-    durability: -1,
-    isInfinite: false,
-    rangeMeters: 35,
-    iconName: 'Flame',
-  },
-  rifle: {
-    type: 'rifle',
-    name: 'Fusil Táctico M4',
-    category: 'weapon',
-    tier: 5,
-    damage: 45,
-    cadenceMs: 280,
-    ammo: 90,
-    maxAmmo: 90,
-    durability: -1,
-    isInfinite: false,
-    rangeMeters: 55,
-    iconName: 'Flame',
-  },
-  shotgun: {
-    type: 'shotgun',
-    name: 'Escopeta de Postas',
-    category: 'weapon',
-    tier: 4,
-    damage: 80,
-    cadenceMs: 900,
-    ammo: 20,
-    maxAmmo: 20,
-    durability: -1,
-    isInfinite: false,
-    rangeMeters: 26,
-    iconName: 'Target',
-  },
-  pistol: {
-    type: 'pistol',
-    name: 'Pistola 9mm',
-    category: 'weapon',
-    tier: 3,
-    damage: 32,
-    cadenceMs: 450,
-    ammo: 45,
-    maxAmmo: 45,
-    durability: -1,
-    isInfinite: false,
-    rangeMeters: 38,
-    iconName: 'Zap',
-  },
-  axe: {
-    type: 'axe',
-    name: 'Hacha Táctica',
-    category: 'weapon',
-    tier: 2,
-    damage: 55,
-    cadenceMs: 650,
-    ammo: 15,
-    maxAmmo: 15,
-    durability: 15,
-    isInfinite: false,
-    rangeMeters: 15,
-    iconName: 'ShieldAlert',
-  },
-  knife: {
-    type: 'knife',
-    name: 'Cuchillo Táctico',
-    category: 'weapon',
-    tier: 1,
-    damage: 22,
-    cadenceMs: 380,
-    ammo: -1,
-    maxAmmo: -1,
-    durability: -1,
-    isInfinite: true,
-    rangeMeters: 12,
-    iconName: 'Crosshair',
-  },
-  fists: {
-    type: 'fists',
-    name: 'Puños',
-    category: 'weapon',
-    tier: 0,
-    damage: 5,
-    cadenceMs: 350,
-    ammo: -1,
-    maxAmmo: -1,
-    durability: -1,
-    isInfinite: true,
-    rangeMeters: 10,
-    iconName: 'ShieldAlert',
-  },
-};
-
-export const FISTS_ITEM: InventoryItem = {
-  ...WEAPON_TIER_CONFIG.fists,
-  id: 'fists_base',
-};
-
-export const FISTS_WEAPON: Weapon = inventoryItemToWeapon(FISTS_ITEM);
+import { getModeContent, type CrateVisualInfo, type ModeContent } from './modeContent';
 
 /**
  * Crea una nueva instancia única de un objeto para el inventario
  */
 export function createInventoryItem(type: WeaponType, customAmmo?: number): InventoryItem {
-  const config = WEAPON_TIER_CONFIG[type];
+  const config = getModeContent().weapons[type];
   const ammo = customAmmo !== undefined ? customAmmo : config.ammo;
   return {
     ...config,
@@ -171,18 +47,8 @@ export function inventoryItemToWeapon(item: InventoryItem): Weapon {
  * Retorna el inventario inicial según el rol del jugador
  */
 export function getDefaultInventoryForRole(role: PlayerRole): InventoryItem[] {
-  const knife = createInventoryItem('knife');
-  switch (role) {
-    case 'marksman':
-      return [createInventoryItem('rifle'), knife];
-    case 'tank':
-      return [createInventoryItem('axe'), knife];
-    case 'medic':
-      return [createInventoryItem('pistol'), knife];
-    case 'scout':
-    default:
-      return [createInventoryItem('pistol'), knife];
-  }
+  const { roles } = getModeContent();
+  return (roles[role] ?? roles.scout).weapons.map((type) => createInventoryItem(type));
 }
 
 /**
@@ -195,7 +61,7 @@ export function getBestWeaponInInventory(inventory: InventoryItem[]): InventoryI
     .filter((it) => it.isInfinite || it.ammo > 0);
 
   if (usable.length === 0) {
-    return { ...FISTS_ITEM };
+    return { ...getModeContent().weapons.fists, id: 'fists_base' };
   }
 
   // Ordenar de mayor a menor tier
@@ -203,28 +69,37 @@ export function getBestWeaponInInventory(inventory: InventoryItem[]): InventoryI
   return usable[0];
 }
 
-export const WEAPON_REGISTRY: Record<string, Weapon> = {
-  fists: FISTS_WEAPON,
-  rocket_launcher: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.rocket_launcher, id: 'rocket_launcher' }),
-  grenade: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.grenade, id: 'grenade' }),
-  assault_rifle: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.rifle, id: 'assault_rifle' }),
-  rifle: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.rifle, id: 'rifle' }),
-  combat_shotgun: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.shotgun, id: 'combat_shotgun' }),
-  shotgun: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.shotgun, id: 'shotgun' }),
-  pistol_9mm: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.pistol, id: 'pistol_9mm' }),
-  pistol: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.pistol, id: 'pistol' }),
-  baseball_bat: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.axe, id: 'baseball_bat' }),
-  axe: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.axe, id: 'axe' }),
-  tactical_knife: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.knife, id: 'tactical_knife' }),
-  knife: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.knife, id: 'knife' }),
-};
+/** Se calculan una vez por modo: hay efectos de React que dependen de recibir siempre el mismo objeto. */
+let weaponCache: { content: ModeContent; byType: Record<WeaponType, Weapon>; byRole: Record<PlayerRole, Weapon> } | null = null;
 
-export const DEFAULT_WEAPONS_BY_ROLE: Record<PlayerRole, Weapon> = {
-  medic: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.pistol, id: 'default_medic_pistol' }),
-  tank: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.axe, id: 'default_tank_axe' }),
-  scout: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.pistol, id: 'default_scout_pistol' }),
-  marksman: inventoryItemToWeapon({ ...WEAPON_TIER_CONFIG.rifle, id: 'default_marksman_rifle' }),
-};
+function getWeaponCache() {
+  const content = getModeContent();
+  if (weaponCache?.content !== content) {
+    const build = (type: WeaponType, id: string) => inventoryItemToWeapon({ ...content.weapons[type], id });
+    const types = Object.keys(content.weapons) as WeaponType[];
+    const roles = Object.keys(content.roles) as PlayerRole[];
+    weaponCache = {
+      content,
+      byType: Object.fromEntries(types.map((type) => [type, build(type, type)])) as Record<WeaponType, Weapon>,
+      byRole: Object.fromEntries(
+        roles.map((role) => {
+          const type = content.roles[role].weapons[0];
+          return [role, build(type, `default_${role}_${type}`)];
+        })
+      ) as Record<PlayerRole, Weapon>,
+    };
+  }
+  return weaponCache;
+}
+
+/** Arma de un tipo, con los números del modo activo. */
+export const getWeapon = (type: WeaponType): Weapon => getWeaponCache().byType[type];
+
+/** Arma que se saca al quedarse sin munición. */
+export const getEmergencyWeapon = (): Weapon => ({ ...getWeapon('axe'), id: 'baseball_bat' });
+
+/** Arma con la que empieza cada rol. */
+export const getDefaultWeapon = (role: PlayerRole): Weapon => getWeaponCache().byRole[role];
 
 /**
  * Aplica modificadores de rol al alcance y daño del arma
@@ -242,14 +117,10 @@ export function getModifiedWeaponStats(weapon: Weapon, role: PlayerRole): { dama
   return { damage, rangeMeters };
 }
 
-/**
- * Retorna la vida máxima base según el rol (Tanque: +50% HP base, 450 HP; Otros: 300 HP base)
- */
+/** Vida máxima de un rol en el modo activo. */
 export function getMaxHpForRole(role?: PlayerRole | null): number {
-  if (role === 'tank') {
-    return TANK_MAX_HP; // Tanque: +50% HP base (450 HP)
-  }
-  return PLAYER_BASE_HP; // Estándar: 300 HP base
+  const { roles } = getModeContent();
+  return (role ? roles[role] ?? roles.scout : roles.scout).maxHp;
 }
 
 /**
@@ -278,181 +149,38 @@ export function getReviveDistanceMeters(role: PlayerRole): number {
   return 20; // Estándar 20m
 }
 
-export interface CrateVisualInfo {
-  type: CrateType;
-  label: string;
-  icon: string;
-  badgeBg: string;
-  borderColor: string;
-  textColor: string;
-  glowColor: string;
+export function getWeaponIcon(weaponType?: WeaponType | string): string {
+  const icons = getModeContent().icons.weapons;
+  if (weaponType === 'rpg') return icons.rocket_launcher;
+  return icons[weaponType as WeaponType] ?? icons.fists;
 }
 
-export const WEAPON_ICONS: Record<WeaponType, string> = {
-  fists: '/assets/icons/weapons/weapon-fists.png',
-  knife: '/assets/icons/weapons/weapon-knife.png',
-  axe: '/assets/icons/weapons/weapon-axe.png',
-  pistol: '/assets/icons/weapons/weapon-pistol.png',
-  shotgun: '/assets/icons/weapons/weapon-shotgun.png',
-  rifle: '/assets/icons/weapons/weapon-rifle.png',
-  grenade: '/assets/icons/weapons/weapon-grenade.png',
-  rocket_launcher: '/assets/icons/weapons/weapon-rpg.png',
-};
+/** Tipo de arma que corresponde a cada nivel, para los objetos que solo traen el nivel. */
+const WEAPON_TYPE_BY_TIER: WeaponType[] = [
+  'fists', 'knife', 'axe', 'pistol', 'shotgun', 'rifle', 'grenade', 'rocket_launcher',
+];
 
-export function getWeaponIcon(weaponType?: WeaponType | string): string {
-  if (weaponType === 'rpg' || weaponType === 'rocket_launcher') {
-    return WEAPON_ICONS.rocket_launcher;
-  }
-  if (weaponType && weaponType in WEAPON_ICONS) {
-    return WEAPON_ICONS[weaponType as WeaponType];
-  }
-  return '/assets/icons/weapons/weapon-fists.png';
+/** Icono de un objeto de la mochila o del suelo. */
+export function getItemIcon(item: { type?: string; tier?: number; category?: string }): string {
+  const { crates, icons } = getModeContent();
+  if (item.category === 'health' || item.type === 'medkit') return crates.medkit.icon;
+  if (item.category === 'ammo' || item.type === 'ammo') return crates.ammo.icon;
+  if (item.type === 'rpg' || (item.type && item.type in icons.weapons)) return getWeaponIcon(item.type);
+  return getWeaponIcon(WEAPON_TYPE_BY_TIER[item.tier ?? 0]);
 }
 
 /**
  * Retorna la información visual (icono, colores, etiqueta) según el tipo o recompensa de la caja de suministros
  */
 export function getCrateVisualInfo(crate: SupplyCrate): CrateVisualInfo {
-  if (crate.crateType) {
-    switch (crate.crateType) {
-      case 'medkit':
-        return {
-          type: 'medkit',
-          label: 'Botiquín',
-          icon: '/assets/icons/crates/crate-medkit.png',
-          badgeBg: 'bg-emerald-950/90',
-          borderColor: 'border-emerald-400',
-          textColor: 'text-emerald-300',
-          glowColor: 'bg-emerald-500/25',
-        };
-      case 'ammo':
-        return {
-          type: 'ammo',
-          label: 'Munición',
-          icon: '/assets/icons/crates/crate-ammo.png',
-          badgeBg: 'bg-amber-950/90',
-          borderColor: 'border-amber-400',
-          textColor: 'text-amber-300',
-          glowColor: 'bg-amber-500/25',
-        };
-      case 'rifle':
-        return {
-          type: 'rifle',
-          label: 'Rifle Táctico',
-          icon: '/assets/icons/crates/crate-weapons.png',
-          badgeBg: 'bg-cyan-950/90',
-          borderColor: 'border-cyan-400',
-          textColor: 'text-cyan-300',
-          glowColor: 'bg-cyan-500/25',
-        };
-      case 'shotgun':
-        return {
-          type: 'shotgun',
-          label: 'Escopeta',
-          icon: '/assets/icons/crates/crate-weapons.png',
-          badgeBg: 'bg-purple-950/90',
-          borderColor: 'border-purple-400',
-          textColor: 'text-purple-300',
-          glowColor: 'bg-purple-500/25',
-        };
-      case 'rocket_launcher':
-        return {
-          type: 'rocket_launcher',
-          label: 'Lanzacohetes',
-          icon: '/assets/icons/crates/crate-explosives.png',
-          badgeBg: 'bg-red-950/90',
-          borderColor: 'border-red-400',
-          textColor: 'text-red-300',
-          glowColor: 'bg-red-500/30',
-        };
-      case 'grenade':
-        return {
-          type: 'grenade',
-          label: 'Granadas',
-          icon: '/assets/icons/crates/crate-explosives.png',
-          badgeBg: 'bg-orange-950/90',
-          borderColor: 'border-orange-400',
-          textColor: 'text-orange-300',
-          glowColor: 'bg-orange-500/30',
-        };
-      case 'melee':
-        return {
-          type: 'melee',
-          label: 'Cuchillo / Hacha',
-          icon: '/assets/icons/crates/crate-weapons.png',
-          badgeBg: 'bg-yellow-950/90',
-          borderColor: 'border-yellow-400',
-          textColor: 'text-yellow-300',
-          glowColor: 'bg-yellow-500/25',
-        };
-    }
-  }
+  const { crates } = getModeContent();
+  if (crate.crateType && crates[crate.crateType]) return crates[crate.crateType];
 
   // Si no se asignó crateType explícito, inferir a partir del arma y recompensas
   const weapon = crate.weaponReward;
-  if (weapon?.id === 'assault_rifle') {
-    return {
-      type: 'rifle',
-      label: 'Rifle Táctico',
-      icon: '/assets/icons/crates/crate-weapons.png',
-      badgeBg: 'bg-cyan-950/90',
-      borderColor: 'border-cyan-400',
-      textColor: 'text-cyan-300',
-      glowColor: 'bg-cyan-500/25',
-    };
-  }
-  if (weapon?.id === 'combat_shotgun') {
-    return {
-      type: 'shotgun',
-      label: 'Escopeta',
-      icon: '/assets/icons/crates/crate-weapons.png',
-      badgeBg: 'bg-purple-950/90',
-      borderColor: 'border-purple-400',
-      textColor: 'text-purple-300',
-      glowColor: 'bg-purple-500/25',
-    };
-  }
-  if (weapon?.id === 'baseball_bat' || weapon?.id === 'tactical_knife' || weapon?.type === 'melee') {
-    return {
-      type: 'melee',
-      label: 'Cuchillo / Bate',
-      icon: '/assets/icons/crates/crate-weapons.png',
-      badgeBg: 'bg-yellow-950/90',
-      borderColor: 'border-yellow-400',
-      textColor: 'text-yellow-300',
-      glowColor: 'bg-yellow-500/25',
-    };
-  }
-  if (crate.healReward >= 50) {
-    return {
-      type: 'medkit',
-      label: 'Botiquín',
-      icon: '/assets/icons/crates/crate-medkit.png',
-      badgeBg: 'bg-emerald-950/90',
-      borderColor: 'border-emerald-400',
-      textColor: 'text-emerald-300',
-      glowColor: 'bg-emerald-500/25',
-    };
-  }
-  if (crate.ammoReward >= 30) {
-    return {
-      type: 'ammo',
-      label: 'Munición',
-      icon: '/assets/icons/crates/crate-ammo.png',
-      badgeBg: 'bg-amber-950/90',
-      borderColor: 'border-amber-400',
-      textColor: 'text-amber-300',
-      glowColor: 'bg-amber-500/25',
-    };
-  }
-
-  return {
-    type: 'medkit',
-    label: 'Botiquín',
-    icon: '/assets/icons/crates/crate-medkit.png',
-    badgeBg: 'bg-emerald-950/90',
-    borderColor: 'border-emerald-400',
-    textColor: 'text-emerald-300',
-    glowColor: 'bg-emerald-500/25',
-  };
+  if (weapon?.id === 'assault_rifle') return crates.rifle;
+  if (weapon?.id === 'combat_shotgun') return crates.shotgun;
+  if (weapon?.id === 'baseball_bat' || weapon?.id === 'tactical_knife' || weapon?.type === 'melee') return crates.melee;
+  if (crate.healReward < 50 && crate.ammoReward >= 30) return crates.ammo;
+  return crates.medkit;
 }

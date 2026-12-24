@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import type { Player, Monster, Coordinates, Weapon } from '../types/game';
 import { getDistanceMeters } from '../services/geoUtils';
-import {
-  getModifiedWeaponStats,
-  DEFAULT_WEAPONS_BY_ROLE,
-  WEAPON_REGISTRY,
-} from '../services/combatEngine';
+import { getModifiedWeaponStats, getDefaultWeapon, getEmergencyWeapon } from '../services/combatEngine';
 import { soundEffects } from '../services/soundEffects';
 
 interface UseCombatLoopOptions {
@@ -81,7 +77,7 @@ export function useCombatLoop({
     };
 
     const dist = getDistanceMeters(playerCoords, currentMonster);
-    const equippedWeapon = player.equippedWeapon || DEFAULT_WEAPONS_BY_ROLE[player.role];
+    const equippedWeapon = player.equippedWeapon || getDefaultWeapon(player.role);
     const baseStats = getModifiedWeaponStats(equippedWeapon, player.role);
     const isMarksmanBoosted = isRoleSkillActiveRef.current && player.role === 'marksman';
     const rangeMeters = isMarksmanBoosted ? Math.round(baseStats.rangeMeters * 1.5) : baseStats.rangeMeters;
@@ -95,7 +91,7 @@ export function useCombatLoop({
       if (now - lastAttack >= equippedWeapon.fireRateMs) {
         // Comprobar munición
         if (equippedWeapon.ammo !== -1 && equippedWeapon.ammo <= 0) {
-          onOutOfAmmoRef.current?.(WEAPON_REGISTRY.baseball_bat);
+          onOutOfAmmoRef.current?.(getEmergencyWeapon());
           onLogRef.current?.('¡Sin munición! Cambiando a bate de emergencia', 'warning');
           return false;
         }

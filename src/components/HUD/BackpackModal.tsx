@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PET_POWERS } from '../../services/petPowers';
 import type { InventoryItem, DroppedItem, Pet } from '../../types/game';
 import { MAX_PETS_PER_PLAYER } from '../../services/mapEntities';
 import {
@@ -16,6 +15,9 @@ import {
   PawPrint,
   Swords,
 } from 'lucide-react';
+import { getModeContent } from '../../services/modeContent';
+import { getPetIcon } from '../../services/petPowers';
+import { getItemIcon } from '../../services/combatEngine';
 
 interface BackpackModalProps {
   isOpen: boolean;
@@ -28,50 +30,6 @@ interface BackpackModalProps {
   nearbyDroppedItems?: DroppedItem[];
   onPickDroppedItem?: (dropped: DroppedItem) => void;
 }
-
-const WEAPON_ICON_MAP: Record<string, string> = {
-  fists: '/assets/icons/weapons/weapon-fists.png',
-  knife: '/assets/icons/weapons/weapon-knife.png',
-  axe: '/assets/icons/weapons/weapon-axe.png',
-  pistol: '/assets/icons/weapons/weapon-pistol.png',
-  shotgun: '/assets/icons/weapons/weapon-shotgun.png',
-  rifle: '/assets/icons/weapons/weapon-rifle.png',
-  grenade: '/assets/icons/weapons/weapon-grenade.png',
-  rpg: '/assets/icons/weapons/weapon-rpg.png',
-  rocket_launcher: '/assets/icons/weapons/weapon-rpg.png',
-  medkit: '/assets/icons/crates/crate-medkit.png',
-  ammo: '/assets/icons/crates/crate-ammo.png',
-};
-
-const getItemIcon = (item: { type?: string; tier?: number; category?: string }): string => {
-  if (item.category === 'health' || item.type === 'medkit') return '/assets/icons/crates/crate-medkit.png';
-  if (item.category === 'ammo' || item.type === 'ammo') return '/assets/icons/crates/crate-ammo.png';
-  if (item.type && WEAPON_ICON_MAP[item.type]) return WEAPON_ICON_MAP[item.type];
-  switch (item.tier) {
-    case 7: return WEAPON_ICON_MAP.rpg;
-    case 6: return WEAPON_ICON_MAP.grenade;
-    case 5: return WEAPON_ICON_MAP.rifle;
-    case 4: return WEAPON_ICON_MAP.shotgun;
-    case 3: return WEAPON_ICON_MAP.pistol;
-    case 2: return WEAPON_ICON_MAP.axe;
-    case 1: return WEAPON_ICON_MAP.knife;
-    case 0:
-    default: return WEAPON_ICON_MAP.fists;
-  }
-};
-
-const getPetIcon = (pet: Pet): string => {
-  if (pet.icon && pet.icon.startsWith('/assets/')) return pet.icon;
-  const petMap: Record<string, string> = {
-    dog: '/assets/icons/pets/pet-dog.png',
-    drone: '/assets/icons/pets/pet-drone.png',
-    electric_mouse: '/assets/icons/pets/pet-electric-mouse.png',
-    rabbit: '/assets/icons/pets/pet-rabbit.png',
-    cat: '/assets/icons/pets/pet-cat.png',
-    med_bot: '/assets/icons/pets/pet-medbot.png',
-  };
-  return petMap[pet.type] || `/assets/icons/pets/${pet.id}.png`;
-};
 
 export const BackpackModal: React.FC<BackpackModalProps> = ({
   isOpen,
@@ -448,7 +406,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                 </div>
               ) : (
                 pets.map((pet) => {
-                  const traitInfo = PET_POWERS[pet.type];
+                  const traitInfo = getModeContent().pets[pet.type].power;
                   const petHpPercent = Math.max(0, Math.min(100, Math.round((pet.hp / pet.maxHp) * 100)));
 
                   return (

@@ -5,6 +5,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.8.1 · El juego pasa a ser el modo «Caza del tesoro» (`src/modes/`, `modeContent.ts`):**
+  - Preparación para tener varios modos independientes. Las pantallas, reglas, textos, números y dibujos del juego están ahora en su carpeta, y el motor los pide al modo activo. No cambia nada para quien juega.
+  - `tests/modes.test.ts` impide que un modo use código o dibujos de otro y que el motor dependa de un modo.
+  - Las mascotas se pintan según su tipo, no con la ruta guardada en la partida: las partidas empezadas antes de actualizar se siguen viendo bien.
+  - Sin cambios en la base de datos.
 - **v1.8.0 · Huir solo con poca vida (`FleeButton.tsx`, `matchRules.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - HUIR se activa con menos de un cuarto de la vida máxima (menos de 75 HP, o de 113 con el tanque), contra el monstruo y en los duelos. Apagado sigue a la vista y dice cuándo se activa.
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.

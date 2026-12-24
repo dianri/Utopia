@@ -10,9 +10,10 @@ import type {
 import {
   createInventoryItem,
   inventoryItemToWeapon,
-  WEAPON_TIER_CONFIG,
   getDefaultInventoryForRole,
+  getMaxHpForRole,
 } from './combatEngine';
+import { getModeContent } from './modeContent';
 
 export interface LootPickupResult {
   updatedPlayer: Player;
@@ -86,7 +87,7 @@ function crateWeaponToInventoryItem(weapon: Weapon): InventoryItem {
       ? 'knife'
       : (rawType as WeaponType);
 
-  const hasConfig = mappedType in WEAPON_TIER_CONFIG;
+  const hasConfig = mappedType in getModeContent().weapons;
   if (hasConfig) {
     return createInventoryItem(mappedType, weapon.ammo > 0 ? weapon.ammo : undefined);
   }
@@ -160,7 +161,7 @@ export function applyCratePickup(
   // CASO 1: SUMINISTRO MÉDICO (BOTIQUÍN)
   if (crate.crateType === 'medkit' || (crate.healReward > 0 && !crate.weaponReward)) {
     const healValue = crate.healReward > 0 ? crate.healReward : 100;
-    const maxHp = player.maxHp || (player.role === 'tank' ? 450 : 300);
+    const maxHp = player.maxHp || getMaxHpForRole(player.role);
     const healedHp = Math.min(maxHp, player.hp + healValue);
 
     return {
@@ -265,7 +266,7 @@ export function applyPetCratePickup(
     const updatedPets = [...(player.pets || [])];
     let logMessage = '';
 
-    const maxHp = player.maxHp || (player.role === 'tank' ? 450 : 300);
+    const maxHp = player.maxHp || getMaxHpForRole(player.role);
     if (player.hp < maxHp) {
       healedPlayerHp = Math.min(maxHp, player.hp + healValue);
       logMessage = `🐾 ${fetchingPet.name} te trajo suministros médicos: +${healValue} HP!`;
@@ -395,7 +396,7 @@ export function applyDroppedItemPickup(
   // 1. Si es curación (botiquín / kit médico)
   if (item.category === 'health' || item.type === 'medkit') {
     const healAmount = item.healValue ?? 100;
-    const maxHp = player.maxHp || (player.role === 'tank' ? 450 : 300);
+    const maxHp = player.maxHp || getMaxHpForRole(player.role);
     const healedHp = Math.min(maxHp, player.hp + healAmount);
     const isNowHealthy = healedHp > 1;
 

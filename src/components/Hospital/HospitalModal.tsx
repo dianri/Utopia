@@ -14,6 +14,9 @@ import {
   Sparkles,
   Activity,
 } from 'lucide-react';
+import { getMaxHpForRole } from '../../services/combatEngine';
+import { getModeContent } from '../../services/modeContent';
+import { getPetIcon } from '../../services/petPowers';
 
 interface HospitalModalProps {
   isOpen: boolean;
@@ -141,7 +144,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
       if (!p) return;
 
       const prevHp = currentHpRef.current;
-      const maxHp = p.maxHp || (p.role === 'tank' ? 450 : 300);
+      const maxHp = p.maxHp || getMaxHpForRole(p.role);
       const prevWounded = isWoundedRef.current;
       const prevStatus = currentStatusRef.current;
 
@@ -264,7 +267,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
 
   if (!isOpen || !activePlayer) return null;
 
-  const playerMaxHp = activePlayer.maxHp || (activePlayer.role === 'tank' ? 450 : 300);
+  const playerMaxHp = activePlayer.maxHp || getMaxHpForRole(activePlayer.role);
   const playerHpPercent = Math.max(0, Math.min(100, Math.round((currentHp / playerMaxHp) * 100)));
   const alivePetsCount = pets.filter((p) => !p.isWounded && p.hp > 0).length;
 
@@ -288,7 +291,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
         <div className="flex min-w-0 items-center gap-3">
           {/* Icono médico contenido */}
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-400/60 bg-emerald-950/80 p-1 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]">
-            <img src="/assets/icons/structures/structure-hospital.png" alt="Hospital" className="w-7 h-7 object-contain" />
+            <img src={getModeContent().icons.hospital} alt="Hospital" className="w-7 h-7 object-contain" />
           </div>
 
           {/* Textos informativos */}
@@ -343,7 +346,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
           {/* Cabecera del Pod */}
           <div className="px-4 py-2.5 bg-black/60 border-b border-emerald-500/30 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <img src="/assets/icons/structures/hospital-pod.png" alt="Cápsula" className="w-5 h-5 object-contain" />
+              <img src={getModeContent().icons.hospitalPod} alt="Cápsula" className="w-5 h-5 object-contain" />
               <span className="font-mono font-black text-sm text-emerald-100 uppercase tracking-wider">
                 PACIENTE: {activePlayer.nickname}
               </span>
@@ -362,7 +365,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
               <div className="absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full border border-dashed border-emerald-400/40 animate-spin [animation-duration:12s]" />
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-emerald-400/80 bg-slate-900/90 shadow-[0_0_30px_rgba(16,185,129,0.5)] flex flex-col items-center justify-center p-2 relative overflow-hidden">
                 <img
-                  src={isWounded ? '/assets/icons/roles/player-wounded.png' : `/assets/icons/roles/role-${activePlayer.role}.png`}
+                  src={isWounded ? getModeContent().icons.playerWounded : getModeContent().icons.roles[activePlayer.role]}
                   alt={activePlayer.nickname}
                   className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow"
                 />
@@ -453,9 +456,9 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
                   }`}
                 >
                   <div className="relative w-8 h-8 shrink-0 flex items-center justify-center">
-                    {pet.icon && pet.icon.startsWith('/') ? (
+                    {getPetIcon(pet).startsWith('/') ? (
                       <img
-                        src={pet.icon}
+                        src={getPetIcon(pet)}
                         alt={pet.name}
                         className="w-full h-full object-contain drop-shadow-[0_0_6px_rgba(52,211,153,0.5)]"
                         onError={(e) => {
@@ -530,7 +533,7 @@ export const HospitalModal: React.FC<HospitalModalProps> = ({
         <div className="absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="max-w-md w-full bg-slate-900 border-2 border-emerald-400 rounded-2xl p-6 text-center shadow-[0_0_50px_rgba(16,185,129,0.7)] flex flex-col items-center gap-3">
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center p-2 shadow-[0_0_20px_rgba(16,185,129,0.6)] animate-pulse">
-              <img src="/assets/icons/structures/structure-hospital.png" alt="Hospital" className="w-10 h-10 object-contain drop-shadow" />
+              <img src={getModeContent().icons.hospital} alt="Hospital" className="w-10 h-10 object-contain drop-shadow" />
             </div>
             <div className="flex flex-col">
               <span className="font-mono font-black text-lg sm:text-xl text-emerald-300 tracking-wider">
