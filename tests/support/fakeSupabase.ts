@@ -35,6 +35,7 @@ const fail = (message: string): Result => ({ data: null, error: { message } });
 class FakeChannel {
   handlers: Handler[] = [];
   subscribed = false;
+  private onStatus?: (status: string) => void;
 
   constructor(
     private server: FakeServer,
@@ -47,12 +48,19 @@ class FakeChannel {
   }
 
   subscribe(cb?: (status: string) => void) {
+    this.onStatus = cb;
     queueMicrotask(() => {
       if (!this.server.channels.includes(this)) return;
       this.subscribed = true;
       cb?.('SUBSCRIBED');
     });
     return this;
+  }
+
+  /** Corte de red del canal. */
+  drop() {
+    this.subscribed = false;
+    this.onStatus?.('CHANNEL_ERROR');
   }
 
   async track(meta: Row) {

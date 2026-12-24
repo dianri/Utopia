@@ -5,11 +5,16 @@ import { MEDBOT_HEAL, MEDBOT_INTERVAL_MS, findActivePet } from '../../services/p
 import { soundEffects } from '../../services/soundEffects';
 import { usePvPCombat } from '../../hooks/usePvPCombat';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
+import { canFleeWithHp } from '../../services/matchRules';
+import { FleeButton } from './FleeButton';
 import { ArenaBackdrop } from './ArenaBackdrop';
 import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { reconcileOpponentHp, resolvePvPDuel, type PendingHit } from '../../services/pvpSync';
-import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, Footprints, AlertTriangle, Target } from 'lucide-react';
+import { ShieldAlert, Crosshair, Zap, Shield, Skull, Heart, AlertTriangle, Target } from 'lucide-react';
+
+/** Tiempo sin conexión con el rival tras el que se puede huir con cualquier vida. */
+const STALLED_DUEL_MS = 10_000;
 
 interface PvPArenaProps {
   isOpen: boolean;
@@ -308,6 +313,15 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
     }, 1500);
     return () => clearTimeout(timer);
   }, [isOpen, isOpponentDowned]);
+
+  // Sin conexión el duelo no puede acabar: se permite huir con cualquier vida
+  const [isStalled, setIsStalled] = useState<boolean>(false);
+  useEffect(() => {
+    setIsStalled(false);
+    if (!isOpen || isConnected) return;
+    const timer = setTimeout(() => setIsStalled(true), STALLED_DUEL_MS);
+    return () => clearTimeout(timer);
+  }, [isOpen, isConnected]);
 
   const petStrikeRef = useRef(petStrike);
   petStrikeRef.current = petStrike;
@@ -701,16 +715,11 @@ export const PvPArena: React.FC<PvPArenaProps> = ({
 
         {/* HUIR: siempre a la vista, aunque el resto no quepa */}
         <div className="arena-flee z-10">
-          <button
-            type="button"
-            onClick={handleFlee}
-            disabled={duelOutcome !== 'ongoing'}
-            className="w-full py-3 px-4 rounded-xl bg-gray-900 border-2 border-amber-500/60 hover:border-amber-400 text-amber-300 hover:text-white font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-amber-950/40 transition-all active:scale-95 disabled:opacity-50"
-            title="Retirarse del combate a una zona segura"
-          >
-            <Footprints className="w-4 h-4 text-amber-400" />
-            <span>HUIR (5s SPRINT)</span>
-          </button>
+          <FleeButton
+            maxHp={myMaxHp}
+            canFlee={duelOutcome === 'ongoing' && (canFleeWithHp(myHp, myMaxHp) || isStalled)}
+            onFlee={handleFlee}
+          />
         </div>
 
         {/* Overlay de Desenlace del Duelo */}
