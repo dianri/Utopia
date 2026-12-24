@@ -5,6 +5,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Added
+- **v1.6.0 · Edificios en 3D y botones del mapa plegados (`mapBuildings3d.ts`, `MapControls.tsx`, `GameMap.tsx`):**
+  - Los edificios tienen volumen en las vistas satélite y táctica, semitransparentes y solo de cerca. Cofres, jugadores y monstruos se dibujan siempre por encima. Se quitan con «3D» y el móvil recuerda la elección.
+  - Centrar, 3D, táctico/satélite y norte se pliegan en un solo botón «MAPA», sobre el de habilidad. En horizontal se despliegan en fila.
+  - Orientar al norte conserva la inclinación de la cámara; antes dejaba el mapa en vertical, donde no se ve el volumen.
 - **v1.5.0 · Efectos en el combate (`ArenaFx.tsx`, `ArenaBackdrop.tsx`, `CombatArena.tsx`, `PvPArena.tsx`, `index.css`):**
   - Cada arma tiene su efecto: fogonazo y trazadora en las de fuego, perdigones en la escopeta, tajo en cuchillo y hacha, y explosión en granada y lanzacohetes. En el combate contra el monstruo también suena distinto cada tipo de arma.
   - El monstruo respira, embiste con un zarpazo cuando golpea y cae al morir. La arena espera 1,2 s para que se vea (`useMonsterCombat.ts`). En los duelos el rival dispara hacia la pantalla y también cae.
