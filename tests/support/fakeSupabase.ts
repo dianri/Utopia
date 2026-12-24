@@ -345,6 +345,7 @@ export class FakeServer {
     }),
     set_game_status: ({ p_game_id, p_status }) =>
       this.withGame(p_game_id, (game) => {
+        this.finishGame(game, p_status);
         this.patchRow('games', game, {
           status: p_status,
           ...(p_status === 'playing' ? { started_at: new Date().toISOString() } : {}),
@@ -425,9 +426,9 @@ export class FakeServer {
     finish_game_victory: ({ p_game_id, p_winner_nickname }) =>
       this.withGame(p_game_id, (game) => {
         if (game.status !== 'playing') return;
+        this.finishGame(game, 'victory', p_winner_nickname);
         this.patchRow('games', game, {
           status: 'victory',
-          winner: p_winner_nickname || 'Escuadra',
           ended_at: new Date().toISOString(),
         });
       }),
@@ -457,6 +458,24 @@ export class FakeServer {
       status: 'critically_wounded',
       pvp_downed_at: new Date().toISOString(),
     });
+  }
+
+  /** Trigger `finish_game`: decide el ganador y guarda el resultado de todos los jugadores. */
+  private finishGame(game: Row, status: string, winner: string | null = game.winner) {
+    if (!['victory', 'defeat'].includes(status) || game.status === status) return;
+    const players = this.tables.players.filter((p) => p.game_id === game.id);
+    const [best] = [...players].sort((a, b) => (b.chests_opened ?? 0) - (a.chests_opened ?? 0));
+    game.winner = status === 'victory' && (winner ?? 'Escuadra') === 'Escuadra' ? best.nickname : winner;
+    for (const p of players) {
+      this.tables.match_stats.push({
+        game_id: game.id,
+        nickname: p.nickname,
+        won: status === 'victory' && p.nickname === game.winner,
+        damage_dealt: p.damage_dealt ?? 0,
+        monster_kills: p.monster_kills ?? 0,
+        chests_opened: p.chests_opened ?? 0,
+      });
+    }
   }
 
   private withGame(gameId: string, action: (game: Row) => void): Result {
