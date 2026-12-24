@@ -2,7 +2,7 @@ import type { Monster, Coordinates, Player } from '../types/game';
 import { getDistanceMeters, getDestinationPoint, stepTowards, getBearing, getRandomPointInCircle } from './geoUtils';
 import { soundEffects } from './soundEffects';
 import { spawnNearTreasure } from './mapEntities';
-import { MONSTER_CHASE_SPEED_MPS } from './matchRules';
+import { getModeContent } from './modeContent';
 
 export interface MonsterAIUpdateResult {
   updatedMonster: Monster;
@@ -142,7 +142,7 @@ export class MonsterAIController {
     // 2. DETECCIÓN DE FASE 2: ENFURECIMIENTO (HP <= 30%)
     const hpRatio = monster.hp / monster.maxHp;
     let isEnraged = monster.isEnraged;
-    let speedMps = MONSTER_CHASE_SPEED_MPS * this.speedScale;
+    let speedMps = getModeContent().combat.monsterChaseSpeedMps * this.speedScale;
 
     if (hpRatio <= 0.3 && !this.hadEnraged) {
       this.hadEnraged = true;

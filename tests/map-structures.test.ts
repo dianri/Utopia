@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDestinationPoint, getDistanceMeters } from '../src/services/geoUtils';
 import { generateMapStructures, MASTER_LAS_MERIENDAS_STRUCTURES } from '../src/services/mapStructures';
-import { MAX_PLAY_AREA_RADIUS_METERS, MIN_PLAY_AREA_RADIUS_METERS } from '../src/services/matchRules';
+import { MAX_PLAY_AREA_RADIUS_METERS, MIN_PLAY_AREA_RADIUS_METERS } from '../src/modes/treasure-hunt/services/huntRules';
 
 const LAS_MERIENDAS = { lat: 37.4018, lng: -2.1565 };
 const MADRID = { lat: 40.3458, lng: -3.8249 };

@@ -5,7 +5,7 @@ import React, { Suspense, lazy } from 'react';
  * Se carga aparte y se adelanta en segundo plano para que entrar en una partida no tenga que esperar.
  */
 const loadGameMap = () => import('./GameMap');
-const loadLocationPicker = () => import('./Lobby/LocationPickerModal');
+const loadLocationPicker = () => import('./LocationPickerModal');
 
 const GameMapChunk = lazy(() => loadGameMap().then((m) => ({ default: m.GameMap })));
 const LocationPickerChunk = lazy(() =>

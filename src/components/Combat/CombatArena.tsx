@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Player, Monster, Weapon, Pet } from '../../types/game';
 import { isMonsterAlive } from '../../types/game';
-import { DEFAULT_WEAPONS_BY_ROLE, getModifiedWeaponStats, getWeaponIcon } from '../../services/combatEngine';
-import { getMonsterVisualConfig } from '../../services/mapEntities';
 import {
-  CAT_DODGE_CHANCE,
-  MOUSE_STUN_COOLDOWN_MS,
-  MOUSE_STUN_MS,
-  findActivePet,
-  type PetCue,
-} from '../../services/petPowers';
+  getModifiedWeaponStats,
+  getWeaponIcon,
+  getMaxHpForRole,
+  getDefaultWeapon,
+} from '../../services/combatEngine';
+import { getMonsterVisualConfig } from '../../services/mapEntities';
+import { findActivePet, type PetCue, getPetIcon } from '../../services/petPowers';
 import { soundEffects } from '../../services/soundEffects';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
 import { canFleeWithHp } from '../../services/matchRules';
@@ -18,6 +17,7 @@ import { ArenaBackdrop } from './ArenaBackdrop';
 import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
 import { ShieldAlert, Crosshair, Zap, Flame, Target, Shield, Skull, Swords, AlertTriangle, Heart } from 'lucide-react';
+import { getModeContent } from '../../services/modeContent';
 
 interface CombatArenaProps {
   isOpen: boolean;
@@ -95,7 +95,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   const monsterHpRef = useRef<number>(monster.hp);
   monsterHpRef.current = monster.hp;
 
-  const equippedWeapon = myPlayer.equippedWeapon || DEFAULT_WEAPONS_BY_ROLE[myPlayer.role];
+  const equippedWeapon = myPlayer.equippedWeapon || getDefaultWeapon(myPlayer.role);
   const equippedWeaponRef = useRef<Weapon>(equippedWeapon);
   equippedWeaponRef.current = equippedWeapon;
 
@@ -104,7 +104,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
   const effectiveDamage = isMarksmanBoosted ? Math.round(weaponStats.damage * 1.25) : weaponStats.damage;
 
   const monsterHpPercent = Math.max(0, Math.min(100, Math.round((monster.hp / monster.maxHp) * 100)));
-  const myMaxHp = myPlayer.maxHp || (myPlayer.role === 'tank' ? 450 : 300);
+  const myMaxHp = myPlayer.maxHp || getMaxHpForRole(myPlayer.role);
   const playerHpPercent = Math.max(0, Math.min(100, Math.round((myPlayer.hp / myMaxHp) * 100)));
 
   const visual = getMonsterVisualConfig(monster);
@@ -275,7 +275,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
         arenaPetsRef.current?.strike(pet.id, dmg);
 
         const now = Date.now();
-        if (pet.type === 'electric_mouse' && newHp > 0 && now - lastStunAtRef.current >= MOUSE_STUN_COOLDOWN_MS) {
+        if (pet.type === 'electric_mouse' && newHp > 0 && now - lastStunAtRef.current >= getModeContent().petRules.mouseStunCooldownMs) {
           lastStunAtRef.current = now;
           setIsStunned(true);
           arenaPetsRef.current?.stun();
@@ -293,7 +293,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
   useEffect(() => {
     if (!isStunned) return;
-    const timer = setTimeout(() => setIsStunned(false), MOUSE_STUN_MS);
+    const timer = setTimeout(() => setIsStunned(false), getModeContent().petRules.mouseStunMs);
     return () => clearTimeout(timer);
   }, [isStunned]);
 
@@ -344,7 +344,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
       }
 
       const cat = findActivePet(curPlayer.pets, 'cat');
-      if (cat && Math.random() < CAT_DODGE_CHANCE) {
+      if (cat && Math.random() < getModeContent().petRules.catDodgeChance) {
         arenaPetsRef.current?.dodge(cat.id);
         soundEffects.vibrate(30);
         return;
@@ -748,7 +748,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
                           : 'bg-emerald-950/40 border-emerald-500/40 shadow-sm'
                       }`}
                     >
-                      <img src={pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png'} alt={pet.name} className="w-5 h-5 object-contain" />
+                      <img src={getPetIcon(pet)} alt={pet.name} className="w-5 h-5 object-contain" />
                       <div className="flex flex-col min-w-[55px]">
                         <div className="flex items-center justify-between text-[10px] gap-1">
                           <span className={`font-bold truncate max-w-[65px] ${pet.isWounded ? 'text-slate-400' : 'text-emerald-200'}`}>

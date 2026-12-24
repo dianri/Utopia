@@ -18,7 +18,7 @@ import { PLAYER_SPEED_MPS, isMonsterAlive } from '../types/game';
 import { createGeoJsonCircle, getDistanceMeters, getDestinationPoint } from '../services/geoUtils';
 import type { PetCue } from '../services/petPowers';
 import { usePetCueEffects } from './map/usePetCueEffects';
-import { getVisionRadius, getCrateVisualInfo } from '../services/combatEngine';
+import { getVisionRadius, getCrateVisualInfo, getMaxHpForRole, getItemIcon } from '../services/combatEngine';
 import {
   MAX_PETS_PER_PLAYER,
   getMonsterVisualConfig,
@@ -31,6 +31,8 @@ import {
 import { soundEffects } from '../services/soundEffects';
 import { areBuildings3dEnabled, saveBuildings3dEnabled, syncBuildings3d } from '../services/mapBuildings3d';
 import { MapControls } from './MapControls';
+import { getModeContent } from '../services/modeContent';
+import { getPetIcon } from '../services/petPowers';
 
 // Coordenadas tácticas de fallback predeterminadas
 export const INITIAL_LAT = 37.4018;
@@ -377,7 +379,7 @@ export const renderPlayerEscortPetsHtml = (
               class="pet-facing-wrap ${facingClass} flex items-center justify-center pointer-events-none"
             >
               <img 
-                src="${pet.icon}" 
+                src="${getPetIcon(pet)}" 
                 alt="${pet.name}" 
                 width="36" 
                 height="36" 
@@ -2178,7 +2180,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         <div class="marker-content flex flex-col items-center select-none cursor-pointer" style="pointer-events: auto;">
           <div class="relative flex items-center justify-center">
             <img 
-              src="/assets/icons/chests/chest-looted.png" 
+              src="${getModeContent().icons.chestLooted}" 
               alt="Cofre Saqueado" 
               width="42" 
               height="42" 
@@ -2197,7 +2199,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           <div class="relative flex items-center justify-center">
             <div class="absolute w-12 h-12 bg-red-600/30 rounded-full animate-ping pointer-events-none"></div>
             <img 
-              src="/assets/icons/chests/chest-guarded.png" 
+              src="${getModeContent().icons.chestGuarded}" 
               alt="Cofre Custodiado" 
               width="42" 
               height="42" 
@@ -2215,7 +2217,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
           <div class="relative flex items-center justify-center">
             <div class="absolute w-12 h-12 bg-amber-500/25 rounded-full animate-ping pointer-events-none"></div>
             <img 
-              src="/assets/icons/chests/chest-active.png" 
+              src="${getModeContent().icons.chestActive}" 
               alt="Cofre Activo" 
               width="42" 
               height="42" 
@@ -2273,7 +2275,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         <div class="relative flex items-center justify-center">
           <div class="absolute w-16 h-16 bg-yellow-300/40 rounded-full animate-ping pointer-events-none"></div>
           <img
-            src="/assets/icons/chests/chest-active.png"
+            src="${getModeContent().icons.chestActive}"
             alt="Cofre dorado"
             width="54"
             height="54"
@@ -2524,7 +2526,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
         String(structure.name || '').toLowerCase().includes('hospital');
       const badgeBorder = isHospital ? 'border-emerald-400' : 'border-cyan-400';
       const badgeText = isHospital ? 'text-emerald-300' : 'text-cyan-300';
-      const icon = isHospital ? '/assets/icons/structures/structure-hospital.png' : '/assets/icons/structures/structure-shelter.png';
+      const icon = isHospital ? getModeContent().icons.hospital : getModeContent().icons.shelter;
       const aura = isHospital ? 'bg-emerald-500/25 animate-ping' : 'bg-cyan-500/20';
       const effectiveRadius = structure.radius || (isHospital ? 20 : 14);
       const label = isHospital ? `HOSPITAL (${effectiveRadius}M)` : (structure.name ? structure.name.toUpperCase() : '');
@@ -2628,26 +2630,26 @@ const GameMapComponent: React.FC<GameMapProps> = ({
 
     const getTierStyle = (item: { tier: number; category?: string; type?: string }) => {
       if (item.category === 'health' || item.type === 'medkit') {
-        return { border: 'border-emerald-500/50', text: 'text-emerald-300', aura: 'bg-emerald-500/25', glow: 'drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]', icon: '/assets/icons/crates/crate-medkit.png' };
+        return { border: 'border-emerald-500/50', text: 'text-emerald-300', aura: 'bg-emerald-500/25', glow: 'drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]' };
       }
       if (item.category === 'ammo' || item.type === 'ammo') {
-        return { border: 'border-amber-400/50', text: 'text-amber-300', aura: 'bg-amber-500/25', glow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]', icon: '/assets/icons/crates/crate-ammo.png' };
+        return { border: 'border-amber-400/50', text: 'text-amber-300', aura: 'bg-amber-500/25', glow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]' };
       }
       switch (item.tier) {
         case 7:
-          return { border: 'border-red-500/50', text: 'text-red-300', aura: 'bg-red-500/30', glow: 'drop-shadow-[0_0_10px_rgba(239,68,68,0.6)]', icon: '/assets/icons/weapons/weapon-rpg.png' };
+          return { border: 'border-red-500/50', text: 'text-red-300', aura: 'bg-red-500/30', glow: 'drop-shadow-[0_0_10px_rgba(239,68,68,0.6)]' };
         case 6:
-          return { border: 'border-orange-500/50', text: 'text-orange-300', aura: 'bg-orange-500/30', glow: 'drop-shadow-[0_0_10px_rgba(249,115,22,0.6)]', icon: '/assets/icons/weapons/weapon-grenade.png' };
+          return { border: 'border-orange-500/50', text: 'text-orange-300', aura: 'bg-orange-500/30', glow: 'drop-shadow-[0_0_10px_rgba(249,115,22,0.6)]' };
         case 5:
-          return { border: 'border-cyan-400/50', text: 'text-cyan-300', aura: 'bg-cyan-500/30', glow: 'drop-shadow-[0_0_10px_rgba(34,211,238,0.6)]', icon: '/assets/icons/weapons/weapon-rifle.png' };
+          return { border: 'border-cyan-400/50', text: 'text-cyan-300', aura: 'bg-cyan-500/30', glow: 'drop-shadow-[0_0_10px_rgba(34,211,238,0.6)]' };
         case 4:
-          return { border: 'border-purple-400/50', text: 'text-purple-300', aura: 'bg-purple-500/30', glow: 'drop-shadow-[0_0_8px_rgba(192,132,252,0.5)]', icon: '/assets/icons/weapons/weapon-shotgun.png' };
+          return { border: 'border-purple-400/50', text: 'text-purple-300', aura: 'bg-purple-500/30', glow: 'drop-shadow-[0_0_8px_rgba(192,132,252,0.5)]' };
         case 3:
-          return { border: 'border-blue-400/50', text: 'text-blue-300', aura: 'bg-blue-500/30', glow: 'drop-shadow-[0_0_8px_rgba(96,165,250,0.5)]', icon: '/assets/icons/weapons/weapon-pistol.png' };
+          return { border: 'border-blue-400/50', text: 'text-blue-300', aura: 'bg-blue-500/30', glow: 'drop-shadow-[0_0_8px_rgba(96,165,250,0.5)]' };
         case 2:
-          return { border: 'border-amber-400/50', text: 'text-amber-300', aura: 'bg-amber-500/30', glow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]', icon: '/assets/icons/weapons/weapon-axe.png' };
+          return { border: 'border-amber-400/50', text: 'text-amber-300', aura: 'bg-amber-500/30', glow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]' };
         default:
-          return { border: 'border-emerald-400/50', text: 'text-emerald-300', aura: 'bg-emerald-500/30', glow: 'drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]', icon: '/assets/icons/weapons/weapon-knife.png' };
+          return { border: 'border-emerald-400/50', text: 'text-emerald-300', aura: 'bg-emerald-500/30', glow: 'drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]' };
       }
     };
 
@@ -2677,7 +2679,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
             <div class="relative flex items-center justify-center">
               <div class="absolute w-10 h-10 ${style.aura} rounded-full animate-ping pointer-events-none"></div>
               <img 
-                src="${style.icon}" 
+                src="${getItemIcon(dropped.item)}" 
                 alt="${dropped.item.name}" 
                 width="32" 
                 height="32" 
@@ -2789,7 +2791,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
             <div class="relative flex items-center justify-center">
               <div class="absolute w-10 h-10 rounded-full bg-emerald-400/30 animate-ping pointer-events-none"></div>
               <img 
-                src="${wp.pet.icon}" 
+                src="${getPetIcon(wp.pet)}" 
                 alt="${wp.pet.name}" 
                 width="34" 
                 height="34" 
@@ -2917,7 +2919,6 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       }
 
       const visual = getMonsterVisualConfig(m);
-      const monsterTypeStr = m.type || 'stalker';
 
       const renderMonsterContent = (defeated: boolean) => {
         if (defeated) {
@@ -2926,7 +2927,7 @@ const GameMapComponent: React.FC<GameMapProps> = ({
               <!-- Cuerpo convaleciente con alerta pulsante de reanimación inminente -->
               <div class="monster-corpse-marker relative flex items-center justify-center pointer-events-none">
                 <img 
-                  src="${visual.icon || `/assets/icons/monsters/monster-${monsterTypeStr}.png`}" 
+                  src="${visual.icon}" 
                   alt="⚠️ HERIDO"
                   width="46" 
                   height="46" 
@@ -3128,14 +3129,14 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       const normalized = (role || 'scout').toLowerCase();
       const validRoles = ['scout', 'medic', 'tank', 'marksman'];
       const key = validRoles.includes(normalized) ? normalized : 'scout';
-      return `/assets/icons/roles/role-${key}.png`;
+      return getModeContent().icons.roles[key as PlayerRole];
     };
 
     allPlayers.forEach((p) => {
       const lat = p.lat ?? center.lat;
       const lng = p.lng ?? center.lng;
       const isMe = p.id === myPlayer.id;
-      const playerMaxHp = p.maxHp || (p.role === 'tank' ? 450 : 300);
+      const playerMaxHp = p.maxHp || getMaxHpForRole(p.role);
       const hpPercent = Math.max(0, Math.min(100, (p.hp / playerMaxHp) * 100));
       const isCriticallyWounded = isPlayerWoundedOrCritical(p);
       const isInside = !!p.insideBuildingId;
@@ -3153,10 +3154,10 @@ const GameMapComponent: React.FC<GameMapProps> = ({
       }
 
       const avatarIconSrc = isCriticallyWounded
-        ? '/assets/icons/roles/player-wounded.png'
+        ? getModeContent().icons.playerWounded
         : p.isAlive
         ? getPlayerRoleIcon(p.role)
-        : '/assets/icons/roles/player-ghost.png';
+        : getModeContent().icons.playerGhost;
 
       const chestsConquered = p.chests_opened || p.chestsOpened || 0;
       const statusLabel = isCriticallyWounded

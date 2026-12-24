@@ -5,6 +5,11 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.8.1 · El juego pasa a ser el modo «Caza del tesoro» (`src/modes/`, `modeContent.ts`):**
+  - Preparación para tener varios modos independientes. Las pantallas, reglas, textos, números y dibujos del juego están ahora en su carpeta, y el motor los pide al modo activo. No cambia nada para quien juega.
+  - `tests/modes.test.ts` impide que un modo use código o dibujos de otro y que el motor dependa de un modo.
+  - Las mascotas se pintan según su tipo, no con la ruta guardada en la partida: las partidas empezadas antes de actualizar se siguen viendo bien.
+  - Sin cambios en la base de datos.
 - **v1.8.0 · Huir solo con poca vida (`FleeButton.tsx`, `matchRules.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - HUIR se activa con menos de un cuarto de la vida máxima (menos de 75 HP, o de 113 con el tanque), contra el monstruo y en los duelos. Apagado sigue a la vista y dice cuándo se activa.
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
@@ -41,6 +46,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 - **v1.1.4 · Tests automáticos de lo esencial (`tests/`, `vitest.config.ts`, `package.json`, `tsconfig.json`):** `npm test` abre la app completa contra un Supabase simulado en memoria (con RLS básica, RPC y Realtime) y juega con reloj, GPS y azar controlados. Cubre unirse, crear y reconectar, el combate contra el monstruo, el inicio de los duelos, los cofres y ganar, incluida una partida entera de principio a fin. Los tests no fijan cómo se reparte el daño en los duelos.
 
 ### Fixed
+- **v1.8.2 · Clasificaciones (`LeaderboardModal.tsx`, `VictoryModal.tsx`, `usePlayerPersistence.ts`, `useDatabaseSync.ts`, migración `20261224211500_add_hall_of_fame`):**
+  - El Salón de la Fama enseña una fila por jugador, ordenada por victorias y después por cofres. Antes eran partidas sueltas ordenadas por daño: un nombre salía repetido y podía ir primero quien perdió. Solo cuentan las partidas de dos o más jugadores con datos guardados (vista `hall_of_fame`).
+  - En la clasificación final, los monstruos y el daño de los demás salían a 0 o incompletos, y con cofres dorados se leía «5/3». Cada móvil guarda ahora sus méritos en `players` durante la partida, así que tampoco se pierden si alguien sale antes.
+  - El vencedor anunciado va siempre primero.
 - **v1.7.0 · Combate (`CombatArena.tsx`, `useMonsterCombat.ts`, `ArenaFx.tsx`):**
   - Cada golpe de una mascota gastaba una bala del jugador.
   - Si dos mascotas golpeaban a la vez, solo contaba uno de los golpes.

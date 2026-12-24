@@ -16,7 +16,8 @@ import type {
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getRandomPointInCircle, getDistanceMeters, getBearing, getDestinationPoint } from './geoUtils';
 import { generateMapStructures } from './mapStructures';
-import { WEAPON_REGISTRY, WEAPON_TIER_CONFIG } from './combatEngine';
+import { getWeapon } from './combatEngine';
+import { getModeContent, type MonsterVisualConfig } from './modeContent';
 
 /**
  * Emite un evento broadcast inmediato al canal de la sala cuando se engendra una entidad (cajas, mascotas o botín)
@@ -109,85 +110,18 @@ export function isDroppedItemActive(item: DroppedItem | null | undefined): boole
   return !item.isCollected;
 }
 
-export interface PetConfig {
-  type: PetType;
-  name: string;
-  icon: string;
-  hp: number;
-  maxHp: number;
-  damage: number;
-  attackIntervalMs: number;
-}
-
-export const PET_CONFIGS: Record<PetType, PetConfig> = {
-  dog: {
-    type: 'dog',
-    name: 'Perro Guardián',
-    icon: '/assets/icons/pets/pet-dog.png',
-    hp: 60,
-    maxHp: 60,
-    damage: 6,
-    attackIntervalMs: 2000,
-  },
-  drone: {
-    type: 'drone',
-    name: 'Dron Táctico',
-    icon: '/assets/icons/pets/pet-drone.png',
-    hp: 45,
-    maxHp: 45,
-    damage: 10,
-    attackIntervalMs: 2500,
-  },
-  electric_mouse: {
-    type: 'electric_mouse',
-    name: 'Roedor Eléctrico',
-    icon: '/assets/icons/pets/pet-electric-mouse.png',
-    hp: 50,
-    maxHp: 50,
-    damage: 8,
-    attackIntervalMs: 1800,
-  },
-  rabbit: {
-    type: 'rabbit',
-    name: 'Conejo Veloz',
-    icon: '/assets/icons/pets/pet-rabbit.png',
-    hp: 40,
-    maxHp: 40,
-    damage: 4,
-    attackIntervalMs: 1500,
-  },
-  cat: {
-    type: 'cat',
-    name: 'Gato Callejero',
-    icon: '/assets/icons/pets/pet-cat.png',
-    hp: 45,
-    maxHp: 45,
-    damage: 7,
-    attackIntervalMs: 2000,
-  },
-  med_bot: {
-    type: 'med_bot',
-    name: 'Mini Robot Médico',
-    icon: '/assets/icons/pets/pet-medbot.png',
-    hp: 50,
-    maxHp: 50,
-    damage: 3,
-    attackIntervalMs: 3000,
-  },
-};
-
 /**
  * Crea una nueva instancia de mascota a partir de un tipo
  */
 export function createPet(type: PetType): Pet {
-  const cfg = PET_CONFIGS[type];
+  const cfg = getModeContent().pets[type];
   return {
     id: crypto.randomUUID(),
-    type: cfg.type,
+    type,
     name: cfg.name,
     icon: cfg.icon,
     hp: cfg.hp,
-    maxHp: cfg.maxHp,
+    maxHp: cfg.hp,
     damage: cfg.damage,
     attackIntervalMs: cfg.attackIntervalMs,
     isWounded: false,
@@ -260,24 +194,6 @@ export function generateSingleWildPet(
 }
 
 /**
- * Plantillas tácticas para cajas de suministros y airdrops
- */
-export const CRATE_TEMPLATES: {
-  type: CrateType;
-  weapon?: Weapon;
-  heal: number;
-  ammo: number;
-}[] = [
-  { type: 'rocket_launcher', weapon: WEAPON_REGISTRY.rocket_launcher, heal: 0, ammo: 3 },
-  { type: 'rifle', weapon: WEAPON_REGISTRY.rifle, heal: 0, ammo: 60 },
-  { type: 'shotgun', weapon: WEAPON_REGISTRY.shotgun, heal: 0, ammo: 20 },
-  { type: 'grenade', weapon: WEAPON_REGISTRY.grenade, heal: 0, ammo: 5 },
-  { type: 'medkit', weapon: undefined, heal: 100, ammo: 0 },
-  { type: 'ammo', weapon: undefined, heal: 0, ammo: 90 },
-  { type: 'melee', weapon: WEAPON_REGISTRY.axe, heal: 0, ammo: 15 },
-];
-
-/**
  * Crea una nueva caja de suministros airdrop que desciende con paracaídas
  */
 export function createAirdropCrate(
@@ -286,9 +202,10 @@ export function createAirdropCrate(
   forcedType?: CrateType
 ): SupplyCrate {
   const dropPoint = getRandomPointInCircle(center, playAreaRadius * 0.75);
+  const templates = getModeContent().crateTemplates;
   const template = forcedType
-    ? CRATE_TEMPLATES.find((t) => t.type === forcedType) || CRATE_TEMPLATES[0]
-    : CRATE_TEMPLATES[Math.floor(Math.random() * CRATE_TEMPLATES.length)];
+    ? templates.find((t) => t.type === forcedType) || templates[0]
+    : templates[Math.floor(Math.random() * templates.length)];
 
   return {
     id: `crate_${crypto.randomUUID()}`,
@@ -300,7 +217,7 @@ export function createAirdropCrate(
     radius: 40,
     droppedAt: Date.now(),
     crateType: template.type,
-    weaponReward: template.weapon,
+    weaponReward: template.weapon && getWeapon(template.weapon),
     healReward: template.heal,
     ammoReward: template.ammo,
     isAirdrop: true,
@@ -315,9 +232,10 @@ export function generateInitialCrates(
   playAreaRadius: number,
   count: number = 3
 ): SupplyCrate[] {
+  const templates = getModeContent().crateTemplates;
   const crates: SupplyCrate[] = [];
   for (let i = 0; i < count; i++) {
-    const template = CRATE_TEMPLATES[i % CRATE_TEMPLATES.length];
+    const template = templates[i % templates.length];
     const dropPoint = getRandomPointInCircle(center, playAreaRadius * 0.75);
     crates.push({
       id: `crate_${crypto.randomUUID()}`,
@@ -329,7 +247,7 @@ export function generateInitialCrates(
       radius: 40,
       droppedAt: Date.now() - 15000, // Marcadas como ya aterrizadas para no animar el lote inicial
       crateType: template.type,
-      weaponReward: template.weapon,
+      weaponReward: template.weapon && getWeapon(template.weapon),
       healReward: template.heal,
       ammoReward: template.ammo,
       isAirdrop: false,
@@ -338,193 +256,13 @@ export function generateInitialCrates(
   return crates;
 }
 
-/**
- * Configuraciones de monstruos para cada fase secuencial de cofres
- */
-export interface SequentialMonsterConfig {
-  id: string;
-  name: string;
-  type: string;
-  maxHp: number;
-  speedMps: number;
-}
-
-export const SEQUENTIAL_MONSTER_CONFIGS: SequentialMonsterConfig[] = [
-  {
-    id: 'monster_1',
-    name: 'Rastreador Sombrío',
-    type: 'stalker',
-    maxHp: 1200,
-    speedMps: 2.8,
-  },
-  {
-    id: 'monster_2',
-    name: 'Devorador Alfa',
-    type: 'alpha',
-    maxHp: 1400,
-    speedMps: 3.2,
-  },
-  {
-    id: 'monster_3',
-    name: 'Coloso de Sombra',
-    type: 'colossus',
-    maxHp: 1600,
-    speedMps: 3.6,
-  },
-];
-
-export interface MonsterVisualConfig {
-  /** Color de sus efectos, como «r,g,b». */
-  fxRgb: string;
-  type: 'stalker' | 'alpha' | 'colossus';
-  defaultName: string;
-  label: string;
-  icon: string;
-  borderColor: string;
-  glowColor: string;
-  badgeBg: string;
-  pingBg: string;
-  coreBg: string;
-  hpBarColor: string;
-  hpBorderColor: string;
-  scaleClass: string;
-  threatLabel: string;
-  threatBadgeBg: string;
-  arenaHeaderBadgeBg: string;
-  cardBorder: string;
-  cardHitBorder: string;
-  cardGlow: string;
-  cardHitGlow: string;
-  cardBgGradient: string;
-  cardHeaderBg: string;
-  cardHeaderBorder: string;
-  cardBadgeBg: string;
-  avatarBg: string;
-  avatarBorder: string;
-  avatarRadialGlow: string;
-  eyeColor: string;
-  hpBarGradient: string;
-  hpBarCriticalGradient: string;
-  accentTextColor: string;
-}
-
-/**
- * Obtiene la configuración visual, temática y cromática de cada monstruo secuencial
- */
+/** Aspecto de un monstruo en el modo activo, por su tipo o su id. */
 export const getMonsterVisualConfig = (monster?: Monster | null): MonsterVisualConfig => {
+  const { monsters } = getModeContent();
   const key = monster?.type || monster?.id || '';
-
-  if (key === 'monster_1' || key === 'stalker') {
-    return {
-      type: 'stalker',
-      fxRgb: '239,68,68',
-      defaultName: 'Rastreador Sombrío',
-      label: 'RASTREADOR SOMBRÍO',
-      icon: '/assets/icons/monsters/monster-stalker.png',
-      borderColor: 'border-red-500',
-      glowColor: 'shadow-[0_0_15px_rgba(239,68,68,0.7)]',
-      badgeBg: 'bg-red-950/80 text-red-300',
-      pingBg: 'bg-red-600/30',
-      coreBg: 'bg-red-950',
-      hpBarColor: 'bg-red-500',
-      hpBorderColor: 'border-red-500/40',
-      scaleClass: '',
-      threatLabel: 'AMENAZA: ACECHADOR',
-      threatBadgeBg: 'bg-red-950/80 text-red-300 border-red-500/60',
-      arenaHeaderBadgeBg: 'bg-red-950/80 border-red-500/60 text-red-200',
-      cardBorder: 'border-red-500/60 hover:border-red-400',
-      cardHitBorder: 'border-red-400',
-      cardGlow: 'shadow-[0_0_30px_rgba(220,38,38,0.3)]',
-      cardHitGlow: 'shadow-[0_0_40px_rgba(239,68,68,0.7)]',
-      cardBgGradient: 'from-slate-900 via-slate-900/90 to-red-950/80',
-      cardHeaderBg: 'bg-black/60',
-      cardHeaderBorder: 'border-red-500/30',
-      cardBadgeBg: 'bg-red-900/60 text-red-300 border-red-700/50',
-      avatarBg: 'bg-red-950/60',
-      avatarBorder: 'border-red-500/50',
-      avatarRadialGlow: 'bg-[radial-gradient(circle_at_center,rgba(239,68,68,0.25)_0%,transparent_70%)]',
-      eyeColor: 'bg-red-400 shadow-[0_0_8px_#f87171]',
-      hpBarGradient: 'from-red-700 to-red-500',
-      hpBarCriticalGradient: 'from-red-600 to-orange-500',
-      accentTextColor: 'text-red-400',
-    };
-  }
-
-  if (key === 'monster_2' || key === 'alpha') {
-    return {
-      type: 'alpha',
-      fxRgb: '168,85,247',
-      defaultName: 'Devorador Alfa',
-      label: 'DEVORADOR ALFA',
-      icon: '/assets/icons/monsters/monster-alpha.png',
-      borderColor: 'border-purple-500',
-      glowColor: 'shadow-[0_0_15px_rgba(168,85,247,0.7)]',
-      badgeBg: 'bg-purple-950/80 text-purple-300',
-      pingBg: 'bg-purple-600/30',
-      coreBg: 'bg-purple-950',
-      hpBarColor: 'bg-purple-500',
-      hpBorderColor: 'border-purple-500/40',
-      scaleClass: '',
-      threatLabel: 'AMENAZA: ALFA',
-      threatBadgeBg: 'bg-purple-950/80 text-purple-300 border-purple-500/60',
-      arenaHeaderBadgeBg: 'bg-purple-950/80 border-purple-500/60 text-purple-200',
-      cardBorder: 'border-purple-500/60 hover:border-purple-400',
-      cardHitBorder: 'border-purple-400',
-      cardGlow: 'shadow-[0_0_30px_rgba(168,85,247,0.3)]',
-      cardHitGlow: 'shadow-[0_0_40px_rgba(168,85,247,0.7)]',
-      cardBgGradient: 'from-slate-900 via-slate-900/90 to-purple-950/80',
-      cardHeaderBg: 'bg-black/60',
-      cardHeaderBorder: 'border-purple-500/30',
-      cardBadgeBg: 'bg-purple-900/60 text-purple-300 border-purple-700/50',
-      avatarBg: 'bg-purple-950/60',
-      avatarBorder: 'border-purple-500/50',
-      avatarRadialGlow: 'bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.25)_0%,transparent_70%)]',
-      eyeColor: 'bg-purple-400 shadow-[0_0_8px_#c084fc]',
-      hpBarGradient: 'from-purple-700 to-purple-500',
-      hpBarCriticalGradient: 'from-purple-600 to-pink-500',
-      accentTextColor: 'text-purple-400',
-    };
-  }
-
-  // monster_3, colossus o por defecto
-  return {
-    type: 'colossus',
-    fxRgb: '245,158,11',
-    defaultName: 'Coloso de Sombra',
-    label: 'COLOSO DE SOMBRA',
-    icon: '/assets/icons/monsters/monster-colossus.png',
-    borderColor: 'border-amber-500',
-    glowColor: 'shadow-[0_0_20px_rgba(245,158,11,0.8)]',
-    badgeBg: 'bg-amber-950/80 text-amber-300',
-    pingBg: 'bg-amber-600/30',
-    coreBg: 'bg-amber-950',
-    hpBarColor: 'bg-amber-500',
-    hpBorderColor: 'border-amber-500/40',
-    scaleClass: 'scale-110',
-    threatLabel: 'AMENAZA: TITÁN APEX',
-    threatBadgeBg: 'bg-amber-950/80 text-amber-300 border-amber-500/60',
-    arenaHeaderBadgeBg: 'bg-amber-950/80 border-amber-500/60 text-amber-200',
-    cardBorder: 'border-amber-500/60 hover:border-amber-400',
-    cardHitBorder: 'border-amber-400',
-    cardGlow: 'shadow-[0_0_30px_rgba(245,158,11,0.35)]',
-    cardHitGlow: 'shadow-[0_0_40px_rgba(245,158,11,0.8)]',
-    cardBgGradient: 'from-slate-900 via-slate-900/90 to-amber-950/80',
-    cardHeaderBg: 'bg-black/60',
-    cardHeaderBorder: 'border-amber-500/30',
-    cardBadgeBg: 'bg-amber-900/60 text-amber-300 border-amber-700/50',
-    avatarBg: 'bg-amber-950/60',
-    avatarBorder: 'border-amber-500/50',
-    avatarRadialGlow: 'bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.25)_0%,transparent_70%)]',
-    eyeColor: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
-    hpBarGradient: 'from-amber-700 to-amber-500',
-    hpBarCriticalGradient: 'from-amber-600 to-orange-500',
-    accentTextColor: 'text-amber-400',
-  };
+  return (monsters.find((m) => m.id === key || m.visual.type === key) ?? monsters[monsters.length - 1]).visual;
 };
 
-/**
- * Genera el monstruo asociado a un cofre secuencial (1, 2 o 3)
- */
 /**
  * Genera coordenadas de custodia para monstruos ancladas alrededor del cofre del tesoro (15m a 35m)
  */
@@ -550,8 +288,8 @@ export function createSequentialMonster(
   center: Coordinates,
   playAreaRadius: number
 ): Monster {
-  const safeIndex = Math.min(Math.max(chestIndex - 1, 0), SEQUENTIAL_MONSTER_CONFIGS.length - 1);
-  const config = SEQUENTIAL_MONSTER_CONFIGS[safeIndex];
+  const { monsters } = getModeContent();
+  const config = monsters[Math.min(Math.max(chestIndex - 1, 0), monsters.length - 1)];
   // Anclado obligatoriamente en el tesoro o en un radio de custodia de 15 a 35 metros alrededor de sus coordenadas
   const offsetMeters = 15 + Math.random() * 20;
   const spawnPoint = spawnNearTreasure(center.lat, center.lng, offsetMeters);
@@ -559,7 +297,7 @@ export function createSequentialMonster(
   return {
     id: config.id,
     name: config.name,
-    type: config.type,
+    type: config.visual.type,
     lat: spawnPoint.lat,
     lng: spawnPoint.lng,
     hp: config.maxHp,
@@ -606,7 +344,7 @@ export function generateMonsterLootDrop(
   };
   const phasePool = weaponPoolByPhase[chestPhase] || ['rifle', 'shotgun', 'grenade'];
   const chosenWeaponType = phasePool[Math.floor(Math.random() * phasePool.length)];
-  const weaponTemplate = WEAPON_TIER_CONFIG[chosenWeaponType] || WEAPON_TIER_CONFIG.rifle;
+  const weaponTemplate = getModeContent().weapons[chosenWeaponType];
 
   const weaponItem: InventoryItem = {
     ...weaponTemplate,

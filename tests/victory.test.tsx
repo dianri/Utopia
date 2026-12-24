@@ -167,4 +167,30 @@ describe('ganar la partida', () => {
     expect(isVisible('¡VICTORIA ABSOLUTA!')).toBe(false);
     expect(game).toMatchObject({ status: 'victory', winner: RIVAL });
   });
+
+  it('la clasificación final enseña los méritos de los demás, no solo los propios', async () => {
+    await enterRunningGame({ rival: true });
+    const rival = server.tables.players.find((p) => p.nickname === RIVAL)!;
+    // Lo que guarda el móvil del rival mientras juega; dos cofres vienen de uno dorado
+    server.patchRow('players', rival, { chests_opened: 5, monster_kills: 7, damage_dealt: 5926 });
+    await advance(500);
+
+    server.receive('game_victory', { winnerTeam: true, unlockedBy: RIVAL });
+    await advance(500);
+
+    expect(isVisible('5926 de daño')).toBe(true);
+    expect(isVisible('7')).toBe(true);
+    expect(isVisible('5/3')).toBe(false);
+  });
+
+  it('el daño y las bajas propias se guardan durante la partida', async () => {
+    await enterRunningGame({ role: 'marksman' });
+
+    await killMonster('monster_1');
+    await advance(2500);
+
+    const mine = server.tables.players.find((p) => p.nickname === ME)!;
+    expect(mine.monster_kills).toBe(1);
+    expect(mine.damage_dealt).toBeGreaterThan(0);
+  });
 });

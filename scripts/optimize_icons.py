@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 scripts/optimize_icons.py
-Reduce los iconos de public/assets/icons a 256x256 con paleta de 256 colores (PNG con alfa).
+Reduce los iconos comunes (public/assets/icons) y los de cada modo (public/assets/modes/<modo>) a 256x256 con paleta de 256 colores (PNG con alfa).
 En pantalla se muestran como mucho a 80 px, así que 256 px cubre pantallas de densidad 3x.
 Se puede ejecutar varias veces: los iconos ya optimizados se omiten.
 """
@@ -11,7 +11,10 @@ import os
 from PIL import Image
 
 ICON_SIZE = 256
-ICONS_DIR = os.path.join("public", "assets", "icons")
+ICON_PATTERNS = [
+    os.path.join("public", "assets", "icons", "*", "*.png"),
+    os.path.join("public", "assets", "modes", "*", "*", "*.png"),
+]
 
 
 def save_optimized(img, dest_file):
@@ -21,7 +24,7 @@ def save_optimized(img, dest_file):
 
 
 def main():
-    files = sorted(glob.glob(os.path.join(ICONS_DIR, "*", "*.png")))
+    files = sorted(path for pattern in ICON_PATTERNS for path in glob.glob(pattern))
     before = sum(os.path.getsize(f) for f in files)
     for path in files:
         with Image.open(path) as img:

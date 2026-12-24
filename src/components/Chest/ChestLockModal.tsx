@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { soundEffects } from '../../services/soundEffects';
 import { KeyRound, ShieldAlert, CheckCircle2, Lock, Unlock, RotateCw, AlertTriangle, X } from 'lucide-react';
+import { getModeContent } from '../../services/modeContent';
 
 interface ChestLockModalProps {
   isOpen: boolean;
@@ -332,7 +333,7 @@ export const ChestLockModal: React.FC<ChestLockModalProps> = ({
         <div className="p-2.5 sm:p-3 bg-gradient-to-r from-amber-950/70 via-slate-900 to-amber-950/70 border-b border-amber-500/40 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/20 border border-amber-400/60 flex items-center justify-center p-1 text-amber-400 shrink-0">
-              <img src="/assets/icons/chests/chest-key-chip.png" alt="Key Chip" className="w-5 h-5 object-contain" />
+              <img src={getModeContent().icons.chestKeyChip} alt="Key Chip" className="w-5 h-5 object-contain" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-mono font-black text-xs sm:text-sm text-white uppercase tracking-wider truncate">
@@ -520,7 +521,7 @@ export const ChestLockModal: React.FC<ChestLockModalProps> = ({
                       : 'border-slate-700 bg-slate-950 text-slate-500'
                   }`}
                 >
-                  <img src="/assets/icons/crates/crate-dial.png" alt="Dial" className={`w-12 h-12 object-contain ${isInSweetSpot ? 'animate-spin' : ''}`} />
+                  <img src={getModeContent().icons.chestDial} alt="Dial" className={`w-12 h-12 object-contain ${isInSweetSpot ? 'animate-spin' : ''}`} />
                 </div>
 
                 <div className="w-full flex flex-col gap-1 px-2">

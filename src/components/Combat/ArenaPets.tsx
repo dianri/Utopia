@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Pet, PetType } from '../../types/game';
-import { isPetActive } from '../../services/petPowers';
+import { isPetActive, getPetIcon } from '../../services/petPowers';
 import { centerWithin, prefersReducedMotion, type ArenaFxHandle, type FxPoint } from './ArenaFx';
 
 type LabelTone = 'hit' | 'hurt' | 'power' | 'heal';
@@ -37,7 +37,6 @@ const MELEE: PetType[] = ['dog', 'cat', 'rabbit'];
 /** Momento de la embestida en que la mascota llega al enemigo. */
 const IMPACT_MS = 170;
 
-const iconOf = (pet: Pet) => (pet.icon ? pet.icon.replace(/^\/+/, '/') : '/assets/icons/pets/pet-dog.png');
 
 /** Mascotas en la zona de tiro. No reciben toques, para no tapar el blanco. */
 export const ArenaPets = forwardRef<ArenaPetsHandle, ArenaPetsProps>(
@@ -92,7 +91,7 @@ export const ArenaPets = forwardRef<ArenaPetsHandle, ArenaPetsProps>(
         strike: (petId, damage) => {
           const pet = petsRef.current.find((p) => p.id === petId);
           const to = enemyPoint();
-          const icon = pet && iconOf(pet);
+          const icon = pet && getPetIcon(pet);
           if (!pet) {
             say(`-${damage}`, isRival ? 'hurt' : 'hit', to);
             return;
@@ -152,7 +151,7 @@ export const ArenaPets = forwardRef<ArenaPetsHandle, ArenaPetsProps>(
               >
                 <div className={`w-full h-full ${isActive ? 'arena-idle' : 'arena-pet-down'}`} style={{ animationDelay: `${index * -0.6}s` }}>
                   <img
-                    src={iconOf(pet)}
+                    src={getPetIcon(pet)}
                     alt={pet.name}
                     className="w-full h-full object-contain select-none"
                     draggable={false}

@@ -7,8 +7,8 @@ import {
   getEventAt,
   getGoldenChestLocation,
   getHuntedPlayer,
-} from '../src/services/gameEvents';
-import type { GameEvent, GameEventType } from '../src/services/gameEvents';
+} from '../src/modes/treasure-hunt/services/gameEvents';
+import type { GameEvent, GameEventType } from '../src/modes/treasure-hunt/services/gameEvents';
 import type { Player } from '../src/types/game';
 import { map } from './support/device';
 import { server } from './support/fakeSupabase';

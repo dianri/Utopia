@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GhostPing } from '../../types/game';
+import { getModeContent } from '../../services/modeContent';
 
 interface GhostBannerProps {
   reviveProgressSeconds: number;
@@ -30,7 +31,7 @@ export const GhostBanner: React.FC<GhostBannerProps> = ({
     <div className="w-full bg-hud-dark/95 border-2 border-red-500/80 p-3 rounded-2xl shadow-2xl backdrop-blur-md pointer-events-auto">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-red-500/20 border border-red-400 flex items-center justify-center p-1">
-          <img src="/assets/icons/roles/player-ghost.png" alt="Modo Fantasma" className="w-8 h-8 object-contain" />
+          <img src={getModeContent().icons.playerGhost} alt="Modo Fantasma" className="w-8 h-8 object-contain" />
         </div>
         <div className="flex-1">
           <span className="block text-xs font-mono font-black text-red-400 uppercase tracking-wider">
