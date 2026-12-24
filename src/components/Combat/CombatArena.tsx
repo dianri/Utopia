@@ -12,10 +12,12 @@ import {
 } from '../../services/petPowers';
 import { soundEffects } from '../../services/soundEffects';
 import { useEnemyEvasion } from '../../hooks/useEnemyEvasion';
+import { canFleeWithHp } from '../../services/matchRules';
+import { FleeButton } from './FleeButton';
 import { ArenaBackdrop } from './ArenaBackdrop';
 import { ArenaPets, type ArenaPetsHandle } from './ArenaPets';
 import { ArenaFx, centerWithin, getStrikeSound, type ArenaFxHandle } from './ArenaFx';
-import { ShieldAlert, Crosshair, Zap, Flame, Target, Footprints, Shield, Skull, Swords, AlertTriangle, Heart } from 'lucide-react';
+import { ShieldAlert, Crosshair, Zap, Flame, Target, Shield, Skull, Swords, AlertTriangle, Heart } from 'lucide-react';
 
 interface CombatArenaProps {
   isOpen: boolean;
@@ -807,14 +809,7 @@ export const CombatArena: React.FC<CombatArenaProps> = ({
 
       {/* 3. HUIR: siempre a la vista, aunque el resto no quepa */}
       <div className="arena-flee z-30">
-        <button
-          type="button"
-          onClick={onFlee}
-          className="w-full py-3 px-4 rounded-xl font-mono font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-amber-300 border-2 border-amber-500/60 shadow-lg shadow-amber-950/40 transition-all active:scale-95"
-        >
-          <Footprints className="w-4 h-4 text-amber-400" />
-          <span>HUIR (5s SPRINT)</span>
-        </button>
+        <FleeButton maxHp={myMaxHp} canFlee={canFleeWithHp(myPlayer.hp, myMaxHp)} onFlee={onFlee} />
       </div>
     </div>
   );

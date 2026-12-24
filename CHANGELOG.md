@@ -4,6 +4,11 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
+### Changed
+- **v1.8.0 · Huir solo con poca vida (`FleeButton.tsx`, `matchRules.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
+  - HUIR se activa con menos de un cuarto de la vida máxima (menos de 75 HP, o de 113 con el tanque), contra el monstruo y en los duelos. Apagado sigue a la vista y dice cuándo se activa.
+  - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
+
 ### Added
 - **v1.7.0 · Mascotas que se ven y con poder propio (`petPowers.ts`, `usePetPowers.ts`, `ArenaPets.tsx`, `usePetCueEffects.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - En la arena salen junto al enemigo, atacan, se ponen delante cuando reciben un golpe por su dueño y caen al quedarse sin vida. En los duelos también se ven las del rival. Sustituye a los avisos pequeños de la esquina.
