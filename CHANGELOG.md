@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.15.0 · Lista de quién juega y por dónde va, en el modo en desarrollo (`Players.tsx`):** migración `add_story_players` (en `public`, `add_story_players_public`).
 - **v1.14.0 · El botón de atrás del móvil también funciona en «Caza del tesoro»:** cierra la ventana abierta y, en la sala de espera o en plena partida, pregunta antes de salir.
 - **v1.13.1 · El botón de atrás del móvil vuelve a la pantalla anterior en vez de cerrar la app (`useBackButton.ts`):** de momento solo en el modo en desarrollo.
 - **v1.13.0 · En el viaje en coche, las compras se ven entrar en el maletero y quien conduce responde (`Ride.tsx`, `Shopping.tsx`):** hay paradas que hace aunque se le diga la frase.
