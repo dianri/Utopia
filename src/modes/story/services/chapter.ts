@@ -81,6 +81,12 @@ interface StepBase {
   night?: boolean;
 }
 
+/** Se contesta con un número. */
+export interface Question {
+  text: string;
+  number: number;
+}
+
 /** Lo común a los minijuegos de reto: qué se dice al empezar, al ganar y al perder. */
 interface Contest {
   title: string;
@@ -163,19 +169,23 @@ export type Step = StepBase &
         won: string;
       }
     | (Contest & {
-        /** Robar colas de zorro por la espalda sin que te quiten las tuyas. */
+        /** Robar colas de zorro por la espalda, midiendo el aliento, hasta quedarse con todas. */
         type: 'tails';
         rivals: string[];
-        /** Lo que se oye al robar una y al perderla. */
+        /** Los que llevan otra cola escondida. */
+        cheats: string[];
+        /** Lo que se oye al robar una, al perderla y cuando a alguien le queda otra. */
         stole: string[];
+        spare: string[];
         robbed: string[];
       })
     | (Contest & {
-        /** Pasarse en corro un globo que se infla hasta reventar. */
+        /** Pasarse en corro un globo que se infla hasta reventar: se suelta acertando un número. */
         type: 'potato';
         ring: string[];
-        /** Los del corro que lo devuelven enseguida. */
+        /** Los del corro que copian: aciertan enseguida. */
         cheats: string[];
+        questions: Question[];
         /** Lo que dicen al reventarle a alguien del corro y a quien juega. */
         popped: string[];
         soaked: string[];
