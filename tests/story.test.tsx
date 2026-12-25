@@ -249,23 +249,28 @@ describe('capítulos', () => {
     expect(missionStart(CONTENT, 'Tres')).toEqual({ step: 5, at: [280, 280] });
   });
 
-  it('tocar la flecha lleva andando hasta el objetivo, y si huye lo sigue', async () => {
-    const steps = [CONTENT.steps[2], { ...CONTENT.steps[5], start: [280, 280] as [number, number] }] as ChapterContent['steps'];
-    server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps } }];
+  it('tocar la flecha acerca hasta ver el objetivo, pero el último tramo es de quien juega', async () => {
+    server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps: [CONTENT.steps[2]] } }];
     await openStory();
     await click('Empezar');
     const arrow = () => document.querySelector<HTMLElement>('.story-arrow')!;
-    await waitUntil('la flecha', () => !arrow().hidden);
-    fireEvent.click(arrow());
-    await waitUntil('la primera persona', () => isVisible('Hola'), 20_000);
+    const approach = async (text: string) => {
+      await waitUntil('la flecha', () => !arrow().hidden);
+      fireEvent.click(arrow());
+      await waitUntil('el objetivo a la vista', () => arrow().hidden, 60_000);
+      await advance(8_000);
+      expect(isVisible(text)).toBe(false);
+    };
+    const finish = async (text: string) => {
+      fireEvent.click(document.querySelector('button.story-actor')!);
+      await waitUntil(text, () => isVisible(text), 20_000);
+    };
+    await approach('Hola');
+    await finish('Hola');
     await click('Buena');
     await click('Seguir');
-    await waitUntil('la flecha', () => !arrow().hidden);
-    fireEvent.click(arrow());
-    await waitUntil('el sitio', () => isVisible('Has llegado'), 20_000);
-    await click('Seguir');
-    fireEvent.click(arrow());
-    await waitUntil('quien huye', () => isVisible('Excusa'), 60_000);
+    await approach('Has llegado');
+    await finish('Has llegado');
   });
 
   it('una conversación puede acabar en una pregunta que hay que acertar', async () => {

@@ -21,6 +21,8 @@ const WARNING_GAP = 80;
 const FLEE_RADIUS = 420;
 /** Cada cuántos segundos se corrige el camino hacia alguien que se mueve. */
 const FOLLOW_SECONDS = 0.5;
+/** La flecha deja de llevar cuando el objetivo ya se ve: a esta parte del camino entre quien juega y el borde. */
+const IN_SIGHT = 0.85;
 
 export interface Actor {
   id: string;
@@ -85,7 +87,7 @@ function walk(walker: Walker, meters: number) {
   }
 }
 
-/** Mapa dibujado del pueblo. Se anda tocando una calle, a un personaje o la flecha que lleva hasta él. */
+/** Mapa dibujado del pueblo. Se anda tocando una calle, a un personaje o la flecha que acerca hasta que se ve. */
 export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, isBusy = false, onReach, warp }) => {
   const paused = useContext(FrozenContext) || isPaused;
   const streets = useMemo(() => buildStreets(town.roads), [town]);
@@ -100,8 +102,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const snap = (point: Point) => streets.nodes[nearestNode(streets, point)];
   const playerRef = useRef<Walker>({ at: snap(start), path: [], leg: 0, dash: false });
   const walkersRef = useRef(new Map<string, Walker>());
-  /** Quien huye y se está siguiendo, y lo que falta para corregir el camino. */
-  const followRef = useRef<{ id: string; until: number } | null>(null);
+  /** Objetivo al que está acercando la flecha, y lo que falta para corregir el camino si se mueve. */
+  const approachRef = useRef<{ id: string; until: number } | null>(null);
   /** Alcanzados que aún no se han dejado atrás: no vuelven a avisar. */
   const touchedRef = useRef(new Set<string>());
   const latest = useRef({ actors, paused, isBusy, night, onReach });
@@ -110,13 +112,13 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const goTo = (target: Point) => {
     const player = playerRef.current;
     setHasWalked(true);
-    followRef.current = null;
+    approachRef.current = null;
     player.path = findPath(streets, nearestNode(streets, player.at), nearestNode(streets, target));
   };
 
   useEffect(() => {
     if (!warp) return;
-    followRef.current = null;
+    approachRef.current = null;
     playerRef.current.at = streets.nodes[nearestNode(streets, warp.to)];
     playerRef.current.path = [];
   }, [warp, streets]);
@@ -125,7 +127,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   useEffect(() => {
     if (!paused) return;
     playerRef.current.path = [];
-    followRef.current = null;
+    approachRef.current = null;
     return () => {
       for (const walker of walkersRef.current.values()) {
         walker.dash = true;
@@ -193,10 +195,10 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       last = now;
       const { actors, paused, isBusy, night, onReach } = latest.current;
       const player = playerRef.current;
-      const follow = followRef.current;
-      if (follow && !paused && (follow.until -= seconds) <= 0) {
-        follow.until = FOLLOW_SECONDS;
-        const target = walkersRef.current.get(follow.id)?.at;
+      const approach = approachRef.current;
+      if (approach && !paused && (approach.until -= seconds) <= 0) {
+        approach.until = FOLLOW_SECONDS;
+        const target = walkersRef.current.get(approach.id)?.at;
         // Desde la esquina a la que ya va: volver a la más cercana sería dar marcha atrás
         if (target) player.path = findPath(streets, nearestNode(streets, player.path[0] ?? player.at), nearestNode(streets, target));
       }
@@ -231,6 +233,11 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
           const dy = (walker.at[1] - player.at[1]) * SCALE;
           const fit = Math.min((width / 2 - 34) / Math.abs(dx || 1), (height / 2 - 120) / Math.abs(dy || 1));
           arrow.hidden = fit >= 1;
+          // El último tramo es de quien juega
+          if (approachRef.current?.id === actor.id && fit * IN_SIGHT >= 1) {
+            player.path = [];
+            approachRef.current = null;
+          }
           arrow.style.transform = `translate(${width / 2 + dx * fit}px, ${height / 2 + dy * fit}px) rotate(${Math.atan2(dy, dx)}rad)`;
         }
 
@@ -244,7 +251,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         else if (!paused && !touchedRef.current.has(actor.id)) {
           touchedRef.current.add(actor.id);
           player.path = [];
-          followRef.current = null;
+          approachRef.current = null;
           onReach(actor.id, player.at);
           break;
         }
@@ -283,7 +290,11 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     if (paused || isBusy) return;
     if (actor.onlyWhenStopped) touchedRef.current.delete(actor.id);
     goTo(walkersRef.current.get(actor.id)?.at ?? actor.at);
-    if (actor.moves === 'flee') followRef.current = { id: actor.id, until: FOLLOW_SECONDS };
+  };
+  const approachActor = (actor: Actor) => {
+    if (paused || isBusy) return;
+    goToActor(actor);
+    approachRef.current = { id: actor.id, until: FOLLOW_SECONDS };
   };
   const keepRef = (refs: React.RefObject<Map<string, HTMLElement>>, id: string) => (element: HTMLElement | null) => {
     if (element) refs.current!.set(id, element);
@@ -324,18 +335,18 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             ref={keepRef(arrowRefs, actor.id)}
             type="button"
             className="story-arrow"
-            // El personaje ya es un botón que hace lo mismo
+            // El personaje ya es un botón que lleva hasta él
             aria-hidden="true"
             tabIndex={-1}
             hidden
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => goToActor(actor)}
+            onClick={() => approachActor(actor)}
           />
         ))}
       {!hasWalked && !paused && (
         <p className="story-hint">
           Toca una calle para andar
-          <br />o una flecha roja para ir directo
+          <br />o una flecha roja para acercarte
         </p>
       )}
       <small className="story-credit">{town.credit}</small>
