@@ -249,6 +249,25 @@ describe('capítulos', () => {
     expect(missionStart(CONTENT, 'Tres')).toEqual({ step: 5, at: [280, 280] });
   });
 
+  it('tocar la flecha lleva andando hasta el objetivo, y si huye lo sigue', async () => {
+    const steps = [CONTENT.steps[2], { ...CONTENT.steps[5], start: [280, 280] as [number, number] }] as ChapterContent['steps'];
+    server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps } }];
+    await openStory();
+    await click('Empezar');
+    const arrow = () => document.querySelector<HTMLElement>('.story-arrow')!;
+    await waitUntil('la flecha', () => !arrow().hidden);
+    fireEvent.click(arrow());
+    await waitUntil('la primera persona', () => isVisible('Hola'), 20_000);
+    await click('Buena');
+    await click('Seguir');
+    await waitUntil('la flecha', () => !arrow().hidden);
+    fireEvent.click(arrow());
+    await waitUntil('el sitio', () => isVisible('Has llegado'), 20_000);
+    await click('Seguir');
+    fireEvent.click(arrow());
+    await waitUntil('quien huye', () => isVisible('Excusa'), 60_000);
+  });
+
   it('una conversación puede acabar en una pregunta que hay que acertar', async () => {
     const talk = {
       type: 'talk' as const, mission: 'Uno', night: true, lines: [{ who: 'ana', text: '¿Quién ha sido?' }],

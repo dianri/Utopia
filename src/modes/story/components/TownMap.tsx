@@ -19,6 +19,8 @@ const AMBUSH_SECONDS = 2.8;
 const WARNING_GAP = 80;
 /** Metros alrededor de su salida por los que escapa quien huye. */
 const FLEE_RADIUS = 420;
+/** Cada cuántos segundos se corrige el camino hacia alguien que se mueve. */
+const FOLLOW_SECONDS = 0.5;
 
 export interface Actor {
   id: string;
@@ -83,7 +85,7 @@ function walk(walker: Walker, meters: number) {
   }
 }
 
-/** Mapa dibujado del pueblo. Se anda tocando una calle o a un personaje. */
+/** Mapa dibujado del pueblo. Se anda tocando una calle, a un personaje o la flecha que lleva hasta él. */
 export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, isBusy = false, onReach, warp }) => {
   const paused = useContext(FrozenContext) || isPaused;
   const streets = useMemo(() => buildStreets(town.roads), [town]);
@@ -98,6 +100,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const snap = (point: Point) => streets.nodes[nearestNode(streets, point)];
   const playerRef = useRef<Walker>({ at: snap(start), path: [], leg: 0, dash: false });
   const walkersRef = useRef(new Map<string, Walker>());
+  /** Quien huye y se está siguiendo, y lo que falta para corregir el camino. */
+  const followRef = useRef<{ id: string; until: number } | null>(null);
   /** Alcanzados que aún no se han dejado atrás: no vuelven a avisar. */
   const touchedRef = useRef(new Set<string>());
   const latest = useRef({ actors, paused, isBusy, night, onReach });
@@ -106,11 +110,13 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const goTo = (target: Point) => {
     const player = playerRef.current;
     setHasWalked(true);
+    followRef.current = null;
     player.path = findPath(streets, nearestNode(streets, player.at), nearestNode(streets, target));
   };
 
   useEffect(() => {
     if (!warp) return;
+    followRef.current = null;
     playerRef.current.at = streets.nodes[nearestNode(streets, warp.to)];
     playerRef.current.path = [];
   }, [warp, streets]);
@@ -119,6 +125,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   useEffect(() => {
     if (!paused) return;
     playerRef.current.path = [];
+    followRef.current = null;
     return () => {
       for (const walker of walkersRef.current.values()) {
         walker.dash = true;
@@ -186,6 +193,13 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       last = now;
       const { actors, paused, isBusy, night, onReach } = latest.current;
       const player = playerRef.current;
+      const follow = followRef.current;
+      if (follow && !paused && (follow.until -= seconds) <= 0) {
+        follow.until = FOLLOW_SECONDS;
+        const target = walkersRef.current.get(follow.id)?.at;
+        // Desde la esquina a la que ya va: volver a la más cercana sería dar marcha atrás
+        if (target) player.path = findPath(streets, nearestNode(streets, player.path[0] ?? player.at), nearestNode(streets, target));
+      }
       if (!paused) walk(player, WALK_SPEED * seconds);
 
       const width = boxRef.current?.clientWidth || 390;
@@ -230,6 +244,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         else if (!paused && !touchedRef.current.has(actor.id)) {
           touchedRef.current.add(actor.id);
           player.path = [];
+          followRef.current = null;
           onReach(actor.id, player.at);
           break;
         }
@@ -268,6 +283,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     if (paused || isBusy) return;
     if (actor.onlyWhenStopped) touchedRef.current.delete(actor.id);
     goTo(walkersRef.current.get(actor.id)?.at ?? actor.at);
+    if (actor.moves === 'flee') followRef.current = { id: actor.id, until: FOLLOW_SECONDS };
   };
   const keepRef = (refs: React.RefObject<Map<string, HTMLElement>>, id: string) => (element: HTMLElement | null) => {
     if (element) refs.current!.set(id, element);
@@ -303,9 +319,25 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       {actors
         .filter(({ quiet }) => !quiet)
         .map((actor) => (
-          <span key={actor.id} ref={keepRef(arrowRefs, actor.id)} className="story-arrow" aria-hidden="true" hidden />
+          <button
+            key={actor.id}
+            ref={keepRef(arrowRefs, actor.id)}
+            type="button"
+            className="story-arrow"
+            // El personaje ya es un botón que hace lo mismo
+            aria-hidden="true"
+            tabIndex={-1}
+            hidden
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => goToActor(actor)}
+          />
         ))}
-      {!hasWalked && !paused && <p className="story-hint">Toca una calle para andar</p>}
+      {!hasWalked && !paused && (
+        <p className="story-hint">
+          Toca una calle para andar
+          <br />o una flecha roja para ir directo
+        </p>
+      )}
       <small className="story-credit">{town.credit}</small>
     </div>
   );

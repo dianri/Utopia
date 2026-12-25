@@ -581,25 +581,38 @@
 .story-arrow {
   position: absolute;
   z-index: 2000;
-  left: -14px;
-  top: -14px;
-  width: 28px;
-  height: 28px;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  touch-action: manipulation;
+}
+/* El dibujo es más pequeño que lo que se puede tocar */
+.story-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 11px;
   background: var(--hot);
   clip-path: polygon(0 12%, 100% 50%, 0 88%, 26% 50%);
-  pointer-events: none;
+}
+.story-arrow:active::before {
+  background: var(--ink);
+}
+.story .story-arrow[hidden] {
+  display: none;
 }
 .story-hint {
   position: absolute;
   z-index: 2000;
   left: 50%;
-  bottom: 60px;
+  bottom: 32px;
   transform: translateX(-50%);
   padding: 8px 16px;
   border-radius: 14px;
   background: var(--ink);
   color: var(--paper);
   font-weight: 700;
+  text-align: center;
   white-space: nowrap;
   pointer-events: none;
 }
