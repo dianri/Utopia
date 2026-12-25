@@ -15,6 +15,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
 
 ### Added
+- **v1.10.0 · Capítulos del modo en desarrollo (`src/modes/story/`):**
+  - Mapa dibujado de un pueblo, con calles de OpenStreetMap, por el que se anda tocando. Los pasos de cada capítulo (conversaciones, misiones, persecución, duelo de cuerda, recuerdos) se leen de la base de datos, así que se pueden corregir textos sin publicar una versión nueva.
+  - El progreso se guarda en cada paso, viaja con el perfil a otro móvil y se reintenta si no hay conexión. Un capítulo terminado se puede repetir sin perder nada.
+  - Base de datos: migración `20261225002427_add_story_chapters` (tablas `story_maps`, `story_chapters` y `story_progress`, y RPC `get_story`, `get_story_map` y `save_story_progress`).
 - **v1.9.0 · Elegir modo y perfil de jugador (`App.tsx`, `ModeChooser.tsx`, `openModes.ts`, `useProfile.ts`, `src/modes/story/`):**
   - Si hay más de un modo abierto, la app pregunta a cuál se juega. Con uno solo entra directa, como hasta ahora. Los enlaces de invitación y las partidas a medias no pasan por esa pantalla.
   - Base de un modo nuevo, en desarrollo. No se ve hasta que la base de datos lo abre.

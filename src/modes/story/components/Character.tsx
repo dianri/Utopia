@@ -1,6 +1,8 @@
 import React from 'react';
 import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
+import type { Balloon, CastMember } from '../services/chapter';
+import { BalloonShape } from './BalloonShape';
 
 const INK = '#2b1b2f';
 
@@ -139,9 +141,18 @@ const COSTUMES: Record<AvatarId, Costume> = {
   },
 };
 
-const DrawnHead: React.FC<{ costume: Costume }> = ({ costume: { hair, skin } }) => (
+const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean }> = ({
+  costume: { hair, skin }, longHair, mean,
+}) => (
   <>
-    <path fill={hair} d="M225 330Q205 170 360 160Q515 170 495 330Q490 400 470 420H250Q230 400 225 330Z" />
+    <path
+      fill={hair}
+      d={
+        longHair
+          ? 'M225 330Q205 170 360 160Q515 170 495 330Q520 440 500 530Q360 560 220 530Q200 440 225 330Z'
+          : 'M225 330Q205 170 360 160Q515 170 495 330Q490 400 470 420H250Q230 400 225 330Z'
+      }
+    />
     <path fill={skin} d="M248 330a26 30 0 1 0 0 60ZM472 330a26 30 0 1 1 0 60Z" />
     <path fill={skin} d="M250 300Q360 230 470 300Q485 520 360 535Q235 520 250 300Z" />
     <path fill={hair} d="M240 330Q250 210 360 205Q470 210 480 330Q430 300 400 262Q340 320 240 330Z" />
@@ -149,45 +160,129 @@ const DrawnHead: React.FC<{ costume: Costume }> = ({ costume: { hair, skin } }) 
       <ellipse cx="312" cy="384" rx="11" ry="16" />
       <ellipse cx="408" cy="384" rx="11" ry="16" />
     </g>
-    <path fill="none" strokeLinecap="round" d="M318 452Q360 492 402 452M292 348Q312 336 332 348M388 348Q408 336 428 348M360 397Q372 420 356 422" />
+    <path
+      fill="none"
+      strokeLinecap="round"
+      d={
+        mean
+          ? 'M318 478Q360 440 402 462M286 340L334 362M434 340L386 362M360 397Q372 420 356 422'
+          : 'M318 452Q360 492 402 452M292 348Q312 336 332 348M388 348Q408 336 428 348M360 397Q372 420 356 422'
+      }
+    />
   </>
 );
 
-interface CharacterProps {
+/** Monstruo blando y perezoso, del color que diga el capítulo. */
+const Creature: React.FC<{ color: string }> = ({ color }) => (
+  <>
+    <ellipse cx="360" cy="788" rx="200" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
+    <path
+      fill={color}
+      d="M360 250Q500 240 540 420Q600 560 570 720Q560 790 480 780Q440 760 410 782Q360 800 315 782Q280 760 240 782Q160 790 150 720Q120 560 180 420Q220 240 360 250Z"
+    />
+    <path fill="none" strokeLinecap="round" d="M150 560Q90 600 120 670M570 560Q630 590 606 660" />
+    <circle cx="296" cy="420" r="52" fill="#fff" />
+    <circle cx="430" cy="420" r="52" fill="#fff" />
+    <g fill={INK} stroke="none">
+      <circle cx="304" cy="438" r="17" />
+      <circle cx="422" cy="438" r="17" />
+    </g>
+    {/* Párpados a media asta: siempre medio dormido */}
+    <path fill={color} d="M244 420A52 52 0 0 1 348 420ZM378 420A52 52 0 0 1 482 420Z" />
+    <path fill="#5b1f2b" d="M272 540Q360 500 452 540Q440 640 360 640Q286 640 272 540Z" />
+    <path fill="#fff" strokeWidth="5" d="M300 532L322 526L318 562ZM398 524L420 530L404 560Z" />
+    <path fill="#e88a86" strokeWidth="5" d="M318 626Q360 580 404 626Q360 646 318 626Z" />
+  </>
+);
+
+/** Costura el aspecto de un personaje a partir de un disfraz. */
+function dress({ base = 'merchant', hat, ...colors }: CastMember['look']): Costume {
+  const costume = COSTUMES[base];
+  return {
+    ...costume,
+    cape: colors.cape ?? costume.cape,
+    tunic: colors.tunic ?? costume.tunic,
+    gloves: colors.gloves ?? costume.gloves,
+    scarf: colors.scarf ?? costume.scarf,
+    hair: colors.hair ?? costume.hair,
+    skin: colors.skin ?? costume.skin,
+    details: null,
+    hatBack: hat && COSTUMES[hat].hatBack,
+    hat: hat && COSTUMES[hat].hat,
+  };
+}
+
+interface FigureProps {
+  className?: string;
+  /** Solo la cabeza, para los diálogos. */
+  bust?: boolean;
+}
+
+const Figure: React.FC<FigureProps & { label: string; bustBox?: string; children: React.ReactNode }> = ({
+  bust, bustBox = '100 60 520 520', className, label, children,
+}) => (
+  <svg
+    viewBox={bust ? bustBox : '90 0 540 810'}
+    className={className}
+    role="img"
+    aria-label={label}
+    stroke={INK}
+    strokeWidth="7"
+    strokeLinejoin="round"
+  >
+    {children}
+  </svg>
+);
+
+const Body: React.FC<{ costume: Costume; portrait?: string | null; longHair?: boolean; mean?: boolean }> = ({
+  costume, portrait, longHair, mean,
+}) => (
+  <>
+    <ellipse cx="360" cy="788" rx="180" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
+    <path fill={costume.cape} d="M255 560Q170 700 180 775Q360 810 540 775Q550 700 465 560Z" />
+    <path fill="#4a3542" d="M285 700H350V785H270Q268 765 290 755ZM370 700H435V755Q455 765 452 785H370Z" />
+    <path fill={costume.gloves} d="M205 690a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM463 690a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z" />
+    <path fill={costume.tunic} d="M275 565Q215 600 205 675Q230 690 258 680Q265 640 290 620ZM445 565Q505 600 515 675Q490 690 462 680Q455 640 430 620Z" />
+    <path fill={costume.tunic} d="M275 560Q360 535 445 560Q440 650 462 730Q360 750 258 730Q280 650 275 560Z" />
+    {costume.details}
+    {costume.hatBack}
+    {/* La bufanda tapa el cuello de la foto; la barbilla dibujada va por encima */}
+    {portrait && (
+      <image href={portrait} x="180" y="162" width="360" height="395" preserveAspectRatio="xMidYMax meet" />
+    )}
+    <path fill={costume.scarf} d="M292 520Q360 500 428 520L440 572Q360 612 280 572Z" />
+    {!portrait && <DrawnHead costume={costume} longHair={longHair} mean={mean} />}
+    {costume.hat}
+  </>
+);
+
+interface CharacterProps extends FigureProps {
   avatar: AvatarId;
   /** Cara en dibujo; sin ella se usa la del avatar. */
   portrait: string | null;
-  className?: string;
+  balloon?: Balloon;
 }
 
-/** Personaje de cuerpo entero, en estilo cómic. */
-export const Character: React.FC<CharacterProps> = ({ avatar, portrait, className }) => {
-  const costume = COSTUMES[avatar];
-  return (
-    <svg
-      viewBox="90 0 540 810"
-      className={className}
-      role="img"
-      aria-label={AVATARS.find(({ id }) => id === avatar)!.name}
-      stroke={INK}
-      strokeWidth="7"
-      strokeLinejoin="round"
-    >
-      <ellipse cx="360" cy="788" rx="180" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
-      <path fill={costume.cape} d="M255 560Q170 700 180 775Q360 810 540 775Q550 700 465 560Z" />
-      <path fill="#4a3542" d="M285 700H350V785H270Q268 765 290 755ZM370 700H435V755Q455 765 452 785H370Z" />
-      <path fill={costume.gloves} d="M205 690a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM463 690a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z" />
-      <path fill={costume.tunic} d="M275 565Q215 600 205 675Q230 690 258 680Q265 640 290 620ZM445 565Q505 600 515 675Q490 690 462 680Q455 640 430 620Z" />
-      <path fill={costume.tunic} d="M275 560Q360 535 445 560Q440 650 462 730Q360 750 258 730Q280 650 275 560Z" />
-      {costume.details}
-      {costume.hatBack}
-      {/* La bufanda tapa el cuello de la foto; la barbilla dibujada va por encima */}
-      {portrait && (
-        <image href={portrait} x="180" y="162" width="360" height="395" preserveAspectRatio="xMidYMax meet" />
-      )}
-      <path fill={costume.scarf} d="M292 520Q360 500 428 520L440 572Q360 612 280 572Z" />
-      {!portrait && <DrawnHead costume={costume} />}
-      {costume.hat}
-    </svg>
-  );
-};
+/** Personaje de quien juega, en estilo cómic. */
+export const Character: React.FC<CharacterProps> = ({ avatar, portrait, balloon, ...figure }) => (
+  <Figure label={AVATARS.find(({ id }) => id === avatar)!.name} {...figure}>
+    {balloon && !figure.bust && (
+      <g transform="translate(500 20) scale(2.2)" strokeWidth="4">
+        <path fill="none" d="M40 130Q26 220 0 305" />
+        <BalloonShape {...balloon} />
+      </g>
+    )}
+    <Body costume={COSTUMES[avatar]} portrait={portrait} />
+  </Figure>
+);
+
+/** Personaje de la historia. */
+export const CastFigure: React.FC<FigureProps & { member: CastMember }> = ({ member: { name, look }, ...figure }) => (
+  <Figure label={name} bustBox={look.creature && '100 220 520 520'} {...figure}>
+    {look.creature ? (
+      <Creature color={look.creature} />
+    ) : (
+      <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} />
+    )}
+  </Figure>
+);

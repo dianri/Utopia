@@ -4,6 +4,7 @@ import type { ModeScreenProps } from '../types';
 import { AVATARS } from './services/avatars';
 import { CharacterEditor } from './components/CharacterEditor';
 import { EnterCode, MyCode } from './components/CodeScreens';
+import { Home } from './components/Home';
 import { Scene } from './components/Scene';
 import './story.css';
 
@@ -105,20 +106,12 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
     }
     if (view === 'my-code') return <MyCode profile={profile} onRenew={renewCode} onBack={goHome} />;
     return (
-      <main>
-        <Scene avatar={profile.avatar} portrait={profile.portrait} />
-        <h1>¡Hola, {profile.nickname}!</h1>
-        <p>Tu personaje está listo. El primer capítulo se abrirá pronto.</p>
-        <div className="story-row">
-          <button type="button" className="story-button" onClick={() => setView('editor')}>
-            Cambiar mi personaje
-          </button>
-          <button type="button" className="story-button" onClick={() => setView('my-code')}>
-            Ver mi código
-          </button>
-        </div>
-        {exitButton}
-      </main>
+      <Home
+        profile={profile}
+        exitButton={exitButton}
+        onEdit={() => setView('editor')}
+        onShowCode={() => setView('my-code')}
+      />
     );
   };
 
