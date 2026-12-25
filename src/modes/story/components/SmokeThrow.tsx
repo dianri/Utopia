@@ -2,8 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, StepOf } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { FLIGHT, hitWindow, landing, newWindows, openingOf, passWindows, peekOf } from '../services/throwing';
 import { CastFigure } from './Character';
+import { Confetti } from './Confetti';
 
 const HITS_TO_WIN = 5;
 /** Esquina de cada ventana en el dibujo, de 360 de ancho. */
@@ -44,13 +46,13 @@ export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, team, bystander, m
     const result = landing(windows[target]);
     if (result === 'closed') {
       setVerdict('¡Clonc! Estaba cerrada');
-      soundEffects.playTone(160, 0.15, 'square');
+      sounds.clank();
       return;
     }
     setPuffs([...puffs.slice(-3), { id: thrown.current, target }]);
+    sounds.puff();
     if (result === 'empty') {
       setVerdict('Ahí no había nadie');
-      soundEffects.playTone(240, 0.15, 'triangle');
       return;
     }
     setWindows(windows.map((window, i) => (i === target ? hitWindow(window) : window)));
@@ -58,10 +60,11 @@ export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, team, bystander, m
     if (result === 'bystander') {
       setHits(Math.max(0, hits - 1));
       setVerdict(step.oops);
-      soundEffects.playTone(200, 0.3, 'sawtooth');
+      sounds.wrong();
       return;
     }
-    soundEffects.playCrateLoot();
+    sounds.right();
+    sounds.cough(Number(windows[target].guest));
     setHits(hits + 1);
     setVerdict(step.taunts[hits % step.taunts.length]);
     if (hits + 1 < HITS_TO_WIN) return;
@@ -85,7 +88,7 @@ export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, team, bystander, m
     thrown.current += 1;
     setVerdict('');
     setBall({ target, clock: 0 });
-    soundEffects.playTone(420, 0.1, 'triangle');
+    sounds.toss();
   };
 
   const flight = ball ? ball.clock / FLIGHT : 0;
@@ -96,6 +99,7 @@ export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, team, bystander, m
 
   return (
     <main className="story-panel">
+      {phase === 'won' && <Confetti />}
       <h1>{step.title}</h1>
       {phase === 'ready' && <p>{step.text}</p>}
       <div className="story-board story-throw">

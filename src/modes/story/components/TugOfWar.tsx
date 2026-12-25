@@ -2,9 +2,11 @@ import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, StepOf } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { isDistracted, markOf, newTug, passTime, tug, WINS_NEEDED, zoneOf } from '../services/tug';
 import type { TugMoment } from '../services/tug';
 import { CastFigure } from './Character';
+import { Confetti } from './Confetti';
 
 const TAUNT_SECONDS = 3.5;
 
@@ -60,7 +62,8 @@ export const TugOfWar: React.FC<TugOfWarProps> = ({ step, name, team, me, onWin 
       setMoment(state.moment);
       setVerdict('');
       if (state.moment === 'warning') soundEffects.playTone(240, 0.3, 'sawtooth');
-      if (isDistracted(state.moment)) soundEffects.playTone(700, 0.2, 'sine');
+      if (state.moment === 'slipping') sounds.slip();
+      if (state.moment === 'fighting') sounds.punches();
     }
     setTaunt(Math.floor(state.clock / TAUNT_SECONDS));
     if (ropeRef.current) ropeRef.current.style.transform = `translateX(${-state.pull * 0.13}%)`;
@@ -76,8 +79,9 @@ export const TugOfWar: React.FC<TugOfWarProps> = ({ step, name, team, me, onWin 
     const next = { me: score.me + (isMine ? 1 : 0), rival: score.rival + (isMine ? 0 : 1) };
     setScore(next);
     setPhase(next.me >= WINS_NEEDED ? 'won' : next.rival >= WINS_NEEDED ? 'lost' : 'round');
-    if (isMine) soundEffects.playVictoryFanfare();
-    else soundEffects.playDefeat();
+    if (!isMine) return soundEffects.playDefeat();
+    soundEffects.playVictoryFanfare();
+    sounds.cheer();
   });
 
   const brace = (isHeld: boolean) => {
@@ -91,7 +95,7 @@ export const TugOfWar: React.FC<TugOfWarProps> = ({ step, name, team, me, onWin 
     const { streak } = game.current;
     setVerdict(result === 'bad' ? 'Se te escapa…' : streak > 1 ? `¡${streak} tirones seguidos!` : '¡Buen tirón!');
     soundEffects.playTone(result === 'good' ? 480 + Math.min(streak, 5) * 50 : 170, 0.12, 'triangle');
-    soundEffects.vibrate(result === 'good' ? 40 : 15);
+    sounds.heave();
   };
 
   const orders: Record<TugMoment, string> = {
@@ -111,6 +115,7 @@ export const TugOfWar: React.FC<TugOfWarProps> = ({ step, name, team, me, onWin 
   const isPulling = moment === 'warning' || moment === 'yank';
   return (
     <main className="story-panel">
+      {phase === 'won' && <Confetti />}
       <h1>{step.title}</h1>
       {phase === 'ready' && <p>{step.text}</p>}
       {phase !== 'ready' && (

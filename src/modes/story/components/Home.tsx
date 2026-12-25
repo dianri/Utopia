@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
+import { soundEffects } from '../../../services/soundEffects';
 import { useStory } from '../hooks/useStory';
 import { fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { Chapter } from './Chapter';
 import { Missions } from './Missions';
 import { Players } from './Players';
@@ -35,6 +37,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
+  const [isSilent, setIsSilent] = useState(soundEffects.isStealth());
   const [isListOpen, setIsListOpen] = useState(false);
   /** Capítulo terminado del que se está eligiendo misión. */
   const [choosing, setChoosing] = useState<OpenChapter | null>(null);
@@ -179,6 +182,18 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
           Ver mi código
         </button>
       </div>
+      <button
+        type="button"
+        className="story-button"
+        aria-pressed={!isSilent}
+        onClick={() => {
+          soundEffects.setStealthMode(!isSilent);
+          setIsSilent(!isSilent);
+          sounds.right();
+        }}
+      >
+        {isSilent ? 'Sonido: apagado' : 'Sonido: encendido'}
+      </button>
       {exitButton}
     </main>
   );

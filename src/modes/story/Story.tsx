@@ -8,6 +8,7 @@ import { EnterCode, MyCode } from './components/CodeScreens';
 import { Home } from './components/Home';
 import { Scene } from './components/Scene';
 import { ShareButton } from './components/ShareButton';
+import { sounds } from './services/sounds';
 import { FrozenContext } from './hooks/useFrames';
 import './story.css';
 
@@ -127,7 +128,19 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
     );
   };
 
-  return <div ref={screenRef} className="story">{renderView()}</div>;
+  return (
+    <div
+      ref={screenRef}
+      className="story"
+      onClick={({ target }) => {
+        // En las conversaciones ya suena quien habla
+        const button = (target as Element).closest('.story-button, .story-close, .story-missions button');
+        if (button && !button.closest('.story-dialogue')) sounds.tap();
+      }}
+    >
+      {renderView()}
+    </div>
+  );
 };
 
 export default Story;

@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { FrozenContext } from '../hooks/useFrames';
-import { soundEffects } from '../../../services/soundEffects';
 import type { Point, TownData } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { buildStreets, distance, findPath, nearestNode } from '../services/streets';
 import { createTownPainter } from '../services/townPainter';
 
@@ -9,6 +9,7 @@ import { createTownPainter } from '../services/townPainter';
 const SCALE = 2.5;
 /** Metros por segundo. No es un paseo real: cruzar el pueblo no puede aburrir. */
 const WALK_SPEED = 36;
+const STEP_SECONDS = 0.3;
 const FLEE_SPEED = 22;
 const DASH_SPEED = 95;
 const PATROL_SPEED = 26;
@@ -132,6 +133,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     let last = performance.now();
     let frame = 0;
     let wasNear = false;
+    let untilStep = 0;
+    let untilCricket = 1;
 
     const walkerFor = (actor: Actor): Walker => {
       let walker = walkersRef.current.get(actor.id);
@@ -233,11 +236,19 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       }
       place(meRef.current, player.at);
       const isNear = isBusy && actors.some((actor) => actor.moves === 'patrol' && gapTo(actor) < WARNING_GAP);
-      if (isNear && !wasNear) soundEffects.playTone(300, 0.2, 'square');
+      if (isNear && !wasNear) sounds.siren();
       wasNear = isNear;
       boxRef.current?.classList.toggle('is-near', isNear);
       const isWalking = player.path.length > 0 && !paused && !reducedMotion;
       meRef.current?.classList.toggle('is-walking', isWalking);
+      if (player.path.length > 0 && !paused && (untilStep -= seconds) <= 0) {
+        untilStep = STEP_SECONDS;
+        sounds.step();
+      }
+      if (night && !paused && (untilCricket -= seconds) <= 0) {
+        untilCricket = 1.5 + Math.random() * 3;
+        sounds.cricket();
+      }
       painter?.paint(player.at, SCALE, width, height, night === true);
     };
     frame = requestAnimationFrame(tick);
