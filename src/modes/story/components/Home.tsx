@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { useStory } from '../hooks/useStory';
-import { fetchTown, isOpen, progressOf, wonStones } from '../services/chapter';
+import { fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
 import { Chapter } from './Chapter';
+import { Missions } from './Missions';
 import { Players } from './Players';
 import { Scene } from './Scene';
 import { Stone } from './Stone';
@@ -22,6 +23,7 @@ interface Playing {
   from: Progress;
   /** Repetir un capítulo terminado no cambia lo guardado. */
   isReplay: boolean;
+  only?: string;
 }
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
@@ -34,18 +36,21 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   const [isListOpen, setIsListOpen] = useState(false);
+  /** Capítulo terminado del que se está eligiendo misión. */
+  const [choosing, setChoosing] = useState<OpenChapter | null>(null);
   useBackButton(isListOpen, () => setIsListOpen(false));
   useBackButton(isAlbumOpen, () => setIsAlbumOpen(false));
+  useBackButton(choosing !== null, () => setChoosing(null));
 
   useEffect(() => {
-    if (isListOpen || isAlbumOpen) document.querySelector('.story')!.scrollTop = 0;
-  }, [isListOpen, isAlbumOpen]);
+    if (isListOpen || isAlbumOpen || choosing) document.querySelector('.story')!.scrollTop = 0;
+  }, [isListOpen, isAlbumOpen, choosing]);
 
   if (playing) {
-    const { chapter, town, from, isReplay } = playing;
+    const { chapter, town, from, isReplay, only } = playing;
     return (
       <Chapter
-        {...{ chapter, town, profile }}
+        {...{ chapter, town, profile, only }}
         saved={from}
         isReplay={isReplay}
         onProgress={isReplay ? () => {} : advance}
@@ -77,7 +82,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
     );
   }
 
-  const open = async (chapter: OpenChapter) => {
+  const open = async (chapter: OpenChapter, only?: string) => {
     setIsOpening(true);
     setError('');
     try {
@@ -85,13 +90,34 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       if (!town) throw new Error('El mapa no existe');
       const saved = progressOf(story!, chapter.chapter);
       const isReplay = saved.step >= chapter.content.steps.length;
-      setPlaying({ chapter, town, isReplay, from: isReplay ? { ...saved, step: 0, state: {} } : saved });
+      let from = saved;
+      if (only) {
+        const { step, at } = missionStart(chapter.content, only);
+        from = { ...saved, step, state: { balloon: saved.state.balloon, at } };
+      } else if (isReplay) {
+        from = { ...saved, step: 0, state: {} };
+      }
+      setPlaying({ chapter, town, isReplay, only, from });
     } catch (err) {
       console.warn('No se ha podido abrir el capítulo:', err);
       setError('No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.');
     }
     setIsOpening(false);
   };
+
+  if (choosing) {
+    return (
+      <Missions
+        chapter={choosing}
+        {...{ isOpening, error }}
+        onPlay={(mission) => open(choosing, mission)}
+        onBack={() => {
+          setError('');
+          setChoosing(null);
+        }}
+      />
+    );
+  }
 
   return (
     <main>
@@ -116,14 +142,15 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
           );
         }
         const { step } = progressOf(story, info.chapter);
-        const label = step === 0 ? 'Empezar' : step < info.content.steps.length ? 'Seguir' : 'Volver a jugar';
+        const isFinished = step >= info.content.steps.length;
+        const label = isFinished ? 'Volver a jugar' : step === 0 ? 'Empezar' : 'Seguir';
         return (
           <section key={info.chapter} className="story-card is-chapter">
             <div>
               <small>Capítulo {info.chapter}</small>
               <h2>{info.title}</h2>
             </div>
-            <button type="button" className="story-button main" disabled={isOpening} onClick={() => open(info)}>
+            <button type="button" className="story-button main" disabled={isOpening} onClick={() => (isFinished ? setChoosing(info) : open(info))}>
               {label}
             </button>
           </section>

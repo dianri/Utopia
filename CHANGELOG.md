@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.19.0 · En el modo en desarrollo, un capítulo terminado deja elegir misión (`Missions.tsx`) y el juego de la antena empieza montándola pieza a pieza (`AntennaBuilder.tsx`):** las piezas llevan icono en el mapa y ya no hay patrulla en ese juego.
 - **v1.18.0 · El modo en desarrollo pregunta antes de salir de un capítulo o de perder cambios sin guardar (`LeavePrompt.tsx`).**
 - **v1.17.0 · La patrulla pilla al menos una vez y pone una multa (`TownMap.tsx`, `FineTicket.tsx`):** el contenido decide a partir de qué farola hay encerrona.
 - **v1.16.1 · El globo se abre directamente para pintar (`BalloonMaker.tsx`).**
