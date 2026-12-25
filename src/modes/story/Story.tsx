@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { BACK_LEVEL, useBackButton } from '../../hooks/useBackButton';
 import { useProfile } from '../../hooks/useProfile';
 import type { ModeScreenProps } from '../types';
@@ -7,6 +7,8 @@ import { CharacterEditor } from './components/CharacterEditor';
 import { EnterCode, MyCode } from './components/CodeScreens';
 import { Home } from './components/Home';
 import { Scene } from './components/Scene';
+import { ShareButton } from './components/ShareButton';
+import { FrozenContext } from './hooks/useFrames';
 import './story.css';
 
 type View = 'home' | 'editor' | 'my-code' | 'enter-code';
@@ -15,6 +17,8 @@ type View = 'home' | 'editor' | 'my-code' | 'enter-code';
 const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
   const { state, retry, save, claim, renewCode, startOver } = useProfile();
   const [view, setView] = useState<View>('home');
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [isSharing, setIsSharing] = useState(false);
   const goHome = () => setView('home');
   useBackButton(onExit !== undefined, () => onExit?.(), BACK_LEVEL.exitMode);
   useBackButton(view !== 'home', goHome);
@@ -109,16 +113,20 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
     }
     if (view === 'my-code') return <MyCode profile={profile} onRenew={renewCode} onBack={goHome} />;
     return (
-      <Home
-        profile={profile}
-        exitButton={exitButton}
-        onEdit={() => setView('editor')}
-        onShowCode={() => setView('my-code')}
-      />
+      <FrozenContext.Provider value={isSharing}>
+        <Home
+          profile={profile}
+          exitButton={exitButton}
+          onEdit={() => setView('editor')}
+          onShowCode={() => setView('my-code')}
+        />
+        {/* Solo aquí: en la pantalla del código saldría el código */}
+        <ShareButton screenRef={screenRef} isOpen={isSharing} onToggle={setIsSharing} />
+      </FrozenContext.Provider>
     );
   };
 
-  return <div className="story">{renderView()}</div>;
+  return <div ref={screenRef} className="story">{renderView()}</div>;
 };
 
 export default Story;

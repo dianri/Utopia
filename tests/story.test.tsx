@@ -1,14 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { missionAt } from '../src/modes/story/services/chapter';
 import type { ChapterContent, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
+import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
 import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
 import { isDistracted, markOf, newTug, passTime, tug, zoneOf } from '../src/modes/story/services/tug';
 import { advance, click, isVisible, ME, openApp, waitUntil } from './support/game';
+
+vi.mock('../src/modes/story/services/snapshot', () => ({ takeSnapshot: vi.fn() }));
 
 // Una manzana cuadrada con una calle que la cruza
 const TOWN: TownData = {
@@ -229,6 +232,50 @@ describe('capítulos', () => {
     await advance(1000);
     server.client.rpc = rpc;
     expect(saved()).toMatchObject({ step: 2 });
+  });
+});
+
+describe('compartir una captura', () => {
+  const file = new File(['x'], 'captura.png', { type: 'image/png' });
+  const share = vi.fn(async () => {});
+
+  beforeEach(() => {
+    vi.mocked(takeSnapshot).mockReset().mockResolvedValue(file);
+    share.mockClear();
+    Object.assign(navigator, { share, canShare: () => true });
+    Object.assign(URL, { createObjectURL: () => 'blob:captura', revokeObjectURL: () => {} });
+  });
+  afterEach(() => {
+    delete (navigator as any).share;
+    delete (navigator as any).canShare;
+  });
+
+  it('enseña la imagen y la comparte con otro toque', async () => {
+    await openStory();
+    await click('Compartir una captura');
+    expect(screen.getByRole('img', { name: 'Captura de la pantalla' })).toBeTruthy();
+    expect(share).not.toHaveBeenCalled();
+    await click('Compartir');
+    expect(share).toHaveBeenCalledWith({ files: [file] });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    vi.mocked(takeSnapshot).mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir una captura' }));
+    expect(screen.queryByRole('img', { name: 'Captura de la pantalla' })).toBeNull();
+  });
+
+  it('si el móvil no deja compartir, se puede guardar', async () => {
+    Object.assign(navigator, { canShare: () => false });
+    await openStory();
+    await click('Compartir una captura');
+    expect(screen.queryByRole('button', { name: 'Compartir' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Guardar' }).getAttribute('download')).toBe('captura.png');
+  });
+
+  it('no está donde se ve el código personal', async () => {
+    await openStory();
+    await click('Ver mi código');
+    expect(screen.queryByRole('button', { name: 'Compartir una captura' })).toBeNull();
   });
 });
 

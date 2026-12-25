@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { useStory } from '../hooks/useStory';
@@ -37,6 +37,10 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [isListOpen, setIsListOpen] = useState(false);
   useBackButton(isListOpen, () => setIsListOpen(false));
   useBackButton(isAlbumOpen, () => setIsAlbumOpen(false));
+
+  useEffect(() => {
+    if (isListOpen || isAlbumOpen) document.querySelector('.story')!.scrollTop = 0;
+  }, [isListOpen, isAlbumOpen]);
 
   if (playing) {
     const { chapter, town, from, isReplay } = playing;
