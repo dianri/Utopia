@@ -5,6 +5,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.26.0 · Tocar la flecha de un objetivo lleva andando hasta él en el modo en desarrollo (`TownMap.tsx`):** si quien está allí se mueve, lo sigue. Tocar una calle o a un personaje funciona como antes. Sin migración.
+- **v1.25.0 · Cinco minijuegos y conversaciones con pregunta en el modo en desarrollo (`src/modes/story/`):** pasos `tails`, `potato`, `hill`, `crumbs` y `embers`, con sus reglas en `services/` y un marco común (`Contest.tsx`, `Arena.tsx`). Un paso puede ser de noche (`night`), y el globo de un capítulo sigue en los siguientes. Sin migración.
 - **v1.24.0 · Un modo puede pedir una clave para entrar (`ModeKey.tsx`, `openModes.ts`):** se pone en la base de datos y se comprueba allí, con un tope de intentos. Migración `add_mode_access_key` (en `public`, `add_mode_access_key_public`).
 - **v1.23.0 · Sonidos y efectos en el modo en desarrollo (`sounds.ts`, `Confetti.tsx`):** voces, pasos, sirena, chispazos y demás, hechos en el momento y sin archivos, con un botón para apagarlos en el inicio del modo. Las animaciones solo mueven y cambian la opacidad.
 - **v1.22.0 · El minijuego de lanzar, en el modo en desarrollo, se juega tocando la ventana (`SmokeThrow.tsx`):** hay cinco ventanas que se abren y se cierran, con gente que se asoma y se esconde.

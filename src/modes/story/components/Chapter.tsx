@@ -5,7 +5,7 @@ import { soundEffects } from '../../../services/soundEffects';
 import { FrozenContext } from '../hooks/useFrames';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
-import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
+import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
@@ -13,8 +13,13 @@ import { BalloonMaker } from './BalloonMaker';
 import { BalloonShape } from './BalloonShape';
 import { CastFigure, Character } from './Character';
 import { Confetti } from './Confetti';
+import { CrumbFight } from './CrumbFight';
 import { Dialogue } from './Dialogue';
+import { EmberWatch } from './EmberWatch';
 import { FineTicket } from './FineTicket';
+import { FoxTails } from './FoxTails';
+import { HillClimb } from './HillClimb';
+import { HotPotato } from './HotPotato';
 import { Lamp } from './Lamp';
 import { LeavePrompt } from './LeavePrompt';
 import { PatrolCar } from './PatrolCar';
@@ -105,7 +110,16 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   // La primera vez que le pillan está preparada
   const isAmbush = step?.type === 'lamps' && !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt;
 
-  const throwTeam = useMemo(() => (step?.type === 'throw' ? step.team.map((who) => cast[who]) : []), [step, cast]);
+  /** Rivales o compañeros del minijuego. */
+  const team = useMemo(() => {
+    const names =
+      step?.type === 'throw' || step?.type === 'crumbs' ? step.team
+      : step?.type === 'tug' ? (step.team ?? [step.rival])
+      : step?.type === 'tails' ? step.rivals
+      : step?.type === 'potato' ? step.ring
+      : [];
+    return names.map((who) => cast[who]);
+  }, [step, cast]);
 
   const actors = useMemo<Actor[]>(() => {
     const id = (name: string | number) => `${index}:${name}`;
@@ -209,7 +223,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
 
   const renderPanel = () => {
     if (talk || step.type === 'talk') {
-      const { lines, choices, canRetry, onDone } = talk ?? { lines: (step as { lines: Line[] }).lines, onDone: () => nextStep() };
+      const { lines, choices, canRetry, onDone } = talk ?? { ...(step as StepOf<'talk'>), canRetry: true, onDone: () => nextStep() };
       return (
         <Dialogue
           key={`${index}-${done.length}-${timesCaught}`}
@@ -222,13 +236,23 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'balloon':
         return <BalloonMaker title={step.title} text={step.text} onDone={(balloon) => nextStep({ balloon })} />;
       case 'tug':
-        return <TugOfWar key={index} step={step} name={cast[step.rival].name} team={(step.team ?? [step.rival]).map((who) => cast[who])} me={figure()} onWin={() => nextStep()} />;
+        return <TugOfWar key={index} step={step} name={cast[step.rival].name} team={team} me={figure()} onWin={() => nextStep()} />;
       case 'antenna':
         return <Antenna key={index} step={step} onWin={() => nextStep()} />;
       case 'throw':
-        return <SmokeThrow key={index} step={step} team={throwTeam} bystander={cast[step.bystander]} me={figure()} onWin={() => nextStep()} />;
+        return <SmokeThrow key={index} step={step} team={team} bystander={cast[step.bystander]} me={figure()} onWin={() => nextStep()} />;
       case 'ride':
         return <Ride key={index} step={step} driver={cast[step.driver]} me={figure(true)} onWin={() => nextStep()} />;
+      case 'tails':
+        return <FoxTails key={index} step={step} rivals={team} me={figure()} onWin={() => nextStep()} />;
+      case 'potato':
+        return <HotPotato key={index} step={step} ring={team} me={figure()} onWin={() => nextStep()} />;
+      case 'hill':
+        return <HillClimb key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+      case 'crumbs':
+        return <CrumbFight key={index} step={step} team={team} me={figure()} onWin={() => nextStep()} />;
+      case 'embers':
+        return <EmberWatch key={index} step={step} thrower={cast[step.thrower]} me={figure()} onWin={() => nextStep()} />;
       case 'stone':
         return (
           <main className="story-panel">
@@ -280,7 +304,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           start={state.at ?? start}
           me={figure()}
           actors={actors}
-          night={step.type === 'lamps'}
+          night={step.type === 'lamps' || step.night}
           isBusy={wiring?.isOpen}
           paused={!isOnMap || talk !== null || fine !== null || isPainting}
           onReach={handleReach}

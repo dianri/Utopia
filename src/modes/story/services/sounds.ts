@@ -1,9 +1,9 @@
 import { soundEffects } from '../../../services/soundEffects';
+import { between } from './chance';
 
 type Options<T extends 'playSweep' | 'playNoise'> = Parameters<(typeof soundEffects)[T]>[0];
 const playSweep = (options: Options<'playSweep'>) => soundEffects.playSweep(options);
 const playNoise = (options: Options<'playNoise'>) => soundEffects.playNoise(options);
-const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** Cada personaje habla siempre en el mismo tono. */
 const pitchOf = (who: string) => 210 + ([...who].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7) % 9) * 32;
@@ -66,6 +66,18 @@ export const sounds = {
       playSweep({ from, to: from * 0.55, seconds: 0.11, type: 'sawtooth', volume: 0.09, delay });
       playNoise({ from: 1300, to: 600, seconds: 0.1, volume: 0.3, delay });
     }
+  },
+  pop() {
+    playNoise({ from: 3500, to: 600, seconds: 0.09, volume: 0.6 });
+    playSweep({ from: 420, to: 90, seconds: 0.12, type: 'square', volume: 0.12 });
+  },
+  boom() {
+    playSweep({ from: 260, to: 70, seconds: 0.3, type: 'square', volume: 0.2 });
+    playNoise({ from: 2400, to: 250, seconds: 0.45, volume: 0.6 });
+  },
+  fizz: () => playNoise({ from: 5200, to: 2200, seconds: 0.25, volume: 0.25 }),
+  gulp() {
+    for (const delay of [0, 0.17, 0.34]) playSweep({ from: 300, to: 520, seconds: 0.09, volume: 0.22, delay });
   },
   heave: () => playNoise({ from: 900, to: 350, seconds: 0.14, volume: 0.5 }),
   punches() {

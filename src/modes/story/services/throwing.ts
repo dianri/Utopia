@@ -1,3 +1,5 @@
+import { between } from './chance';
+
 /** Ventanas que se abren y se cierran con alguien que se asoma. Los tiempos, en segundos. */
 export const WINDOWS = 5;
 /** Lo que tarda la bola en llegar. */
@@ -20,7 +22,6 @@ export interface Window {
   isHit: boolean;
 }
 
-const between = (min: number, max: number) => min + Math.random() * (max - min);
 const ramp = (value: number) => Math.min(1, Math.max(0, value));
 
 function newWindow(others: Window[], team: number, wait: number): Window {
