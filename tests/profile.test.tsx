@@ -43,6 +43,25 @@ describe('elegir modo', () => {
     expect(isVisible('¿A qué jugamos?')).toBe(true);
   });
 
+  it('un modo con clave no se abre hasta acertarla, y luego no la vuelve a pedir', async () => {
+    server.openModes = [MODE];
+    server.modeKey = '4321';
+    await openMode();
+    fireEvent.change(screen.getByLabelText('Escribe la clave para entrar'), { target: { value: '1111' } });
+    await click('Entrar');
+    expect(isVisible('Esa no es la clave.')).toBe(true);
+    expect(isVisible('Crear mi personaje')).toBe(false);
+    fireEvent.change(screen.getByLabelText('Escribe la clave para entrar'), { target: { value: '4321' } });
+    await click('Entrar');
+    await advance(100);
+    expect(isVisible('Crear mi personaje')).toBe(true);
+
+    await click('Cambiar de modo');
+    expect(isVisible(/Hace falta una clave/)).toBe(false);
+    await click(/Modo de prueba/);
+    expect(isVisible('Crear mi personaje')).toBe(true);
+  });
+
   it('un enlace de invitación va directo a la partida', async () => {
     server.openModes = [MODE];
     window.history.replaceState({}, '', '/?room=ABC123');

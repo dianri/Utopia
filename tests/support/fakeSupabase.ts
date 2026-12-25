@@ -235,6 +235,9 @@ export class FakeServer {
   rpcCalls: { name: string; args: Row }[] = [];
   /** Modos que la base de datos da por abiertos, además de la caza del tesoro. */
   openModes: { mode_id: string; name: string; tagline: string }[] = [];
+  /** Clave del modo, si la pide, y si este móvil ya la ha acertado. */
+  modeKey: string | null = null;
+  isUnlocked = false;
   /** Perfiles, cada uno con el móvil (usuario anónimo) que lo tiene abierto. */
   profiles: Row[] = [];
   /** Cuánto adelanta el reloj del servidor al del móvil. */
@@ -254,6 +257,8 @@ export class FakeServer {
     this.sent = [];
     this.rpcCalls = [];
     this.openModes = [];
+    this.modeKey = null;
+    this.isUnlocked = false;
     this.profiles = [];
     this.wrongCodes = 0;
     this.chapters = [];
@@ -349,7 +354,16 @@ export class FakeServer {
 
   // ---------- RPC ----------
   private rpcs: Record<string, (args: Row) => Result> = {
-    list_open_modes: () => ({ data: this.openModes, error: null }),
+    list_open_modes: () => ({
+      data: this.openModes?.map((mode) => ({ ...mode, is_locked: this.modeKey !== null && !this.isUnlocked })),
+      error: null,
+    }),
+    unlock_mode: ({ p_key }) => {
+      if (this.wrongCodes >= 5) return { data: 'wait', error: null };
+      this.isUnlocked = p_key === this.modeKey;
+      if (!this.isUnlocked) this.wrongCodes++;
+      return { data: this.isUnlocked ? 'ok' : 'wrong', error: null };
+    },
     get_my_profile: () => ({ data: this.myProfile(), error: null }),
     save_profile: ({ p_nickname, p_avatar, p_portrait }) => {
       let mine = this.myProfile();
