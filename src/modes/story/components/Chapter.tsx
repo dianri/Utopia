@@ -94,6 +94,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   // La primera vez que le pillan está preparada
   const isAmbush = step?.type === 'lamps' && !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt;
 
+  const throwTeam = useMemo(() => (step?.type === 'throw' ? step.team.map((who) => cast[who]) : []), [step, cast]);
+
   const actors = useMemo<Actor[]>(() => {
     const id = (name: string | number) => `${index}:${name}`;
     const done = state.done ?? [];
@@ -213,7 +215,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'antenna':
         return <Antenna key={index} step={step} onWin={() => nextStep()} />;
       case 'throw':
-        return <SmokeThrow key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+        return <SmokeThrow key={index} step={step} team={throwTeam} bystander={cast[step.bystander]} me={figure()} onWin={() => nextStep()} />;
       case 'ride':
         return <Ride key={index} step={step} driver={cast[step.driver]} me={figure(true)} onWin={() => nextStep()} />;
       case 'stone':

@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.22.0 · El minijuego de lanzar, en el modo en desarrollo, se juega tocando la ventana (`SmokeThrow.tsx`):** hay cinco ventanas que se abren y se cierran, con gente que se asoma y se esconde.
 - **v1.21.0 · Las farolas se encienden uniendo cables por colores, en el modo en desarrollo (`Wiring.tsx`):** la patrulla solo pilla con la caja abierta, y se puede cerrar para disimular sin perder lo unido.
 - **v1.20.0 · Al compartir una captura se añade el enlace al juego, que también se puede copiar (`ShareButton.tsx`).**
 - **v1.19.0 · En el modo en desarrollo, un capítulo terminado deja elegir misión (`Missions.tsx`) y el juego de la antena empieza montándola pieza a pieza (`AntennaBuilder.tsx`):** las piezas llevan icono en el mapa y ya no hay patrulla en ese juego.

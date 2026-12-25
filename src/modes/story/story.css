@@ -997,9 +997,10 @@
 }
 
 .story-throw {
-  aspect-ratio: 360 / 300;
-  background: #ffd98a;
-  touch-action: none;
+  aspect-ratio: 360 / 370;
+  max-height: 58vh;
+  overflow: hidden;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1009,29 +1010,66 @@
   width: 100%;
   height: 100%;
 }
-.story-throw-rival {
+.story-throw > .story-throw-front {
+  pointer-events: none;
+}
+.story .story-window {
   position: absolute;
-  left: 63%;
-  top: 34%;
-  width: 19%;
+  padding: 0;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  background: #ffd98a;
+  touch-action: manipulation;
+}
+.story-window > * {
+  position: absolute;
+  inset: 0;
+}
+.story-window > span > svg {
+  position: absolute;
+  left: 14%;
+  top: 6%;
+  width: 72%;
+  height: auto;
+}
+.story-window > i {
+  background: repeating-linear-gradient(#8d8f98 0 9px, #6f717b 9px 12px);
+}
+.story-window > .is-coughing > svg {
+  animation: story-cough 0.16s linear infinite alternate;
+}
+@keyframes story-cough {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg) translateY(4px);
+  }
 }
 .story-throw-me {
   position: absolute;
-  left: 3%;
-  bottom: 9%;
-  width: 19%;
+  left: 41%;
+  bottom: 1%;
+  width: 18%;
+  pointer-events: none;
 }
 .story-throw-me svg {
   overflow: visible;
 }
-.story-smoke circle {
+.story-puffs circle {
   fill: #cfcad9;
-  opacity: 0.85;
-  animation: story-puff 2.4s ease-in-out infinite alternate;
+  opacity: 0;
+  animation: story-puff 1.5s ease-out;
 }
 @keyframes story-puff {
+  from {
+    opacity: 0.95;
+    transform: scale(0.3);
+  }
   to {
-    transform: translate(6px, -12px);
+    opacity: 0;
+    transform: scale(1.7) translateY(-10px);
   }
 }
 
@@ -1241,7 +1279,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .is-walking .story-actor,
-  .story-smoke circle,
+  .story-window > .is-coughing > svg,
   .story-siren,
   .story-brawl,
   .story-tug,

@@ -8,7 +8,7 @@ import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
-import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
+import { hitWindow, landing, newWindows, passWindows } from '../src/modes/story/services/throwing';
 import { isDistracted, markOf, newTug, passTime, tug, zoneOf } from '../src/modes/story/services/tug';
 import { advance, click, isVisible, ME, openApp, type, waitUntil } from './support/game';
 
@@ -413,26 +413,27 @@ describe('dibujo del globo', () => {
 });
 
 describe('minijuegos', () => {
-  /** Lanza y sigue la bola hasta que cae en algún sitio. */
-  const throwBall = (dx: number, dy: number, open: number) => {
-    let ball = launch(dx, dy);
-    for (let i = 0; i < 300; i += 1) {
-      const next = fly(ball, 1 / 60);
-      const result = landing(ball, next, open);
-      if (result) return result;
-      ball = next;
-    }
-    return null;
-  };
+  it('la bola solo acierta con la ventana abierta y alguien del equipo asomado', () => {
+    const window = { age: 1, life: 2, guest: 0, isHit: false } as const;
+    expect(landing(window)).toBe('hit');
+    expect(landing({ ...window, age: -1 })).toBe('closed');
+    expect(landing({ ...window, age: 1.98 })).toBe('closed');
+    expect(landing({ ...window, age: 0.2 })).toBe('empty');
+    expect(landing({ ...window, guest: null })).toBe('empty');
+    expect(landing({ ...window, guest: 'bystander' })).toBe('bystander');
+    expect(landing(hitWindow(window))).toBe('empty');
+  });
 
-  it('la bola entra por la ventana abierta, choca con la persiana y puede quedarse corta', () => {
-    expect(throwBall(-41, 62, 1)).toBe('in');
-    expect(throwBall(-41, 62, 0)).toBe('wall');
-    expect(throwBall(-10, 20, 1)).toBe('floor');
-    expect(WINDOW.x).toBeGreaterThan(200);
-    const seen = Array.from({ length: 60 }, (_, i) => opening(i / 10));
-    expect(Math.min(...seen)).toBe(0);
-    expect(Math.max(...seen)).toBe(1);
+  it('las ventanas se abren y se cierran, y nunca hay que esperar mucho a que alguien se asome', () => {
+    let windows = newWindows(3);
+    let waiting = 0;
+    for (let i = 0; i < 60 * 60; i += 1) {
+      windows = passWindows(windows, 3, 1 / 60);
+      waiting = windows.some((window) => landing(window) === 'hit') ? 0 : waiting + 1 / 60;
+      expect(waiting).toBeLessThan(4.5);
+      const guests = windows.flatMap(({ guest }) => guest ?? []);
+      expect(new Set(guests).size).toBe(guests.length);
+    }
   });
 
   it('en la cuerda se gana tirando a ritmo y se pierde si nadie aguanta el tirón', () => {
