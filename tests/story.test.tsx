@@ -297,6 +297,8 @@ describe('minijuegos', () => {
     await waitUntil('la pregunta', () => isVisible('Me paro'));
     const tap = (text: string) =>
       fireEvent.click(screen.getAllByRole<HTMLButtonElement>('button', { name: text }).find((button) => !button.disabled)!);
+    const next = () => screen.getAllByRole('button').filter((button) => button.className === 'is-next').map((button) => button.textContent);
+    expect(next()).toEqual(['uno', 'uno']);
     tap('dos');
     ['uno', 'dos', 'uno'].forEach(tap);
     await waitUntil('la llegada', () => isVisible('Has llegado'));

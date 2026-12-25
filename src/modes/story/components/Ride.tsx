@@ -116,13 +116,22 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
           <div className="story-meter" aria-hidden="true">
             <span ref={barRef} className="story-meter-fill is-time" />
           </div>
-          <p className="story-phrase" role="status">
-            {said.length > 0 ? detour.pieces.slice(0, said.length).join(' ') : 'Toca los trozos en orden:'}
+          <p className="story-phrase">
+            {detour.pieces.map((text, i) => (
+              <span key={i} className={i < said.length ? 'is-said' : i === said.length ? 'is-next' : ''}>
+                {text}
+              </span>
+            ))}
           </p>
-          <p className="story-phrase-goal">{detour.shout}</p>
           <div className="story-tiles">
             {tiles.map((tile) => (
-              <button key={tile.id} type="button" disabled={said.includes(tile.id)} onClick={() => say(tile)}>
+              <button
+                key={tile.id}
+                type="button"
+                className={tile.text === detour.pieces[said.length] ? 'is-next' : ''}
+                disabled={said.includes(tile.id)} 
+                onClick={() => say(tile)}
+              >
                 {tile.text}
               </button>
             ))}
