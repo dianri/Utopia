@@ -1,4 +1,5 @@
 import React from 'react';
+import { BACK_LEVEL, useBackButton } from '../../hooks/useBackButton';
 import { EncounterModals } from './components/EncounterModals';
 import { GameMapView } from './components/GameMapView';
 import { GameHud } from './components/HUD/GameHud';
@@ -7,18 +8,21 @@ import { HowToPlay } from './components/Lobby/HowToPlay';
 import { LobbyModals } from './components/Lobby/LobbyModals';
 import { MatchStatusScreens } from './components/PostGame/MatchStatusScreens';
 import { useGame } from './hooks/useGame';
+import type { ModeScreenProps } from '../types';
 
 /** Pantallas de «Caza del tesoro»: solo elige cuáles se ven. */
-export const TreasureHunt: React.FC = () => {
+export const TreasureHunt: React.FC<ModeScreenProps> = ({ onExit }) => {
   const game = useGame();
   const { room, myPlayer, cancelledAlertMessage } = game;
+  // Con una sala abierta hay que salir antes de ella
+  useBackButton(onExit !== undefined && !room, () => onExit?.(), BACK_LEVEL.exitMode);
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-hud-dark font-sans select-none">
       {room && myPlayer ? (
         <GameMapView key={room.id} game={game} room={room} myPlayer={myPlayer} />
       ) : (
-        <HomeScreen game={game} />
+        <HomeScreen game={game} onExit={onExit} />
       )}
 
       {room && myPlayer && room.status === 'playing' && (

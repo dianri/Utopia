@@ -1,0 +1,301 @@
+import { ensureAnonymousAuth, supabase } from '../../../lib/supabase';
+import type { AvatarId } from './avatars';
+
+/**
+ * Forma de un capítulo. Los textos no están en el código: vienen de `story_chapters`.
+ * Un capítulo es una lista de pasos que `Chapter.tsx` va enseñando.
+ */
+export type Point = [x: number, y: number];
+
+export interface TownData {
+  /** En metros, como todas las posiciones. */
+  width: number;
+  height: number;
+  /** Ancho y puntos de cada calle. */
+  roads: [number, Point[]][];
+  parks: Point[][];
+  /** 1 si es una superficie, 0 si es una línea. */
+  water: [0 | 1, Point[]][];
+  /** Centro, fachada, fondo, giro y color. */
+  houses: [number, number, number, number, number, number][];
+  trees: Point[];
+  /** Cerros: centro y radio. */
+  hills?: [number, number, number][];
+  labels?: [number, number, string][];
+  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar'][];
+  credit: string;
+}
+
+/** Aspecto de un personaje. Lo que falta sale del disfraz `base`. */
+export interface Look {
+  base?: AvatarId;
+  cape?: string;
+  tunic?: string;
+  gloves?: string;
+  scarf?: string;
+  hair?: string;
+  skin?: string;
+  /** Sombrero de ese disfraz; sin él, a pelo. */
+  hat?: AvatarId;
+  longHair?: boolean;
+  mean?: boolean;
+  /** No es una persona: monstruo de este color. */
+  creature?: string;
+}
+
+export interface CastMember {
+  name: string;
+  look: Look;
+}
+
+export interface Line {
+  /** Clave de `cast`, `me` para quien juega o nada si lo cuenta el narrador. */
+  who?: string;
+  text: string;
+}
+
+export interface Choice {
+  text: string;
+  reply: string;
+  ok?: boolean;
+}
+
+export interface Stop {
+  id: string;
+  at: Point;
+  who?: string;
+  label: string;
+  /** Si es una pieza de la antena, se dibuja junto al nombre. */
+  part?: AntennaPart;
+  lines: Line[];
+  /** Hay que acertar con una para seguir. */
+  choices?: Choice[];
+}
+
+interface StepBase {
+  /** Nombre de la misión; los pasos seguidos con el mismo nombre forman una. */
+  mission?: string;
+  /** Punto del mapa en el que aparece quien juega al empezar el paso. */
+  at?: Point;
+}
+
+export type Step = StepBase &
+  (
+    | { type: 'talk'; lines: Line[] }
+    | { type: 'balloon'; title: string; text: string }
+    | { type: 'visit'; goal: string; stops: Stop[] }
+    | {
+        type: 'lamps';
+        goal: string;
+        start: Point;
+        lamps: Point[];
+        patrols: Point[][];
+        /** Lo que se habla cada vez que pillan a quien juega, y la multa que le cae. */
+        caught: Line[][];
+        fines: Fine[];
+        /** Con tantas encendidas sin que le hayan pillado, la siguiente es una encerrona. */
+        ambushAt?: number;
+      }
+    | {
+        /** Duelo de cuerda al mejor de tres. */
+        type: 'tug';
+        title: string;
+        text: string;
+        rival: string;
+        /** Quiénes tiran al otro lado; si falta, solo `rival`. */
+        team?: string[];
+        taunts: string[];
+        /** Lo que dicen al pegar un tirón fuerte, al resbalar y al pelearse entre ellos. */
+        yank: string;
+        slip: string;
+        fight: string;
+        lost: string;
+      }
+    | {
+        type: 'chase';
+        goal: string;
+        who: string;
+        start: Point;
+        /** Una por golpe: lo que dice y cómo se le contesta. */
+        rounds: { line: string; choices: Choice[] }[];
+      }
+    | {
+        /** Montar una antena pieza a pieza y orientarla hacia cada zona. */
+        type: 'antenna';
+        build: AntennaBuild;
+        title: string;
+        text: string;
+        zones: string[];
+      }
+    | {
+        /** Colar bolas de humo por las ventanas cuando alguien se asoma. */
+        type: 'throw';
+        title: string;
+        text: string;
+        sign: string;
+        team: string[];
+        /** Quien también se asoma sin tener la culpa, y lo que dice si le dan. */
+        bystander: string;
+        oops: string;
+        taunts: string[];
+        won: string;
+      }
+    | {
+        /** Un coche que se desvía: hay que ordenar la frase antes de que pare. */
+        type: 'ride';
+        title: string;
+        text: string;
+        driver: string;
+        from: string;
+        to: string;
+        shop: string;
+        detours: Detour[];
+        won: string;
+      }
+    | { type: 'stone'; name: string; color: string; title: string; text: string }
+    | { type: 'end'; title: string; text: string; crowd: string[] }
+  );
+
+export type AntennaPart = 'mast' | 'dish' | 'cable' | 'router';
+
+export interface AntennaBuild {
+  title: string;
+  text: string;
+  parts: {
+    part: AntennaPart;
+    name: string;
+    /** Lo que tiene que estar puesto antes, y lo que se dice si aún no lo está. */
+    needs?: AntennaPart[];
+    early?: string;
+    placed: string;
+  }[];
+  /** Lo que se dice al ponerlas donde no van. */
+  misfits: string[];
+}
+
+export interface Fine {
+  reason: string;
+  price: string;
+  stamp: string;
+  /** Texto del botón. */
+  pay: string;
+}
+
+export type Purchase = 'cola' | 'snacks' | 'umbrella' | 'ice' | 'torch' | 'plant' | 'mop' | 'melon';
+
+export interface Detour {
+  line: string;
+  pieces: string[];
+  shout: string;
+  /** Lo que dice quien conduce mientras compra, frase a frase. */
+  calm: string[];
+  items: Purchase[];
+  bought: string;
+  /** Para igualmente, aunque se le diga la frase. */
+  stopsAnyway?: boolean;
+}
+
+export type StepOf<T extends Step['type']> = Extract<Step, { type: T }>;
+
+export interface ChapterContent {
+  /** Clave de `story_maps`. */
+  map: string;
+  start: Point;
+  cast: Record<string, CastMember>;
+  steps: Step[];
+}
+
+export interface Balloon {
+  color: string;
+  pattern: string;
+  /** Lo pintado a mano encima, en el formato de `balloonArt.ts`. */
+  drawing?: string;
+}
+
+export interface ChapterState {
+  balloon?: Balloon;
+  /** Lo ya hecho dentro del paso actual. */
+  done?: string[];
+  at?: Point;
+  /** La patrulla ya le ha pillado alguna vez. */
+  fined?: boolean;
+}
+
+export interface Progress {
+  chapter: number;
+  step: number;
+  state: ChapterState;
+}
+
+/** `title` y `content` solo llegan cuando está abierto. */
+export interface ChapterInfo {
+  chapter: number;
+  opens_at: string;
+  title?: string;
+  content?: ChapterContent;
+}
+
+export interface StoryData {
+  chapters: ChapterInfo[];
+  progress: Progress[];
+}
+
+/** Alguien que juega y el último capítulo que ha empezado, si ha empezado alguno. */
+export interface StoryPlayer {
+  nickname: string;
+  avatar: string;
+  is_me: boolean;
+  chapter: number | null;
+  step: number | null;
+}
+
+export interface OpenChapter extends ChapterInfo {
+  title: string;
+  content: ChapterContent;
+}
+
+export const isOpen = (info: ChapterInfo): info is OpenChapter => info.content !== undefined;
+
+export const progressOf = (story: StoryData, chapter: number): Progress =>
+  story.progress.find((entry) => entry.chapter === chapter) ?? { chapter, step: 0, state: {} };
+
+/** Piedras ganadas, con su recuerdo: son los pasos `stone` ya superados. */
+export const wonStones = (story: StoryData) =>
+  story.chapters
+    .filter(isOpen)
+    .flatMap(({ chapter, content }) => content.steps.slice(0, progressOf(story, chapter).step))
+    .filter((step): step is StepOf<'stone'> => step.type === 'stone');
+
+export const missionNames = (steps: Step[]) => [...new Set(steps.flatMap(({ mission }) => mission ?? []))];
+
+/** Por dónde se empieza al jugar una misión suelta: su primer paso y dónde habría acabado la anterior. */
+export function missionStart({ steps, start }: ChapterContent, mission: string): { step: number; at: Point } {
+  const first = steps.findIndex((step) => step.mission === mission);
+  const at = steps.slice(0, first).reduce<Point>((last, step) => {
+    if (step.type === 'visit') return step.stops[step.stops.length - 1].at;
+    return ('start' in step ? step.start : step.at) ?? last;
+  }, start);
+  return { step: first, at: steps[first].at ?? at };
+}
+
+/** Misión del paso actual y cuántas hay. Null si el paso no es de ninguna. */
+export function missionAt(steps: Step[], index: number) {
+  const names = missionNames(steps);
+  const name = steps[index]?.mission;
+  return name ? { name, number: names.indexOf(name) + 1, total: names.length } : null;
+}
+
+async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  await ensureAnonymousAuth();
+  const { data, error } = await (supabase.rpc as any)(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export const fetchStory = () => call<StoryData | null>('get_story');
+export const fetchTown = (id: string) => call<TownData | null>('get_story_map', { p_id: id });
+export const fetchPlayers = () => call<StoryPlayer[]>('list_story_players');
+
+/** Falso si el perfil se ha abierto en otro móvil. */
+export const saveProgress = ({ chapter, step, state }: Progress) =>
+  call<boolean>('save_story_progress', { p_chapter: chapter, p_step: step, p_state: state });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBackButton } from '../../../../hooks/useBackButton';
 import { CreateRoomModal } from './CreateRoomModal';
 import { JoinRoomModal } from './JoinRoomModal';
 import { LeaderboardModal } from '../PostGame/LeaderboardModal';
@@ -15,6 +16,14 @@ export const LobbyModals: React.FC<LobbyModalsProps> = ({ game }) => {
     targetPrivateGame, handleJoinRoom, setShowJoinModal, setTargetPrivateGame, showLeaderboard,
     setShowLeaderboard, isInviteLink, setIsInviteLink,
   } = game;
+  const closeJoin = () => {
+    setShowJoinModal(false);
+    setTargetPrivateGame(null);
+    setIsInviteLink(false);
+  };
+  useBackButton(showCreateModal, () => setShowCreateModal(false));
+  useBackButton(showJoinModal, closeJoin);
+  useBackButton(showLeaderboard, () => setShowLeaderboard(false));
 
   return (
     <>
@@ -31,11 +40,7 @@ export const LobbyModals: React.FC<LobbyModalsProps> = ({ game }) => {
           isInvite={isInviteLink}
           targetPrivateGame={targetPrivateGame}
           onConfirm={handleJoinRoom}
-          onCancel={() => {
-            setShowJoinModal(false);
-            setTargetPrivateGame(null);
-            setIsInviteLink(false);
-          }}
+          onCancel={closeJoin}
         />
       )}
 

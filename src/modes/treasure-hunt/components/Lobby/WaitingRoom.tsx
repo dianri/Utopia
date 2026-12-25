@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BACK_LEVEL, useBackButton } from '../../../../hooks/useBackButton';
 import type { GameRoom, Player, PlayerRole } from '../../../../types/game';
 import { Copy, Check, Play, LogOut, Users, Shield, HeartPulse, Eye, Crosshair, AlertTriangle, X, Share2 } from 'lucide-react';
 import { TREASURE_HUNT_CONTENT } from '../../content';
@@ -24,6 +25,8 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
   const [showConfirmLeave, setShowConfirmLeave] = useState<boolean>(false);
+  useBackButton(true, () => setShowConfirmLeave(true), BACK_LEVEL.screen);
+  useBackButton(showConfirmLeave, () => setShowConfirmLeave(false));
 
   const shareUrl = `${window.location.origin}${window.location.pathname}?room=${room.code}`;
 

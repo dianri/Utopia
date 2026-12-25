@@ -1,0 +1,65 @@
+import React, { useEffect, useState } from 'react';
+import { toAvatarId } from '../services/avatars';
+import { fetchPlayers, isOpen, missionAt } from '../services/chapter';
+import type { StoryData, StoryPlayer } from '../services/chapter';
+import { Character } from './Character';
+
+/** Sin el nombre de la misión, para no contar lo que viene a quien va por detrás. */
+const whereabouts = ({ chapter, step }: StoryPlayer, story: StoryData) => {
+  if (chapter === null || step === null) return 'Todavía no ha empezado';
+  const steps = story.chapters.filter(isOpen).find((info) => info.chapter === chapter)?.content.steps ?? [];
+  if (step >= steps.length) return `Ha terminado el capítulo ${chapter}`;
+  const mission = missionAt(steps, step);
+  return `Capítulo ${chapter}${mission ? `, misión ${mission.number} de ${mission.total}` : ''}`;
+};
+
+/** Quién juega y por dónde va cada persona. */
+export const Players: React.FC<{ story: StoryData; onBack: () => void }> = ({ story, onBack }) => {
+  const [players, setPlayers] = useState<StoryPlayer[] | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setHasFailed(false);
+    fetchPlayers()
+      .then((list) => !cancelled && setPlayers(list))
+      .catch((err) => {
+        console.warn('No se ha podido cargar quién juega:', err);
+        if (!cancelled) setHasFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  return (
+    <main>
+      <h1>Quién juega</h1>
+      {!players && !hasFailed && <p role="status">Cargando…</p>}
+      {hasFailed && (
+        <>
+          <p>No he podido cargar la lista. Comprueba la conexión.</p>
+          <button type="button" className="story-button main" onClick={() => setAttempt(attempt + 1)}>
+            Volver a intentarlo
+          </button>
+        </>
+      )}
+      {players?.map((player, i) => (
+        <article key={i} className="story-card">
+          <Character avatar={toAvatarId(player.avatar)} portrait={null} bust />
+          <div>
+            <h2>
+              {player.nickname}
+              {player.is_me && ' (tú)'}
+            </h2>
+            <p>{whereabouts(player, story)}</p>
+          </div>
+        </article>
+      ))}
+      <button type="button" className="story-button" onClick={onBack}>
+        Volver
+      </button>
+    </main>
+  );
+};

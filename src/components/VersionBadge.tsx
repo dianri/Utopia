@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackButton } from '../hooks/useBackButton';
 import { RefreshCw, X } from 'lucide-react';
 import { supabaseSchema } from '../lib/supabase';
 import { fetchPublishedVersion, updateApp } from '../services/appUpdate';
@@ -12,6 +13,7 @@ const CHECK_INTERVAL_MS = 5 * 60 * 1000;
  */
 export const VersionBadge: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  useBackButton(isOpen, () => setIsOpen(false));
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [publishedVersion, setPublishedVersion] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);

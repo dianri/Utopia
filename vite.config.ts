@@ -71,7 +71,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         // version.json se consulta siempre al servidor: precargado, nunca avisaría de una versión nueva.
-        globIgnores: ['**/node_modules/**/*', 'version.json'],
+        // Los dibujos de un modo que puede estar cerrado no se descargan hasta entrar en él.
+        globIgnores: ['**/node_modules/**/*', 'version.json', 'assets/modes/story/**', '**/vision_*'],
         navigateFallbackDenylist: [/^\/version\.json/],
         runtimeCaching: [
           {

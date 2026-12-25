@@ -1,0 +1,363 @@
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { BACK_LEVEL, useBackButton } from '../../../hooks/useBackButton';
+import type { Profile } from '../../../services/profile';
+import { soundEffects } from '../../../services/soundEffects';
+import { FrozenContext } from '../hooks/useFrames';
+import { toAvatarId } from '../services/avatars';
+import { missionAt } from '../services/chapter';
+import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
+import { sounds } from '../services/sounds';
+import { Antenna } from './Antenna';
+import { PartIcon } from './AntennaParts';
+import { BalloonMaker } from './BalloonMaker';
+import { BalloonShape } from './BalloonShape';
+import { CastFigure, Character } from './Character';
+import { Confetti } from './Confetti';
+import { Dialogue } from './Dialogue';
+import { FineTicket } from './FineTicket';
+import { Lamp } from './Lamp';
+import { LeavePrompt } from './LeavePrompt';
+import { PatrolCar } from './PatrolCar';
+import { Ride } from './Ride';
+import { SmokeThrow } from './SmokeThrow';
+import { Stone } from './Stone';
+import { TownMap } from './TownMap';
+import type { Actor } from './TownMap';
+import { TugOfWar } from './TugOfWar';
+import { MOST_CABLES, Wiring } from './Wiring';
+
+/** En metros. Lo justo para quedarse al lado sin taparse. */
+const STOP_REACH = 20;
+const LAMP_REACH = 9;
+/** Cables de la primera farola; cada dos encendidas, uno más. */
+const FEWEST_CABLES = 4;
+const CHASE_REACH = 20;
+const PATROL_REACH = 34;
+
+interface ChapterProps {
+  chapter: OpenChapter;
+  town: TownData;
+  profile: Profile;
+  saved: Progress;
+  isReplay: boolean;
+  /** Si solo se juega una misión, al terminarla se sale. */
+  only?: string;
+  onProgress: (progress: Progress) => void;
+  onExit: () => void;
+}
+
+interface Talk {
+  lines: Line[];
+  choices?: Choice[];
+  canRetry?: boolean;
+  onDone: (ok: boolean) => void;
+}
+
+/** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, only, onProgress, onExit }) => {
+  const { cast, steps, start } = chapter.content;
+  const [index, setIndex] = useState(saved.step);
+  const [state, setState] = useState<ChapterState>(saved.state);
+  const [talk, setTalk] = useState<Talk | null>(null);
+  const [fine, setFine] = useState<Fine | null>(null);
+  const [isPainting, setIsPainting] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const isFrozen = useContext(FrozenContext) || isLeaving;
+  useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
+  /** Farola que se está arreglando y si su caja está abierta. */
+  const [wiring, setWiring] = useState<{ id: string; isOpen: boolean } | null>(null);
+  const [timesCaught, setTimesCaught] = useState(0);
+  const [warp, setWarp] = useState<{ to: Point }>();
+
+  const step = steps[index];
+  const mission = missionAt(steps, index);
+  // Si se han quitado farolas con el paso a medias, las que ya no existen no cuentan
+  const done = (state.done ?? []).filter((id) => step?.type !== 'lamps' || Number(id) < step.lamps.length);
+
+  const missionName = mission?.name;
+  useEffect(() => {
+    if (missionName) sounds.mission();
+  }, [missionName]);
+  useEffect(() => {
+    if (step?.type === 'stone') sounds.sparkle();
+    if (step?.type === 'end') sounds.cheer();
+  }, [step]);
+
+  const update = (step: number, next: ChapterState) => {
+    setIndex(step);
+    setState(next);
+    onProgress({ chapter: chapter.chapter, step, state: next });
+  };
+  const nextStep = (changes: ChapterState = {}) => {
+    if (only && steps[index + 1]?.mission !== only) return onExit();
+    const jump = steps[index + 1]?.at;
+    if (jump) setWarp({ to: jump });
+    update(index + 1, { ...state, done: undefined, ...changes, ...(jump && { at: jump }) });
+  };
+
+  /** Apunta algo hecho dentro del paso; con lo último se pasa al siguiente. */
+  const complete = (id: string, total: number, at?: Point) => {
+    const all = [...done, id];
+    if (all.length >= total) nextStep({ at });
+    else update(index, { ...state, done: all, at });
+  };
+
+  // La primera vez que le pillan está preparada
+  const isAmbush = step?.type === 'lamps' && !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt;
+
+  const throwTeam = useMemo(() => (step?.type === 'throw' ? step.team.map((who) => cast[who]) : []), [step, cast]);
+
+  const actors = useMemo<Actor[]>(() => {
+    const id = (name: string | number) => `${index}:${name}`;
+    const done = state.done ?? [];
+    if (step?.type === 'visit') {
+      return step.stops
+        .filter((stop) => !done.includes(stop.id))
+        .map((stop) => ({
+          id: id(stop.id),
+          at: stop.at,
+          label: stop.label,
+          reach: STOP_REACH,
+          figure: stop.who ? (
+            <CastFigure member={cast[stop.who]} />
+          ) : (
+            <span className="story-flag">
+              {stop.part && <PartIcon part={stop.part} />}
+              {stop.label}
+            </span>
+          ),
+        }));
+    }
+    if (step?.type === 'lamps') {
+      return [
+        ...step.lamps.map((at, i) => {
+          const isLit = done.includes(String(i));
+          return {
+            id: id(i), at, reach: isLit ? -1 : LAMP_REACH, quiet: isLit,
+            onlyWhenStopped: true,
+            label: isLit ? 'Farola encendida' : 'Farola apagada',
+            figure: <Lamp isLit={isLit} />,
+          };
+        }),
+        ...step.patrols.map((route, i): Actor => ({
+          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true, onlyWhileBusy: true,
+          ambush: isAmbush,
+          quiet: true, label: 'Patrulla', figure: <PatrolCar />,
+        })),
+      ];
+    }
+    if (step?.type === 'chase') {
+      return [{
+        id: id('rival'), at: step.start, moves: 'flee', reach: CHASE_REACH, label: cast[step.who].name,
+        figure: <CastFigure member={cast[step.who]} />,
+      }];
+    }
+    return [];
+  }, [step, index, state.done, isAmbush, cast]);
+
+  const handleReach = (actorId: string, at: Point) => {
+    const id = actorId.slice(actorId.indexOf(':') + 1);
+    if (step.type === 'visit') {
+      const stop = step.stops.find((candidate) => candidate.id === id)!;
+      soundEffects.playTone(660, 0.12, 'triangle');
+      setTalk({
+        lines: stop.lines,
+        choices: stop.choices,
+        canRetry: true,
+        onDone: () => {
+          setTalk(null);
+          complete(id, step.stops.length, at);
+        },
+      });
+    } else if (step.type === 'lamps' && id.startsWith('patrol')) {
+      soundEffects.playAlarm();
+      setWiring(null);
+      setTimesCaught(timesCaught + 1);
+      setTalk({
+        lines: step.caught[timesCaught % step.caught.length],
+        onDone: () => {
+          setTalk(null);
+          setFine(step.fines[timesCaught % step.fines.length]);
+          setWarp({ to: step.start });
+          update(index, { ...state, fined: true, at: step.start });
+        },
+      });
+    } else if (step.type === 'lamps') {
+      setWiring({ id, isOpen: true });
+    } else if (step.type === 'chase') {
+      const round = step.rounds[done.length];
+      setTalk({
+        lines: [{ who: step.who, text: round.line }],
+        choices: round.choices,
+        onDone: (ok) => {
+          setTalk(null);
+          if (!ok) return;
+          soundEffects.playCrateLoot();
+          complete(String(done.length), step.rounds.length, at);
+        },
+      });
+    }
+  };
+
+  const avatar = toAvatarId(profile.avatar);
+  const figure = useCallback(
+    (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={state.balloon} bust={bust} />,
+    [avatar, profile.portrait, state.balloon]
+  );
+  const isOnMap = step?.type === 'visit' || step?.type === 'lamps' || step?.type === 'chase';
+  const total = step?.type === 'visit' ? step.stops.length : step?.type === 'lamps' ? step.lamps.length : step?.type === 'chase' ? step.rounds.length : 0;
+
+  const renderPanel = () => {
+    if (talk || step.type === 'talk') {
+      const { lines, choices, canRetry, onDone } = talk ?? { lines: (step as { lines: Line[] }).lines, onDone: () => nextStep() };
+      return (
+        <Dialogue
+          key={`${index}-${done.length}-${timesCaught}`}
+          {...{ lines, choices, canRetry, onDone, cast }}
+          me={{ name: profile.nickname, bust: figure(true) }}
+        />
+      );
+    }
+    switch (step.type) {
+      case 'balloon':
+        return <BalloonMaker title={step.title} text={step.text} onDone={(balloon) => nextStep({ balloon })} />;
+      case 'tug':
+        return <TugOfWar key={index} step={step} name={cast[step.rival].name} team={(step.team ?? [step.rival]).map((who) => cast[who])} me={figure()} onWin={() => nextStep()} />;
+      case 'antenna':
+        return <Antenna key={index} step={step} onWin={() => nextStep()} />;
+      case 'throw':
+        return <SmokeThrow key={index} step={step} team={throwTeam} bystander={cast[step.bystander]} me={figure()} onWin={() => nextStep()} />;
+      case 'ride':
+        return <Ride key={index} step={step} driver={cast[step.driver]} me={figure(true)} onWin={() => nextStep()} />;
+      case 'stone':
+        return (
+          <main className="story-panel">
+            <Confetti />
+            <p>Has ganado la {step.name}</p>
+            <Stone color={step.color} className="story-stone" />
+            <h1>{step.title}</h1>
+            <p className="story-memory">{step.text}</p>
+            <button type="button" className="story-button main" onClick={() => nextStep()}>
+              Guardar el recuerdo
+            </button>
+          </main>
+        );
+      case 'end':
+        return (
+          <main className="story-panel">
+            <Confetti />
+            <h1>{step.title}</h1>
+            <div className="story-crowd">
+              {step.crowd.map((who) => (
+                <CastFigure key={who} member={cast[who]} />
+              ))}
+              {figure()}
+            </div>
+            <p>{step.text}</p>
+            <button
+              type="button"
+              className="story-button main"
+              onClick={() => {
+                nextStep();
+                onExit();
+              }}
+            >
+              Terminar
+            </button>
+          </main>
+        );
+      default:
+        return null;
+    }
+  };
+
+  if (!step) return null;
+  return (
+    <FrozenContext.Provider value={isFrozen}>
+      <div className="story-stage">
+        <TownMap
+          town={town}
+          start={state.at ?? start}
+          me={figure()}
+          actors={actors}
+          night={step.type === 'lamps'}
+          isBusy={wiring?.isOpen}
+          paused={!isOnMap || talk !== null || fine !== null || isPainting}
+          onReach={handleReach}
+          warp={warp}
+        />
+        {(isOnMap || step.type === 'talk') && (
+          <header className="story-hud">
+            <button type="button" className="story-close" aria-label="Salir del capítulo" onClick={() => setIsLeaving(true)}>
+              ✕
+            </button>
+            {mission && (
+              <div key={mission.name}>
+                <small>
+                  Misión {mission.number} de {mission.total}
+                </small>
+                <strong>{mission.name}</strong>
+                {'goal' in step && (
+                  <span>
+                    {step.goal}
+                    {total > 1 && ` (${done.length} de ${total})`}
+                  </span>
+                )}
+              </div>
+            )}
+            {isOnMap && !talk && !wiring?.isOpen && state.balloon && (
+              <button type="button" className="story-close story-repaint" aria-label="Pintar mi globo" onClick={() => setIsPainting(true)}>
+                <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="7" strokeLinejoin="round" aria-hidden="true">
+                  <BalloonShape {...state.balloon} />
+                </svg>
+              </button>
+            )}
+          </header>
+        )}
+        {renderPanel()}
+        {step.type === 'lamps' && wiring && (
+          <Wiring
+            key={wiring.id}
+            cables={Math.min(MOST_CABLES, FEWEST_CABLES + Math.floor(done.length / 2))}
+            isOpen={wiring.isOpen}
+            isTooLate={isAmbush}
+            onClose={() => setWiring({ ...wiring, isOpen: false })}
+            onDone={() => {
+              // En la encerrona no da tiempo: la patrulla está llegando
+              if (isAmbush) return;
+              sounds.lampOn();
+              setWiring(null);
+              complete(wiring.id, step.lamps.length, step.lamps[Number(wiring.id)]);
+            }}
+          />
+        )}
+        {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
+        {isPainting && (
+          <BalloonMaker
+            title="Tu globo"
+            initial={state.balloon}
+            onCancel={() => setIsPainting(false)}
+            onDone={(balloon) => {
+              setIsPainting(false);
+              update(index, { ...state, balloon });
+            }}
+          />
+        )}
+        {isLeaving && (
+          <LeavePrompt
+            title="¿Salir del capítulo?"
+            text={
+              isReplay
+                ? 'Lo estás repitiendo, así que no se guarda por dónde vas.'
+                : 'Se guarda por qué misión vas. Si estás en mitad de un juego, ese juego empezará de nuevo.'
+            }
+            stay="Quedarme"
+            leave="Salir"
+            onStay={() => setIsLeaving(false)}
+            onLeave={onExit}
+          />
+        )}
+      </div>
+    </FrozenContext.Provider>
+  );
+};

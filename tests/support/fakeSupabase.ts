@@ -233,10 +233,22 @@ export class FakeServer {
   channels: FakeChannel[] = [];
   sent: SentBroadcast[] = [];
   rpcCalls: { name: string; args: Row }[] = [];
+  /** Modos que la base de datos da por abiertos, además de la caza del tesoro. */
+  openModes: { mode_id: string; name: string; tagline: string }[] = [];
+  /** Clave del modo, si la pide, y si este móvil ya la ha acertado. */
+  modeKey: string | null = null;
+  isUnlocked = false;
+  /** Perfiles, cada uno con el móvil (usuario anónimo) que lo tiene abierto. */
+  profiles: Row[] = [];
   /** Cuánto adelanta el reloj del servidor al del móvil. */
   clockAheadMs = 0;
+  /** Historia: capítulos, mapa y progreso por perfil. */
+  chapters: Row[] = [];
+  storyMap: Row | null = null;
+  storyProgress = new Map<string, Row[]>();
   private online = new Map<string, Row>();
   private nextId = 1;
+  private wrongCodes = 0;
 
   reset() {
     this.userId = 'user-me';
@@ -244,6 +256,14 @@ export class FakeServer {
     this.channels = [];
     this.sent = [];
     this.rpcCalls = [];
+    this.openModes = [];
+    this.modeKey = null;
+    this.isUnlocked = false;
+    this.profiles = [];
+    this.wrongCodes = 0;
+    this.chapters = [];
+    this.storyMap = null;
+    this.storyProgress.clear();
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -334,6 +354,77 @@ export class FakeServer {
 
   // ---------- RPC ----------
   private rpcs: Record<string, (args: Row) => Result> = {
+    list_open_modes: () => ({
+      data: this.openModes?.map((mode) => ({ ...mode, is_locked: this.modeKey !== null && !this.isUnlocked })),
+      error: null,
+    }),
+    unlock_mode: ({ p_key }) => {
+      if (this.wrongCodes >= 5) return { data: 'wait', error: null };
+      this.isUnlocked = p_key === this.modeKey;
+      if (!this.isUnlocked) this.wrongCodes++;
+      return { data: this.isUnlocked ? 'ok' : 'wrong', error: null };
+    },
+    get_my_profile: () => ({ data: this.myProfile(), error: null }),
+    save_profile: ({ p_nickname, p_avatar, p_portrait }) => {
+      let mine = this.myProfile();
+      if (!mine) {
+        const id = this.nextId++;
+        mine = { id: `profile-${id}`, code: `PRUEBA-CODIGO-${1000 + id}`, active_user_id: this.userId };
+        this.profiles.push(mine);
+      }
+      return { data: Object.assign(mine, { nickname: p_nickname, avatar: p_avatar, portrait: p_portrait }), error: null };
+    },
+    claim_profile: ({ p_code }) => {
+      if (this.wrongCodes >= 5) return { data: { status: 'wait' }, error: null };
+      const profile = this.profiles.find(({ code }) => code === String(p_code).trim().toUpperCase());
+      if (!profile) {
+        this.wrongCodes++;
+        return { data: { status: 'wrong' }, error: null };
+      }
+      const previous = this.myProfile();
+      if (previous) previous.active_user_id = null;
+      profile.active_user_id = this.userId;
+      return { data: { status: 'ok', profile }, error: null };
+    },
+    get_story: () => {
+      const mine = this.myProfile();
+      return {
+        data: mine && {
+          chapters: this.chapters.map(({ title, content, ...info }) =>
+            new Date(info.opens_at).getTime() <= Date.now() ? { ...info, title, content } : info
+          ),
+          progress: this.storyProgress.get(mine.id) ?? [],
+        },
+        error: null,
+      };
+    },
+    list_story_players: () => ({
+      data: this.profiles.map((profile) => {
+        const last = (this.storyProgress.get(profile.id) ?? []).filter(({ step }) => step > 0).pop();
+        return {
+          nickname: profile.nickname, avatar: profile.avatar, is_me: profile === this.myProfile(),
+          chapter: last?.chapter ?? null, step: last?.step ?? null,
+        };
+      }),
+      error: null,
+    }),
+    get_story_map: () => ({ data: this.storyMap, error: null }),
+    save_story_progress: ({ p_chapter, p_step, p_state }) => {
+      const mine = this.myProfile();
+      if (!mine) return { data: false, error: null };
+      const all = this.storyProgress.get(mine.id) ?? [];
+      const saved = all.find(({ chapter }) => chapter === p_chapter);
+      if (!saved) all.push({ chapter: p_chapter, step: p_step, state: p_state });
+      else if (p_step >= saved.step) Object.assign(saved, { step: p_step, state: p_state });
+      this.storyProgress.set(mine.id, all);
+      return { data: true, error: null };
+    },
+    renew_profile_code: () => {
+      const mine = this.myProfile();
+      if (!mine) return fail('Este móvil no tiene perfil');
+      mine.code = `PRUEBA-NUEVO-${1000 + this.nextId++}`;
+      return { data: mine, error: null };
+    },
     cleanup_stale_games: () => ({ data: null, error: null }),
     generate_room_code: () => ({ data: 'NUEVA1', error: null }),
     list_open_games: () => ({
@@ -458,6 +549,10 @@ export class FakeServer {
         });
       }),
   };
+
+  private myProfile(): Row | null {
+    return this.profiles.find((profile) => profile.active_user_id === this.userId) ?? null;
+  }
 
   /** El servidor registra la derrota de un jugador en un duelo (efecto de `resolve_pvp_duel`). */
   downPlayer(row: Row) {

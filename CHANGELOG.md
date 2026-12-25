@@ -5,6 +5,22 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.24.0 · Un modo puede pedir una clave para entrar (`ModeKey.tsx`, `openModes.ts`):** se pone en la base de datos y se comprueba allí, con un tope de intentos. Migración `add_mode_access_key` (en `public`, `add_mode_access_key_public`).
+- **v1.23.0 · Sonidos y efectos en el modo en desarrollo (`sounds.ts`, `Confetti.tsx`):** voces, pasos, sirena, chispazos y demás, hechos en el momento y sin archivos, con un botón para apagarlos en el inicio del modo. Las animaciones solo mueven y cambian la opacidad.
+- **v1.22.0 · El minijuego de lanzar, en el modo en desarrollo, se juega tocando la ventana (`SmokeThrow.tsx`):** hay cinco ventanas que se abren y se cierran, con gente que se asoma y se esconde.
+- **v1.21.0 · Las farolas se encienden uniendo cables por colores, en el modo en desarrollo (`Wiring.tsx`):** la patrulla solo pilla con la caja abierta, y se puede cerrar para disimular sin perder lo unido.
+- **v1.20.0 · Al compartir una captura se añade el enlace al juego, que también se puede copiar (`ShareButton.tsx`).**
+- **v1.19.0 · En el modo en desarrollo, un capítulo terminado deja elegir misión (`Missions.tsx`) y el juego de la antena empieza montándola pieza a pieza (`AntennaBuilder.tsx`):** las piezas llevan icono en el mapa y ya no hay patrulla en ese juego.
+- **v1.18.0 · El modo en desarrollo pregunta antes de salir de un capítulo o de perder cambios sin guardar (`LeavePrompt.tsx`).**
+- **v1.17.0 · La patrulla pilla al menos una vez y pone una multa (`TownMap.tsx`, `FineTicket.tsx`):** el contenido decide a partir de qué farola hay encerrona.
+- **v1.16.1 · El globo se abre directamente para pintar (`BalloonMaker.tsx`).**
+- **v1.16.0 · Botón para compartir una captura de la pantalla, en el modo en desarrollo (`ShareButton.tsx`):** usa `modern-screenshot`, que solo se descarga al pulsarlo. El juego se para mientras tanto.
+- **v1.15.0 · Lista de quién juega y por dónde va, en el modo en desarrollo (`Players.tsx`):** migración `add_story_players` (en `public`, `add_story_players_public`).
+- **v1.14.0 · El botón de atrás del móvil también funciona en «Caza del tesoro»:** cierra la ventana abierta y, en la sala de espera o en plena partida, pregunta antes de salir.
+- **v1.13.1 · El botón de atrás del móvil vuelve a la pantalla anterior en vez de cerrar la app (`useBackButton.ts`):** de momento solo en el modo en desarrollo.
+- **v1.13.0 · En el viaje en coche, las compras se ven entrar en el maletero y quien conduce responde (`Ride.tsx`, `Shopping.tsx`):** hay paradas que hace aunque se le diga la frase.
+- **v1.12.2 · El trozo de la frase que toca pulsar se marca de color (`Ride.tsx`).**
+- **v1.12.1 · La patrulla solo pilla a quien está manipulando una farola (`TownMap.tsx`):** pasar a su lado ya no cuenta, y las farolas solo se manipulan estando parado.
 - **v1.8.1 · El juego pasa a ser el modo «Caza del tesoro» (`src/modes/`, `modeContent.ts`):**
   - Preparación para tener varios modos independientes. Las pantallas, reglas, textos, números y dibujos del juego están ahora en su carpeta, y el motor los pide al modo activo. No cambia nada para quien juega.
   - `tests/modes.test.ts` impide que un modo use código o dibujos de otro y que el motor dependa de un modo.
@@ -15,6 +31,26 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
 
 ### Added
+- **v1.12.0 · Pintar el globo con el dedo en el modo en desarrollo (`BalloonMaker.tsx`, `balloonArt.ts`):**
+  - Siete colores, tres grosores, deshacer y borrar. El dibujo va encima del color y del estampado, y se ve en el mapa y en los juegos. Se puede retocar en cualquier momento desde el mapa.
+  - Se guarda con el progreso en un texto de unos 3 KB como mucho, dentro del límite que ya tenía la base de datos. Sin migraciones.
+- **v1.11.0 · Más juegos y más recorrido en el modo en desarrollo (`src/modes/story/`):**
+  - Tres tipos de paso nuevos: orientar una antena sin que te vean (`Antenna.tsx`), lanzar por una ventana (`SmokeThrow.tsx`, `throwing.ts`) y ordenar una frase a contrarreloj durante un viaje (`Ride.tsx`).
+  - Duelo de cuerda al mejor de tres rondas, con tirones a ritmo, momentos de aguantar, y un equipo rival que se resbala y se pelea entre sí (`TugOfWar.tsx`, `tug.ts`).
+  - Las farolas se encienden tras unos segundos al lado, con un anillo que se llena y se vacía al alejarse. Puede haber varias patrullas (`patrols`) y se ven como coches de policía.
+  - El mapa dibuja cerros, nombres de sitios y edificios señalados si vienen en sus datos. Un paso puede empezar en otro punto (`at`) y quien huye ya no se va a la otra punta del mapa.
+  - Sin migraciones. El contenido de los capítulos sigue en la base de datos.
+- **v1.10.0 · Capítulos del modo en desarrollo (`src/modes/story/`):**
+  - Mapa dibujado de un pueblo, con calles de OpenStreetMap, por el que se anda tocando. Los pasos de cada capítulo (conversaciones, misiones, persecución, duelo de cuerda, recuerdos) se leen de la base de datos, así que se pueden corregir textos sin publicar una versión nueva.
+  - El progreso se guarda en cada paso, viaja con el perfil a otro móvil y se reintenta si no hay conexión. Un capítulo terminado se puede repetir sin perder nada.
+  - Base de datos: migración `20261225002427_add_story_chapters` (tablas `story_maps`, `story_chapters` y `story_progress`, y RPC `get_story`, `get_story_map` y `save_story_progress`).
+- **v1.9.0 · Elegir modo y perfil de jugador (`App.tsx`, `ModeChooser.tsx`, `openModes.ts`, `useProfile.ts`, `src/modes/story/`):**
+  - Si hay más de un modo abierto, la app pregunta a cuál se juega. Con uno solo entra directa, como hasta ahora. Los enlaces de invitación y las partidas a medias no pasan por esa pantalla.
+  - Base de un modo nuevo, en desarrollo. No se ve hasta que la base de datos lo abre.
+  - Perfil con nombre, ocho avatares y, si se quiere, la cara en dibujo a partir de un selfie o una foto. El dibujo se hace en el móvil y la foto no se envía.
+  - Código personal para pasar el perfil a otro móvil, con un solo móvil activo a la vez. Se puede renovar, y cinco códigos equivocados obligan a esperar 15 minutos.
+  - Nueva dependencia: `@mediapipe/tasks-vision` (unos 10 MB que solo se descargan al hacerse el primer dibujo).
+  - Base de datos: migración `20261225001015_add_profiles_and_mode_releases` (tablas `mode_releases`, `profiles` y `profile_code_failures`, y RPC `list_open_modes`, `get_my_profile`, `save_profile`, `claim_profile` y `renew_profile_code`).
 - **v1.7.0 · Mascotas que se ven y con poder propio (`petPowers.ts`, `usePetPowers.ts`, `ArenaPets.tsx`, `usePetCueEffects.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - En la arena salen junto al enemigo, atacan, se ponen delante cuando reciben un golpe por su dueño y caen al quedarse sin vida. En los duelos también se ven las del rival. Sustituye a los avisos pequeños de la esquina.
   - **Perro:** ladra y señala a quien se acerca a menos de 120 m. **Conejo:** trae cajas desde 100 m. **Dron:** dispara en el mapa a monstruos a menos de 60 m (40 de daño cada 2,5 s). **Ratón eléctrico:** paraliza al monstruo 2 s cada 10 s. **Gato:** esquiva 1 de cada 4 golpes (antes 1 de cada 10). **Robot médico:** cura 10 cada 5 s, también en combate (antes 2 y solo fuera).
