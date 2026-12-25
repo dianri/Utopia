@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.28.0 · Dos minijuegos rehechos en el modo en desarrollo:** en `tails` gana quien se queda con todas las colas, todo el mundo roba a todo el mundo y correr gasta el aliento (`foxTails.ts`); en `potato` el globo se suelta acertando un número con «más» y «menos», en un teclado propio (`hotPotato.ts`, `NumberPad.tsx`). El contenido de esos pasos lleva campos nuevos (`cheats`, `spare`, `questions`) y se carga antes de subir la web. Sin migración.
 - **v1.27.0 · La flecha de un objetivo acerca hasta que se ve, sin llegar, en el modo en desarrollo (`TownMap.tsx`):** el último tramo lo anda quien juega. Sin migración.
 - **v1.26.0 · Tocar la flecha de un objetivo lleva andando hasta él en el modo en desarrollo (`TownMap.tsx`):** si quien está allí se mueve, lo sigue. Tocar una calle o a un personaje funciona como antes. Sin migración.
 - **v1.25.0 · Cinco minijuegos y conversaciones con pregunta en el modo en desarrollo (`src/modes/story/`):** pasos `tails`, `potato`, `hill`, `crumbs` y `embers`, con sus reglas en `services/` y un marco común (`Contest.tsx`, `Arena.tsx`). Un paso puede ser de noche (`night`), y el globo de un capítulo sigue en los siguientes. Sin migración.
