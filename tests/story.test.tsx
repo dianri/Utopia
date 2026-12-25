@@ -113,7 +113,8 @@ describe('capítulos', () => {
 
     await walkTo('Sitio B', 'Has llegado');
     await click('Seguir');
-    await walkTo('Farola apagada', 'Recuerdo de prueba');
+    await walkTo('Farola apagada', 'Une cada cable con el de su color');
+    await joinCables();
     await click('Guardar el recuerdo');
 
     await walkTo('Bicho', 'Excusa');
@@ -233,6 +234,14 @@ describe('capítulos', () => {
     expect(missionStart(CONTENT, 'Tres')).toEqual({ step: 5, at: [280, 280] });
   });
 
+  const joinCables = async () => {
+    for (const cable of screen.getAllByRole('button', { name: /^Cable / })) {
+      const color = cable.getAttribute('aria-label')!.replace('Cable ', '');
+      await click(`Cable ${color}`);
+      await click(`Enganche ${color}`);
+    }
+  };
+
   /** Empieza parado junto a una farola, con la patrulla quieta en un punto. */
   const playLamps = async (patrol: [number, number], ambushAt?: number) => {
     const lamps = CONTENT.steps[3] as Extract<ChapterContent['steps'][number], { type: 'lamps' }>;
@@ -242,7 +251,7 @@ describe('capítulos', () => {
     server.storyProgress.set('profile-seed', [{ chapter: 1, step: 0, state: { at: [20, 280], done: ['7'] } }]);
     await openStory();
     await click('Empezar');
-    expect(isVisible(/0 de 2/)).toBe(true);
+    expect(isVisible(/\(0 de 2\)/)).toBe(true);
   };
 
   let elapsedTaps = 0;
@@ -259,24 +268,45 @@ describe('capítulos', () => {
   it('en la encerrona la patrulla llega aunque esté lejos, y solo pasa una vez', async () => {
     await playLamps([280, 280], 0);
     await waitUntil('la patrulla', () => isVisible('Te han visto'), 20_000);
-    expect(isVisible(/0 de 2/)).toBe(true);
+    expect(isVisible(/\(0 de 2\)/)).toBe(true);
     await click('Seguir');
     await click('Pagar');
     await waitUntil('la farola', () => {
-      if (isVisible(/1 de 2/)) return true;
+      if (isVisible(/\(1 de 2\)/)) return true;
       if (isVisible('Te han visto')) throw new Error('Le han vuelto a pillar');
+      if (screen.queryByRole('dialog', { name: 'Caja de la farola' })) return true;
       const [lamp] = screen.getAllByRole('button', { name: 'Farola apagada' });
       if (elapsedTaps++ === 0) fireEvent.click(lamp);
       return false;
     }, 40_000);
+    await joinCables();
+    expect(isVisible(/\(1 de 2\)/)).toBe(true);
   });
 
   it('la patrulla no pilla a quien solo pasa a su lado', async () => {
     await playLamps([280, 280]);
-    await waitUntil('la primera farola', () => isVisible(/1 de 2/), 20_000);
+    await waitUntil('la caja', () => isVisible('Une cada cable con el de su color'));
+    await joinCables();
+    expect(isVisible(/\(1 de 2\)/)).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Patrulla' }));
     await advance(12_000);
     expect(isVisible('Te han visto')).toBe(false);
+  });
+
+  it('se puede cerrar la caja para disimular y seguir luego donde se dejó', async () => {
+    await playLamps([280, 280]);
+    await waitUntil('la caja', () => isVisible('Une cada cable con el de su color'));
+    await click('Cable rojo');
+    await click('Enganche azul');
+    expect(isVisible(/¡Chispazo!/)).toBe(true);
+    await click('Cable rojo');
+    await click('Enganche rojo');
+    await click('Cerrar y disimular');
+    await advance(2_000);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Farola apagada' })[0]);
+    await waitUntil('la caja otra vez', () => screen.queryByRole('dialog') !== null);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cable rojo' }).disabled).toBe(true);
   });
 
   it('reintenta guardar cuando vuelve la conexión', async () => {
