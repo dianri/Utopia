@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.27.0 · La flecha de un objetivo acerca hasta que se ve, sin llegar, en el modo en desarrollo (`TownMap.tsx`):** el último tramo lo anda quien juega. Sin migración.
 - **v1.26.0 · Tocar la flecha de un objetivo lleva andando hasta él en el modo en desarrollo (`TownMap.tsx`):** si quien está allí se mueve, lo sigue. Tocar una calle o a un personaje funciona como antes. Sin migración.
 - **v1.25.0 · Cinco minijuegos y conversaciones con pregunta en el modo en desarrollo (`src/modes/story/`):** pasos `tails`, `potato`, `hill`, `crumbs` y `embers`, con sus reglas en `services/` y un marco común (`Contest.tsx`, `Arena.tsx`). Un paso puede ser de noche (`night`), y el globo de un capítulo sigue en los siguientes. Sin migración.
 - **v1.24.0 · Un modo puede pedir una clave para entrar (`ModeKey.tsx`, `openModes.ts`):** se pone en la base de datos y se comprueba allí, con un tope de intentos. Migración `add_mode_access_key` (en `public`, `add_mode_access_key_public`).
