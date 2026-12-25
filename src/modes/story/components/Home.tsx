@@ -3,7 +3,7 @@ import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
 import { useStory } from '../hooks/useStory';
-import { fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
+import { balloonFor, fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
 import { sounds } from '../services/sounds';
 import { Chapter } from './Chapter';
@@ -93,12 +93,15 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       if (!town) throw new Error('El mapa no existe');
       const saved = progressOf(story!, chapter.chapter);
       const isReplay = saved.step >= chapter.content.steps.length;
-      let from = saved;
+      const balloon = balloonFor(story!, chapter);
+      let from: Progress = { ...saved, state: { ...saved.state, balloon } };
       if (only) {
         const { step, at } = missionStart(chapter.content, only);
-        from = { ...saved, step, state: { balloon: saved.state.balloon, at } };
+        from = { ...saved, step, state: { balloon, at } };
       } else if (isReplay) {
-        from = { ...saved, step: 0, state: {} };
+        // Si el globo se hace en este capítulo, al repetirlo se estrena otro
+        const isMadeHere = chapter.content.steps.some(({ type }) => type === 'balloon');
+        from = { ...saved, step: 0, state: isMadeHere ? {} : { balloon } };
       }
       setPlaying({ chapter, town, isReplay, only, from });
     } catch (err) {

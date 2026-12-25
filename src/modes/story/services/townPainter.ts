@@ -51,7 +51,7 @@ export function createTownPainter(canvas: HTMLCanvasElement, town: TownData) {
     };
   };
 
-  /** Torre en ruinas, ermita, iglesia, casa o bar, con la base en el punto. */
+  /** Torre en ruinas, ermita, iglesia, casa, bar, toldo con mesas, hoguera o fuente, con la base en el punto. */
   const drawLandmark = (context: CanvasRenderingContext2D, [x, y, kind]: NonNullable<TownData['landmarks']>[number]) => {
     const shape = (fill: string, points: Point[]) => {
       const path = new Path2D();
@@ -73,6 +73,29 @@ export function createTownPainter(canvas: HTMLCanvasElement, town: TownData) {
       shape('#c8432b', [[-15, -9], [-12, -16], [12, -16], [15, -9]]);
       shape('#ffe28a', [[-10, -2], [-10, -9], [0, -9], [0, -2]]);
       shape(INK, [[4, 0], [4, -9], [10, -9], [10, 0]]);
+      return;
+    }
+    if (kind === 'camp') {
+      shape('#6b4630', [[-24, 4], [-24, -20], [-22, -20], [-22, 4]]);
+      shape('#6b4630', [[22, 4], [22, -20], [24, -20], [24, 4]]);
+      shape(WALLS, [[-19, 0], [-19, -7], [19, -7], [19, 0]]);
+      shape('#c9a876', [[-21, -6], [-18, -10], [18, -10], [21, -6]]);
+      shape('#d9482b', [[-30, -18], [-20, -31], [20, -31], [30, -18]]);
+      shape(WALLS, [[-15, -18], [-10, -31], [-1, -31], [-2, -18]]);
+      shape(WALLS, [[14, -18], [10, -31], [19, -31], [27, -18]]);
+      return;
+    }
+    if (kind === 'fire') {
+      shape('#8d8f98', [[-11, 1], [-8, -4], [8, -4], [11, 1], [6, 4], [-6, 4]]);
+      shape('#6b4630', [[-8, 0], [-6, -4], [8, -1], [6, 2]]);
+      shape('#d9482b', [[-6, -2], [-8, -9], [-3, -7], [0, -17], [4, -8], [8, -10], [6, -2]]);
+      shape('#f2b632', [[-3, -2], [-3, -6], [0, -10], [3, -6], [3, -2]]);
+      return;
+    }
+    if (kind === 'fountain') {
+      shape('#8d8f98', [[-11, 1], [-9, -5], [9, -5], [11, 1]]);
+      shape('#c9a876', [[-4, -5], [-4, -20], [4, -20], [4, -5]]);
+      shape('#7fb9c9', [[-4, -15], [-9, -13], [-9, -5], [-6, -5], [-6, -12], [-4, -12]]);
       return;
     }
     if (kind === 'home') {

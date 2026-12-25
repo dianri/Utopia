@@ -1,9 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { missionAt, missionStart } from '../src/modes/story/services/chapter';
-import type { ChapterContent, TownData } from '../src/modes/story/services/chapter';
+import { balloonFor, missionAt, missionStart } from '../src/modes/story/services/chapter';
+import type { ChapterContent, OpenChapter, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
+import { HITS_TO_WIN, newCrumbFight, passCrumbTime } from '../src/modes/story/services/crumbFight';
+import { catchCracker, isSafe, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
+import { newTailHunt, passTailTime, tailTip } from '../src/modes/story/services/foxTails';
+import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
+import { isPotatoWon, ME as HOLDING, newHotPotato, passBalloon, passPotatoTime } from '../src/modes/story/services/hotPotato';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
@@ -242,6 +247,34 @@ describe('capítulos', () => {
     expect(missionStart(CONTENT, 'Uno')).toEqual({ step: 0, at: [20, 20] });
     expect(missionStart(CONTENT, 'Dos')).toEqual({ step: 2, at: [20, 20] });
     expect(missionStart(CONTENT, 'Tres')).toEqual({ step: 5, at: [280, 280] });
+  });
+
+  it('una conversación puede acabar en una pregunta que hay que acertar', async () => {
+    const talk = {
+      type: 'talk' as const, mission: 'Uno', night: true, lines: [{ who: 'ana', text: '¿Quién ha sido?' }],
+      choices: [{ text: 'Nadie', reply: 'Piénsalo mejor' }, { text: 'El bicho', reply: 'Eso es', ok: true }],
+    };
+    server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps: [talk, ...CONTENT.steps] } }];
+    await openStory();
+    await click('Empezar');
+    await click('Nadie');
+    await click('Seguir');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Nadie' }).disabled).toBe(true);
+    await click('El bicho');
+    await click('Seguir');
+    expect(isVisible('Empieza')).toBe(true);
+  });
+
+  it('el globo de un capítulo sigue en los siguientes', () => {
+    const balloon = { color: '#4f9a4a', pattern: 'dots' };
+    const chapter = (number: number, steps: ChapterContent['steps']): OpenChapter => ({
+      chapter: number, title: '', opens_at: '', content: { ...CONTENT, steps },
+    });
+    const first = chapter(1, CONTENT.steps);
+    const second = chapter(2, CONTENT.steps.slice(4));
+    const story = { chapters: [first, second], progress: [{ chapter: 1, step: 7, state: { balloon } }] };
+    expect(balloonFor(story, second)).toEqual(balloon);
+    expect(balloonFor({ ...story, progress: [{ chapter: 2, step: 0, state: { balloon } }] }, first)).toBeUndefined();
   });
 
   const joinCables = async () => {
@@ -542,6 +575,134 @@ describe('minijuegos', () => {
     await waitUntil('la llegada', () => isVisible('Has llegado'));
     await click('Seguir');
     expect(onWin).toHaveBeenCalled();
+  });
+});
+
+describe('retos', () => {
+  const SECOND = 1 / 60;
+
+  it('las colas se roban por la espalda, y quien la pierde se pone otra al rato', () => {
+    const hunt = newTailHunt(1);
+    const [rival] = hunt.rivals;
+    Object.assign(rival, { at: [180, 100], heading: -Math.PI / 2, isAlert: false, untilMood: 99, goal: [180, 40] });
+    hunt.me.at = [180, 80];
+    expect(passTailTime(hunt, null, 0)).toBeNull();
+    hunt.me.at = tailTip(rival);
+    expect(passTailTime(hunt, null, 0)).toEqual({ type: 'stole', rival: 0 });
+    expect(hunt.won).toBe(1);
+    expect(passTailTime(hunt, null, 0)).toBeNull();
+    for (let i = 0; i < 60 * 5; i += 1) passTailTime(hunt, [20, 420], SECOND);
+    expect(rival.untilTail).toBe(0);
+  });
+
+  it('quien va por detrás de quien juega le quita una cola, y luego hay tregua', () => {
+    const hunt = newTailHunt(1);
+    Object.assign(hunt, { truce: 0, won: 2 });
+    Object.assign(hunt.me, { at: [180, 200], heading: -Math.PI / 2 });
+    Object.assign(hunt.rivals[0], { at: tailTip(hunt.me), heading: -Math.PI / 2, isAlert: true, untilMood: 99, untilTail: 3 });
+    expect(passTailTime(hunt, null, 0)).toEqual({ type: 'lost', rival: 0 });
+    expect(hunt.won).toBe(1);
+    expect(passTailTime(hunt, null, SECOND)).toBeNull();
+  });
+
+  it('el globo solo se da a quien tiene las manos libres, y siempre hay alguien', () => {
+    const game = newHotPotato([false, true, false, true, false]);
+    let passes = 0;
+    for (let i = 0; i < 60 * 120 && !isPotatoWon(game) && game.lives > 0; i += 1) {
+      passPotatoTime(game, SECOND);
+      if (game.holder !== HOLDING || game.flight > 0) continue;
+      const busy = game.friends.findIndex(({ isOut, isReady }) => !isOut && !isReady);
+      const ready = game.friends.findIndex(({ isOut, isReady }) => !isOut && isReady);
+      expect(ready).toBeGreaterThanOrEqual(0);
+      const { air } = game;
+      if (busy >= 0 && passes === 0) {
+        expect(passBalloon(game, busy)).toBe('busy');
+        expect(game.air).toBeGreaterThan(air);
+      }
+      expect(passBalloon(game, ready)).toBe('passed');
+      passes += 1;
+    }
+    expect(isPotatoWon(game)).toBe(true);
+  });
+
+  it('a quien se queda el globo le acaba reventando', () => {
+    const game = newHotPotato([false, false, false]);
+    Object.assign(game, { holder: HOLDING, flight: 0, air: 0 });
+    let burst: number | null = null;
+    for (let i = 0; i < 60 * 12 && burst === null; i += 1) burst = passPotatoTime(game, SECOND);
+    expect(burst).toBe(HOLDING);
+    expect(game.lives).toBe(2);
+  });
+
+  it('en el cerro se gana midiendo las fuerzas, y correr sin parar deja sin aliento', () => {
+    const wild = { ...newHillRace(), isRunning: true };
+    let event = null;
+    while (!event) event = passHillTime(wild, SECOND);
+    expect(event).toBe('exhausted');
+
+    const race = newHillRace();
+    while (race.phase !== 'won' && race.phase !== 'lost') {
+      if (race.strength < 0.15) race.isRunning = false;
+      if (race.strength > 0.8) race.isRunning = true;
+      if (race.phase === 'drink' && jetOf(race) > SIP[0] && jetOf(race) < SIP[1]) expect(drink(race)).toBe('sip');
+      if (race.phase === 'down' && ROCKS[race.passed] - race.x < 4) jump(race);
+      expect(passHillTime(race, SECOND)).not.toBe('tripped');
+    }
+    expect(race.phase).toBe('won');
+  });
+
+  it('en la fuente, beber a destiempo da en el ojo o no llega; y sin saltar se tropieza', () => {
+    const race = { ...newHillRace(), phase: 'drink' as const, x: TOP };
+    while (jetOf(race) < 0.9) race.clock += SECOND;
+    expect(drink(race)).toBe('eye');
+    expect(drink(race)).toBeNull();
+    race.stun = 0;
+    while (jetOf(race) > 0.1) race.clock += SECOND;
+    expect(drink(race)).toBe('dry');
+
+    const down = { ...newHillRace(), phase: 'down' as const, x: ROCKS[0] - 1 };
+    let event = null;
+    for (let i = 0; i < 30 && !event; i += 1) event = passHillTime(down, SECOND);
+    expect(event).toBe('tripped');
+  });
+
+  it('las migas aciertan a quien está de pie, y el chorizo las multiplica', () => {
+    const fight = newCrumbFight(1);
+    Object.assign(fight.foes[0], { x: 180, speed: 0, untilMove: 99 });
+    fight.untilTheirs = 99;
+    const events = [];
+    for (let i = 0; i < 60 && fight.hits === 0; i += 1) events.push(...passCrumbTime(fight, 180, SECOND));
+    expect(events).toContainEqual({ type: 'hit', foe: 0 });
+    expect(fight.foes[0].isDown).toBe(true);
+    expect(fight.hits).toBeLessThan(HITS_TO_WIN);
+
+    Object.assign(fight, { treat: { x: 180, y: 345 }, mine: [], untilThrow: 1 });
+    expect(passCrumbTime(fight, 180, SECOND)).toEqual([{ type: 'treat' }]);
+    fight.untilThrow = 0;
+    passCrumbTime(fight, 180, SECOND);
+    expect(fight.mine).toHaveLength(3);
+  });
+
+  it('un ascua sin apagar agujerea la mantita, y un petardo apagado en el aire no suelta ninguna', () => {
+    const watch = newEmberWatch();
+    const play = (react: () => void) => {
+      for (let i = 0; i < 60 * 90 && !isSafe(watch); i += 1) {
+        passEmberTime(watch, SECOND);
+        react();
+      }
+    };
+    while (!watch.holes.length) passEmberTime(watch, SECOND);
+    const burnt = watch.holes.length;
+    watch.embers = [];
+    play(() => void catchCracker(watch));
+    expect(watch.holes).toHaveLength(burnt);
+
+    const careful = newEmberWatch();
+    while (!isSafe(careful)) {
+      passEmberTime(careful, SECOND);
+      careful.embers.forEach(({ id }) => putOut(careful, id));
+    }
+    expect(careful.holes).toEqual([]);
   });
 });
 
