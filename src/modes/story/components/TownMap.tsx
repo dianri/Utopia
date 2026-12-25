@@ -23,6 +23,8 @@ export interface Actor {
   reach: number;
   /** Segundos que hay que quedarse al lado para alcanzarlo. Al alejarse se va perdiendo lo hecho. */
   holdSeconds?: number;
+  /** Solo alcanza a quien juega mientras está manipulando algo (`holdSeconds`). */
+  onlyWhileHolding?: boolean;
   /** `patrol` recorre `route` sin parar; `flee` escapa por las calles. */
   moves?: 'patrol' | 'flee';
   route?: Point[];
@@ -170,6 +172,11 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
       };
 
+      // Manipular es estar parado al lado: pasar de largo no cuenta
+      const canHold = ({ at, reach, holdSeconds }: Actor) =>
+        holdSeconds !== undefined && player.path.length === 0 && distance(streets.nodes[nearestNode(streets, at)], player.at) <= reach;
+      const isHolding = actors.some(canHold);
+
       for (const actor of actors) {
         const walker = paused ? walkerFor(actor) : moveActor(actor, seconds);
         const gap = distance(walker.at, player.at);
@@ -191,8 +198,9 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
 
         // Una persecución no se gana en plena carrera
-        let isReached = gap <= actor.reach && !(actor.moves === 'flee' && walker.dash);
+        let isReached = gap <= actor.reach && !(actor.moves === 'flee' && walker.dash) && (isHolding || !actor.onlyWhileHolding);
         if (actor.holdSeconds && !paused) {
+          isReached = canHold(actor);
           const before = heldRef.current.get(actor.id) ?? 0;
           const held = Math.max(0, before + (isReached ? seconds : -seconds));
           heldRef.current.set(actor.id, held);
