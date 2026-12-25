@@ -5,6 +5,7 @@ import { useStory } from '../hooks/useStory';
 import { fetchTown, isOpen, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
 import { Chapter } from './Chapter';
+import { Players } from './Players';
 import { Scene } from './Scene';
 import { Stone } from './Stone';
 
@@ -33,6 +34,8 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   useBackButton(playing !== null, () => setPlaying(null));
+  const [isListOpen, setIsListOpen] = useState(false);
+  useBackButton(isListOpen, () => setIsListOpen(false));
   useBackButton(isAlbumOpen, () => setIsAlbumOpen(false));
 
   if (playing) {
@@ -46,6 +49,8 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       />
     );
   }
+
+  if (isListOpen && story) return <Players story={story} onBack={() => setIsListOpen(false)} />;
 
   const stones = story ? wonStones(story) : [];
   if (isAlbumOpen) {
@@ -128,6 +133,11 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       {stones.length > 0 && (
         <button type="button" className="story-button" onClick={() => setIsAlbumOpen(true)}>
           Tus recuerdos ({stones.length})
+        </button>
+      )}
+      {story && (
+        <button type="button" className="story-button" onClick={() => setIsListOpen(true)}>
+          Quién juega
         </button>
       )}
       <div className="story-row">

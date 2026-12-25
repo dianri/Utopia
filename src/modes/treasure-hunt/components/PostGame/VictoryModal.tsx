@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import confetti from 'canvas-confetti';
+import { BACK_LEVEL, useBackButton } from '../../../../hooks/useBackButton';
 import type { Player } from '../../../../types/game';
 import { soundEffects } from '../../../../services/soundEffects';
 import { RotateCcw, BarChart3, Swords } from 'lucide-react';
@@ -31,6 +32,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   startedAt,
   winnerNickname,
 }) => {
+  useBackButton(true, onRestart, BACK_LEVEL.screen);
+
   // Asegurar que myPlayer esté presente en la lista con sus estadísticas locales más actualizadas
   const allPlayers = useMemo(() => {
     let list = [...players];

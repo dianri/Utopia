@@ -1,5 +1,6 @@
 import React from 'react';
 import { Footprints } from 'lucide-react';
+import { useBackButton } from '../../../../hooks/useBackButton';
 import { TacticalHeader } from './TacticalHeader';
 import { soundEffects } from '../../../../services/soundEffects';
 import { WeaponWheel } from '../../../../components/HUD/WeaponWheel';
@@ -35,6 +36,7 @@ export const GameHud: React.FC<GameHudProps> = ({ game, room, myPlayer }) => {
     setIsHospitalModalOpen, cancelMovementRef, isOutOfPlayArea, outOfAreaMeters, fleeImmunityUntil,
     combatLogs, handleDismissLog, reviveProgress, revivingPlayerId, handleGhostPing,
   } = game;
+  useBackButton(isBackpackOpen, () => setIsBackpackOpen(false));
   const isWounded = Boolean(myPlayer.isCriticallyWounded || myPlayer.status === 'critically_wounded');
 
   return (

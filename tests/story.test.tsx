@@ -125,6 +125,22 @@ describe('capítulos', () => {
     expect(isVisible('Pasó esto')).toBe(true);
   });
 
+  it('enseña quién juega y por dónde va, sin nombrar la misión', async () => {
+    const friend = (id: string, nickname: string) => ({ id, code: id, nickname, avatar: 'jester', portrait: null, active_user_id: null });
+    server.profiles.push(friend('p2', 'Va a medias'), friend('p3', 'Ha acabado'), friend('p4', 'Ni caso'));
+    server.storyProgress.set('p2', [{ chapter: 1, step: 3, state: {} }]);
+    server.storyProgress.set('p3', [{ chapter: 1, step: CONTENT.steps.length, state: {} }]);
+    await openStory();
+    await click('Quién juega');
+    const cards = screen.getAllByRole('article').map((card) => card.textContent);
+    expect(cards).toEqual([
+      `${ME} (tú)Todavía no ha empezado`,
+      'Va a mediasCapítulo 1, misión 2 de 3',
+      'Ha acabadoHa terminado el capítulo 1',
+      'Ni casoTodavía no ha empezado',
+    ]);
+  });
+
   it('el botón de atrás cierra lo último que se abrió, y al final sale del modo', async () => {
     server.storyProgress.set('profile-seed', [{ chapter: 1, step: 2, state: { balloon: { color: '#4f9a4a', pattern: 'dots' } } }]);
     const back = async (what: string, condition: () => boolean) => {

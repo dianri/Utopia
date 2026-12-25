@@ -199,6 +199,15 @@ export interface StoryData {
   progress: Progress[];
 }
 
+/** Alguien que juega y el último capítulo que ha empezado, si ha empezado alguno. */
+export interface StoryPlayer {
+  nickname: string;
+  avatar: string;
+  is_me: boolean;
+  chapter: number | null;
+  step: number | null;
+}
+
 export interface OpenChapter extends ChapterInfo {
   title: string;
   content: ChapterContent;
@@ -232,6 +241,7 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 
 export const fetchStory = () => call<StoryData | null>('get_story');
 export const fetchTown = (id: string) => call<TownData | null>('get_story_map', { p_id: id });
+export const fetchPlayers = () => call<StoryPlayer[]>('list_story_players');
 
 /** Falso si el perfil se ha abierto en otro móvil. */
 export const saveProgress = ({ chapter, step, state }: Progress) =>

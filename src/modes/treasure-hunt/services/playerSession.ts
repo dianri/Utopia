@@ -80,7 +80,7 @@ export const rememberNickname = (nickname: string) => {
 /** Si se entró con un enlace `?room=`, lo apunta a la sala actual para que recargar vuelva a ella. */
 export const keepRoomInUrl = (code: string) => {
   if (new URLSearchParams(window.location.search).has('room')) {
-    window.history.replaceState({}, '', `${window.location.pathname}?room=${code}`);
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?room=${code}`);
   }
 };
 

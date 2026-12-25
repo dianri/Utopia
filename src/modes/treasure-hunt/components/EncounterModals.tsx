@@ -3,6 +3,7 @@ import { CombatArena } from '../../../components/Combat/CombatArena';
 import { PvPArena } from '../../../components/Combat/PvPArena';
 import { HospitalModal } from '../../../components/Hospital/HospitalModal';
 import { ChestLockModal } from '../../../components/Chest/ChestLockModal';
+import { useBackButton } from '../../../hooks/useBackButton';
 import { isMonsterAlive } from '../../../types/game';
 import type { Game } from '../hooks/useGame';
 
@@ -23,6 +24,13 @@ export const EncounterModals: React.FC<EncounterModalsProps> = ({ game }) => {
     chestStep, currentChestIndex, distToMonster, monster, isChestGuarded, handleChestStepSuccess,
     handleChestDecrypted, handleCloseChestModal,
   } = game;
+  const closeHospital = () => {
+    setIsHospitalModalOpen(false);
+    isHospitalModalOpenRef.current = false;
+  };
+  const isChestShown = Boolean(myPlayer && isChestLockModalOpen && !isCombatArenaOpen && !isPvPModalOpen);
+  useBackButton(isHospitalModalOpen, closeHospital);
+  useBackButton(isChestShown, handleCloseChestModal);
 
   return (
     <>
@@ -126,10 +134,7 @@ export const EncounterModals: React.FC<EncounterModalsProps> = ({ game }) => {
           isOpen={isHospitalModalOpen}
           player={myPlayer}
           myPlayer={myPlayer}
-          onClose={() => {
-            setIsHospitalModalOpen(false);
-            isHospitalModalOpenRef.current = false;
-          }}
+          onClose={closeHospital}
           onHealTick={handleHospitalHealTick}
           onDischargeComplete={handleHospitalDischargeComplete}
           onUpdatePlayer={setMyPlayer}
@@ -137,9 +142,9 @@ export const EncounterModals: React.FC<EncounterModalsProps> = ({ game }) => {
         />
       )}
 
-      {Boolean(myPlayer && isChestLockModalOpen && !isCombatArenaOpen && !isPvPModalOpen) && (
+      {isChestShown && (
         <ChestLockModal
-          isOpen={isChestLockModalOpen && !isCombatArenaOpen && !isPvPModalOpen}
+          isOpen
           currentPhase={chestPhase}
           currentStep={chestStep}
           currentChestIndex={currentChestIndex}

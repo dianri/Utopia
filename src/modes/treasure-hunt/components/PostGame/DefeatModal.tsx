@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { BACK_LEVEL, useBackButton } from '../../../../hooks/useBackButton';
 import type { Player } from '../../../../types/game';
 import { soundEffects } from '../../../../services/soundEffects';
 import { Skull, RotateCcw, BarChart3 } from 'lucide-react';
@@ -14,6 +15,8 @@ export const DefeatModal: React.FC<DefeatModalProps> = ({
   onRestart,
   onOpenLeaderboard,
 }) => {
+  useBackButton(true, onRestart, BACK_LEVEL.screen);
+
   useEffect(() => {
     soundEffects.playDefeat();
   }, []);

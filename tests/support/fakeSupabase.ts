@@ -384,6 +384,16 @@ export class FakeServer {
         error: null,
       };
     },
+    list_story_players: () => ({
+      data: this.profiles.map((profile) => {
+        const last = (this.storyProgress.get(profile.id) ?? []).filter(({ step }) => step > 0).pop();
+        return {
+          nickname: profile.nickname, avatar: profile.avatar, is_me: profile === this.myProfile(),
+          chapter: last?.chapter ?? null, step: last?.step ?? null,
+        };
+      }),
+      error: null,
+    }),
     get_story_map: () => ({ data: this.storyMap, error: null }),
     save_story_progress: ({ p_chapter, p_step, p_state }) => {
       const mine = this.myProfile();

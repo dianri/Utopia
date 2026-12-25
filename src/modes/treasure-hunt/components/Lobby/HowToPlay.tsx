@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useBackButton } from '../../../../hooks/useBackButton';
 import type { Game } from '../../hooks/useGame';
 import { TREASURE_HUNT_CONTENT } from '../../content';
 
@@ -20,6 +21,17 @@ export const HowToPlay: React.FC<{ game: Game }> = ({ game }) => {
   useEffect(() => {
     if (room?.id && !hasSeenRules()) setShowHowToPlay(true);
   }, [room?.id]);
+
+  const close = () => {
+    try {
+      localStorage.setItem(SEEN_KEY, '1');
+    } catch {
+      // Ignorar
+    }
+    setShowHowToPlay(false);
+    setPage(0);
+  };
+  useBackButton(showHowToPlay, close);
 
   if (!showHowToPlay) return null;
 
@@ -68,16 +80,6 @@ export const HowToPlay: React.FC<{ game: Game }> = ({ game }) => {
   ];
   const { image, title, lines } = pages[page];
   const isLast = page === pages.length - 1;
-
-  const close = () => {
-    try {
-      localStorage.setItem(SEEN_KEY, '1');
-    } catch {
-      // Ignorar
-    }
-    setShowHowToPlay(false);
-    setPage(0);
-  };
 
   return (
     <div

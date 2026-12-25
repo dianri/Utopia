@@ -3,9 +3,13 @@
  * Cada capa abierta tiene su propia entrada en el historial del navegador: Chrome se salta
  * las que se añaden sin que nadie toque la pantalla, así que no vale con reponer siempre la misma.
  */
-type Close = () => void;
+interface Layer {
+  close: () => void;
+  level: number;
+}
 
-const layers: Close[] = [];
+/** De abajo arriba: atrás cierra la última. */
+const layers: Layer[] = [];
 const readDepth = () => (window.history.state?.backDepth as number | undefined) ?? 0;
 /** Entradas nuestras que hay ahora mismo en el historial. */
 let depth = readDepth();
@@ -32,16 +36,21 @@ const syncHistory = () => {
 window.addEventListener('popstate', () => {
   depth = readDepth();
   if (isRewinding) isRewinding = false;
-  else layers.slice(depth).reverse().forEach((close) => close());
+  else layers.slice(depth).reverse().forEach((layer) => layer.close());
   syncHistory();
 });
 
-/** Abre una capa; devuelve cómo quitarla cuando se cierra por otro camino. */
-export const addBackLayer = (close: Close) => {
-  layers.push(close);
+/**
+ * Abre una capa; devuelve cómo quitarla cuando se cierra por otro camino.
+ * Va encima de las de su nivel y de los inferiores, aunque esas se abran después.
+ */
+export const addBackLayer = (close: () => void, level: number) => {
+  const layer = { close, level };
+  const above = layers.findIndex((other) => other.level > level);
+  layers.splice(above < 0 ? layers.length : above, 0, layer);
   syncHistory();
   return () => {
-    layers.splice(layers.indexOf(close), 1);
+    layers.splice(layers.indexOf(layer), 1);
     syncHistory();
   };
 };
