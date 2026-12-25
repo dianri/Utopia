@@ -9,10 +9,13 @@ interface ShareButtonProps {
   onToggle: (isOpen: boolean) => void;
 }
 
-/** Hace una captura de la pantalla y la enseña antes de compartirla. */
+const gameLink = () => `${window.location.origin}/`;
+
+/** Hace una captura de la pantalla y la enseña antes de compartirla con el enlace al juego. */
 export const ShareButton: React.FC<ShareButtonProps> = ({ screenRef, isOpen, onToggle }) => {
   const [image, setImage] = useState<File | null>(null);
   const [message, setMessage] = useState('');
+  const [isCopied, setIsCopied] = useState(false);
   const url = useMemo(() => image && URL.createObjectURL(image), [image]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
@@ -30,6 +33,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ screenRef, isOpen, onT
       // Al volver a abrirlo no puede salir la captura anterior
       setImage(null);
       setMessage('');
+      setIsCopied(false);
     };
   }, [isOpen, screenRef]);
 
@@ -40,12 +44,23 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ screenRef, isOpen, onT
   const canShare = image !== null && Boolean(navigator.canShare?.({ files: [image] }));
   const share = async () => {
     try {
-      await navigator.share({ files: [image!] });
+      // En `text` y no en `url`: así WhatsApp lo pone como pie de la foto
+      await navigator.share({ files: [image!], text: `¡Ven a jugar! ${gameLink()}` });
       close();
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
       console.warn('No se ha podido compartir:', err);
       setMessage('No se ha podido compartir. Prueba a guardar la imagen.');
+    }
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(gameLink());
+      setIsCopied(true);
+    } catch (err) {
+      console.warn('No se ha podido copiar el enlace:', err);
+      setMessage(`No se ha podido copiar. El enlace es ${gameLink()}`);
     }
   };
 
@@ -69,6 +84,9 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ screenRef, isOpen, onT
               Compartir
             </button>
           )}
+          <button type="button" className="story-button" onClick={copyLink}>
+            {isCopied ? 'Enlace copiado' : 'Copiar el enlace al juego'}
+          </button>
           <div className="story-row">
             {url && (
               <a className="story-button" href={url} download={image!.name}>
