@@ -4,10 +4,14 @@ import { soundEffects } from '../../../services/soundEffects';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
+import { Antenna } from './Antenna';
 import { BalloonMaker } from './BalloonMaker';
 import { CastFigure, Character } from './Character';
 import { Dialogue } from './Dialogue';
 import { Lamp } from './Lamp';
+import { PatrolCar } from './PatrolCar';
+import { Ride } from './Ride';
+import { SmokeThrow } from './SmokeThrow';
 import { Stone } from './Stone';
 import { TownMap } from './TownMap';
 import type { Actor } from './TownMap';
@@ -16,6 +20,8 @@ import { TugOfWar } from './TugOfWar';
 /** En metros. Lo justo para quedarse al lado sin taparse. */
 const STOP_REACH = 20;
 const LAMP_REACH = 9;
+/** Lo que se tarda en manipular una farola hasta que enciende. */
+const LAMP_SECONDS = 4;
 const CHASE_REACH = 20;
 const PATROL_REACH = 34;
 
@@ -42,7 +48,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [timesCaught, setTimesCaught] = useState(0);
-  const [warp, setWarp] = useState<{ to: Point; n: number }>();
+  const [warp, setWarp] = useState<{ to: Point }>();
 
   const step = steps[index];
   const mission = missionAt(steps, index);
@@ -53,7 +59,11 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     setState(next);
     onProgress({ chapter: chapter.chapter, step, state: next });
   };
-  const nextStep = (changes: ChapterState = {}) => update(index + 1, { ...state, done: undefined, ...changes });
+  const nextStep = (changes: ChapterState = {}) => {
+    const jump = steps[index + 1]?.at;
+    if (jump) setWarp({ to: jump });
+    update(index + 1, { ...state, done: undefined, ...changes, ...(jump && { at: jump }) });
+  };
 
   /** Apunta algo hecho dentro del paso; con lo último se pasa al siguiente. */
   const complete = (id: string, total: number, at?: Point) => {
@@ -82,14 +92,15 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           const isLit = done.includes(String(i));
           return {
             id: id(i), at, reach: isLit ? -1 : LAMP_REACH, quiet: isLit,
+            holdSeconds: LAMP_SECONDS,
             label: isLit ? 'Farola encendida' : 'Farola apagada',
             figure: <Lamp isLit={isLit} />,
           };
         }),
-        {
-          id: id('patrol'), at: step.patrol[0], route: step.patrol, moves: 'patrol', reach: PATROL_REACH, showReach: true,
-          quiet: true, label: 'Patrulla', figure: <span className="story-car" />,
-        },
+        ...step.patrols.map((route, i): Actor => ({
+          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true,
+          quiet: true, label: 'Patrulla', figure: <PatrolCar />,
+        })),
       ];
     }
     if (step?.type === 'chase') {
@@ -115,14 +126,14 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           complete(id, step.stops.length, at);
         },
       });
-    } else if (step.type === 'lamps' && id === 'patrol') {
+    } else if (step.type === 'lamps' && id.startsWith('patrol')) {
       soundEffects.playAlarm();
       setTimesCaught(timesCaught + 1);
       setTalk({
         lines: step.caught[timesCaught % step.caught.length],
         onDone: () => {
           setTalk(null);
-          setWarp({ to: step.start, n: timesCaught });
+          setWarp({ to: step.start });
         },
       });
     } else if (step.type === 'lamps') {
@@ -166,7 +177,13 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'balloon':
         return <BalloonMaker title={step.title} text={step.text} onDone={(balloon) => nextStep({ balloon })} />;
       case 'tug':
-        return <TugOfWar key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+        return <TugOfWar key={index} step={step} name={cast[step.rival].name} team={(step.team ?? [step.rival]).map((who) => cast[who])} me={figure()} onWin={() => nextStep()} />;
+      case 'antenna':
+        return <Antenna key={index} step={step} onWin={() => nextStep()} />;
+      case 'throw':
+        return <SmokeThrow key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+      case 'ride':
+        return <Ride key={index} step={step} driver={cast[step.driver]} me={figure(true)} onWin={() => nextStep()} />;
       case 'stone':
         return (
           <main className="story-panel">

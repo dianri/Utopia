@@ -19,6 +19,10 @@ export interface TownData {
   /** Centro, fachada, fondo, giro y color. */
   houses: [number, number, number, number, number, number][];
   trees: Point[];
+  /** Cerros: centro y radio. */
+  hills?: [number, number, number][];
+  labels?: [number, number, string][];
+  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar'][];
   credit: string;
 }
 
@@ -69,6 +73,8 @@ export interface Stop {
 interface StepBase {
   /** Nombre de la misión; los pasos seguidos con el mismo nombre forman una. */
   mission?: string;
+  /** Punto del mapa en el que aparece quien juega al empezar el paso. */
+  at?: Point;
 }
 
 export type Step = StepBase &
@@ -76,8 +82,22 @@ export type Step = StepBase &
     | { type: 'talk'; lines: Line[] }
     | { type: 'balloon'; title: string; text: string }
     | { type: 'visit'; goal: string; stops: Stop[] }
-    | { type: 'lamps'; goal: string; start: Point; lamps: Point[]; patrol: Point[]; caught: Line[][] }
-    | { type: 'tug'; title: string; text: string; rival: string; taunts: string[]; lost: string }
+    | { type: 'lamps'; goal: string; start: Point; lamps: Point[]; patrols: Point[][]; caught: Line[][] }
+    | {
+        /** Duelo de cuerda al mejor de tres. */
+        type: 'tug';
+        title: string;
+        text: string;
+        rival: string;
+        /** Quiénes tiran al otro lado; si falta, solo `rival`. */
+        team?: string[];
+        taunts: string[];
+        /** Lo que dicen al pegar un tirón fuerte, al resbalar y al pelearse entre ellos. */
+        yank: string;
+        slip: string;
+        fight: string;
+        lost: string;
+      }
     | {
         type: 'chase';
         goal: string;
@@ -85,6 +105,37 @@ export type Step = StepBase &
         start: Point;
         /** Una por golpe: lo que dice y cómo se le contesta. */
         rounds: { line: string; choices: Choice[] }[];
+      }
+    | {
+        /** Orientar una antena hacia cada zona sin que la vean. */
+        type: 'antenna';
+        title: string;
+        text: string;
+        zones: string[];
+        warning: string;
+        looking: string;
+        caught: string[];
+      }
+    | {
+        /** Colar bolas de humo por una ventana que se abre y se cierra. */
+        type: 'throw';
+        title: string;
+        text: string;
+        sign: string;
+        rival: string;
+        taunts: string[];
+        won: string;
+      }
+    | {
+        /** Un coche que se desvía: hay que ordenar la frase antes de que pare. */
+        type: 'ride';
+        title: string;
+        text: string;
+        driver: string;
+        from: string;
+        to: string;
+        detours: { line: string; pieces: string[]; shout: string; bought: string }[];
+        won: string;
       }
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }

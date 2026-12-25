@@ -15,6 +15,12 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
 
 ### Added
+- **v1.11.0 · Más juegos y más recorrido en el modo en desarrollo (`src/modes/story/`):**
+  - Tres tipos de paso nuevos: orientar una antena sin que te vean (`Antenna.tsx`), lanzar por una ventana (`SmokeThrow.tsx`, `throwing.ts`) y ordenar una frase a contrarreloj durante un viaje (`Ride.tsx`).
+  - Duelo de cuerda al mejor de tres rondas, con tirones a ritmo, momentos de aguantar, y un equipo rival que se resbala y se pelea entre sí (`TugOfWar.tsx`, `tug.ts`).
+  - Las farolas se encienden tras unos segundos al lado, con un anillo que se llena y se vacía al alejarse. Puede haber varias patrullas (`patrols`) y se ven como coches de policía.
+  - El mapa dibuja cerros, nombres de sitios y edificios señalados si vienen en sus datos. Un paso puede empezar en otro punto (`at`) y quien huye ya no se va a la otra punta del mapa.
+  - Sin migraciones. El contenido de los capítulos sigue en la base de datos.
 - **v1.10.0 · Capítulos del modo en desarrollo (`src/modes/story/`):**
   - Mapa dibujado de un pueblo, con calles de OpenStreetMap, por el que se anda tocando. Los pasos de cada capítulo (conversaciones, misiones, persecución, duelo de cuerda, recuerdos) se leen de la base de datos, así que se pueden corregir textos sin publicar una versión nueva.
   - El progreso se guarda en cada paso, viaja con el perfil a otro móvil y se reintenta si no hay conexión. Un capítulo terminado se puede repetir sin perder nada.
