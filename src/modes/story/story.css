@@ -916,11 +916,24 @@
   height: 46px;
 }
 .story-phrase {
-  min-height: 1.45em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  font-size: 21px;
   font-weight: 800;
 }
-.story-phrase-goal {
-  font-size: 15px;
+.story-phrase span {
+  padding: 0 5px;
+  border-radius: 8px;
+}
+.story-phrase .is-said {
+  opacity: 0.35;
+}
+.story-phrase .is-next,
+.story-tiles .is-next:not(:disabled) {
+  background: #f2b632;
+  box-shadow: 0 0 0 3px var(--ink);
 }
 .story-tiles {
   display: flex;
