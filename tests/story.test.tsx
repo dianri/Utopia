@@ -6,9 +6,9 @@ import { buildStreets, findPath, nearestNode } from '../src/modes/story/services
 import { server } from './support/fakeSupabase';
 import { HITS_TO_WIN, newCrumbFight, passCrumbTime } from '../src/modes/story/services/crumbFight';
 import { catchCracker, isSafe, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
-import { newTailHunt, passTailTime, tailTip } from '../src/modes/story/services/foxTails';
+import { ME as FOX, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
-import { isPotatoWon, ME as HOLDING, newHotPotato, passBalloon, passPotatoTime } from '../src/modes/story/services/hotPotato';
+import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
@@ -605,56 +605,101 @@ describe('minijuegos', () => {
 describe('retos', () => {
   const SECOND = 1 / 60;
 
-  it('las colas se roban por la espalda, y quien la pierde se pone otra al rato', () => {
-    const hunt = newTailHunt(1);
-    const [rival] = hunt.rivals;
-    Object.assign(rival, { at: [180, 100], heading: -Math.PI / 2, isAlert: false, untilMood: 99, goal: [180, 40] });
-    hunt.me.at = [180, 80];
+  /** Dos rivales quietos y sin tregua, lejos de quien juega. */
+  const newDuel = (cheats: boolean[]) => {
+    const hunt = newTailHunt(cheats);
+    hunt.runners.forEach((runner, i) =>
+      Object.assign(runner, { at: [60 + i * 110, 60 + i * 110], heading: -Math.PI / 2, truce: 0, isAlert: false, untilMood: 99 })
+    );
+    return hunt;
+  };
+
+  it('las colas se roban por la espalda, y a quien va sin aliento se le quitan hasta tres', () => {
+    const hunt = newDuel([false, false]);
+    const [me, rival] = hunt.runners;
+    rival.tails = 5;
     expect(passTailTime(hunt, null, 0)).toBeNull();
-    hunt.me.at = tailTip(rival);
-    expect(passTailTime(hunt, null, 0)).toEqual({ type: 'stole', rival: 0 });
-    expect(hunt.won).toBe(1);
+    me.at = tailTip(rival);
+    expect(passTailTime(hunt, null, 0)).toEqual({ thief: FOX, victim: 1, taken: 1, hadSpare: false, isOut: false });
     expect(passTailTime(hunt, null, 0)).toBeNull();
-    for (let i = 0; i < 60 * 5; i += 1) passTailTime(hunt, [20, 420], SECOND);
-    expect(rival.untilTail).toBe(0);
+    Object.assign(rival, { truce: 0, isTired: true, stamina: 0 });
+    me.pause = 0;
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ taken: 3, isOut: false });
+    expect([me.tails, rival.tails]).toEqual([5, 1]);
   });
 
-  it('quien va por detrás de quien juega le quita una cola, y luego hay tregua', () => {
-    const hunt = newTailHunt(1);
-    Object.assign(hunt, { truce: 0, won: 2 });
-    Object.assign(hunt.me, { at: [180, 200], heading: -Math.PI / 2 });
-    Object.assign(hunt.rivals[0], { at: tailTip(hunt.me), heading: -Math.PI / 2, isAlert: true, untilMood: 99, untilTail: 3 });
-    expect(passTailTime(hunt, null, 0)).toEqual({ type: 'lost', rival: 0 });
-    expect(hunt.won).toBe(1);
-    expect(passTailTime(hunt, null, SECOND)).toBeNull();
+  it('quien hace trampas saca otra cola, pero solo una vez', () => {
+    const hunt = newDuel([true, false]);
+    const [me, cheat] = hunt.runners;
+    me.at = tailTip(cheat);
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: true, isOut: false });
+    cheat.truce = me.pause = 0;
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: false, isOut: true });
+    expect(rivalsLeft(hunt)).toBe(1);
   });
 
-  it('el globo solo se da a quien tiene las manos libres, y siempre hay alguien', () => {
-    const game = newHotPotato([false, true, false, true, false]);
-    let passes = 0;
-    for (let i = 0; i < 60 * 120 && !isPotatoWon(game) && game.lives > 0; i += 1) {
-      passPotatoTime(game, SECOND);
-      if (game.holder !== HOLDING || game.flight > 0) continue;
-      const busy = game.friends.findIndex(({ isOut, isReady }) => !isOut && !isReady);
-      const ready = game.friends.findIndex(({ isOut, isReady }) => !isOut && isReady);
-      expect(ready).toBeGreaterThanOrEqual(0);
-      const { air } = game;
-      if (busy >= 0 && passes === 0) {
-        expect(passBalloon(game, busy)).toBe('busy');
-        expect(game.air).toBeGreaterThan(air);
+  it('los rivales también se roban entre ellos, y quien juega pierde con su última cola', () => {
+    const hunt = newDuel([false, false]);
+    const [me, one, two] = hunt.runners;
+    Object.assign(one, { at: tailTip(two), isAlert: true });
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ thief: 1, victim: 2, isOut: true });
+    Object.assign(one, { at: tailTip(me), pause: 0 });
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ thief: 1, victim: FOX, isOut: true });
+  });
+
+  it('correr gasta el aliento: sin él se va lento, y parando se recupera', () => {
+    const hunt = newDuel([]);
+    const [me] = hunt.runners;
+    const run = (seconds: number) => {
+      const from = me.at[0];
+      for (let i = 0; i < 60 * seconds; i += 1) passTailTime(hunt, [330, me.at[1]], SECOND);
+      return me.at[0] - from;
+    };
+    me.at = [30, 200];
+    const fast = run(0.5);
+    me.stamina = 0.001;
+    me.at = [30, 200];
+    expect(run(0.5)).toBeLessThan(fast / 2);
+    expect(me.isTired).toBe(true);
+    for (let i = 0; i < 60 * 3; i += 1) passTailTime(hunt, null, SECOND);
+    expect(me).toMatchObject({ isTired: false, stamina: 1 });
+  });
+
+  it('el globo se suelta acertando el número, con «más» y «menos» como pistas', () => {
+    const questions = [{ text: '¿Colón?', number: 1492 }, { text: '¿Dedos?', number: 20 }];
+    const game = newHotPotato([false, true, false], questions);
+    expect(sayNumber(game, 5)).toBeNull();
+    Object.assign(game, { holder: HOLDING, flight: 0, question: questions[0], guess: null, low: null, high: null });
+    expect(sayNumber(game, 1000)).toBe('more');
+    expect(sayNumber(game, 2000)).toBe('less');
+    expect(sayNumber(game, 500)).toBe('more');
+    expect([game.low, game.high]).toEqual([1000, 2000]);
+    expect(sayNumber(game, 1492)).toBe('right');
+    expect(game.holder).not.toBe(HOLDING);
+    expect([game.guess, game.low, game.high]).toEqual([null, null, null]);
+  });
+
+  it('quien contesta rápido gana, y el corro nunca dice un número que ya sabe que no es', () => {
+    const game = newHotPotato([false, true, false, true, false], [{ text: '¿Colón?', number: 1492 }, { text: '¿Patas?', number: 4 }]);
+    for (let i = 0; i < 60 * 600 && !isPotatoWon(game); i += 1) {
+      const { low, high } = game;
+      const event = passPotatoTime(game, SECOND);
+      if (event?.type === 'guess') {
+        expect(game.guess).toBeGreaterThan(low ?? 0);
+        expect(game.guess).toBeLessThan(high ?? Infinity);
       }
-      expect(passBalloon(game, ready)).toBe('passed');
-      passes += 1;
+      sayNumber(game, game.question.number);
     }
     expect(isPotatoWon(game)).toBe(true);
+    expect(game.lives).toBe(3);
   });
 
   it('a quien se queda el globo le acaba reventando', () => {
-    const game = newHotPotato([false, false, false]);
+    const game = newHotPotato([false, false, false], [{ text: '¿Colón?', number: 1492 }]);
     Object.assign(game, { holder: HOLDING, flight: 0, air: 0 });
-    let burst: number | null = null;
-    for (let i = 0; i < 60 * 12 && burst === null; i += 1) burst = passPotatoTime(game, SECOND);
-    expect(burst).toBe(HOLDING);
+    let event: ReturnType<typeof passPotatoTime> = null;
+    for (let i = 0; i < 60 * 90 && !event; i += 1) event = passPotatoTime(game, SECOND);
+    expect(event).toEqual({ type: 'burst', who: HOLDING });
     expect(game.lives).toBe(2);
   });
 

@@ -1,24 +1,31 @@
-import React, { useRef, useState } from 'react';
+import React, { useReducer, useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, Point, StepOf } from '../services/chapter';
-import { FLIGHT, isPotatoWon, LIVES, ME, newHotPotato, passBalloon, passPotatoTime } from '../services/hotPotato';
+import { FLIGHT, isPotatoWon, LIVES, ME, MOST_DIGITS, newHotPotato, passPotatoTime, sayNumber } from '../services/hotPotato';
+import type { HotPotato as Game } from '../services/hotPotato';
 import { sounds } from '../services/sounds';
 import { Arena, moveTo } from './Arena';
 import { BalloonShape } from './BalloonShape';
 import { CastFigure } from './Character';
 import { Contest } from './Contest';
 import type { Phase } from './Contest';
+import { NumberPad } from './NumberPad';
 
-const HEIGHT = 400;
-const MY_PLACE: Point = [180, 336];
-const BUSY = ['Comiendo', 'Con el móvil', 'Bostezando', 'Atándose', 'Bailando'];
+const HEIGHT = 230;
+const MY_PLACE: Point = [180, 180];
 
 /** En corro, de izquierda a derecha, con quien juega abajo. */
 const placeOf = (i: number, total: number): Point => {
-  const angle = Math.PI * (1.08 - (1.16 * i) / (total - 1));
-  return [180 + Math.cos(angle) * 132, 226 - Math.sin(angle) * 128];
+  const angle = Math.PI * (1.04 - (1.08 * i) / (total - 1));
+  return [180 + Math.cos(angle) * 140, 118 - Math.sin(angle) * 66];
 };
+
+/** Lo que contesta el árbitro, con lo que ya se sabe para no tener que recordarlo. */
+function hint({ low, high, answer }: Game): string {
+  const known = [low !== null && `más de ${low}`, high !== null && `menos de ${high}`].filter(Boolean).join(' y ');
+  return `«¡${answer === 'more' ? 'Más' : 'Menos'}!» Es ${known}.`;
+}
 
 interface HotPotatoProps {
   step: StepOf<'potato'>;
@@ -27,13 +34,15 @@ interface HotPotatoProps {
   onWin: () => void;
 }
 
-/** Patata caliente: se le da el globo a quien tenga las manos libres, antes de que reviente. */
+/** Patata caliente: el globo se suelta acertando un número, con «más» y «menos» como pistas, antes de que reviente. */
 export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
-  const newGame = () => newHotPotato(step.ring.map((who) => step.cheats.includes(who)));
-  const game = useRef(newGame());
-  const [friends, setFriends] = useState(game.current.friends.map((friend) => ({ ...friend })));
-  const [holder, setHolder] = useState<number | null>(null);
+  const newGame = () => newHotPotato(step.ring.map((who) => step.cheats.includes(who)), step.questions);
+  const game = useRef<Game>(null as never);
+  game.current ??= newGame();
+  // La partida cambia en cada fotograma; solo se vuelve a pintar cuando pasa algo
+  const [, redraw] = useReducer((times: number) => times + 1, 0);
+  const [entry, setEntry] = useState('');
   const [verdict, setVerdict] = useState('');
   const balloon = useRef<HTMLDivElement>(null);
   const pops = useRef(0);
@@ -41,26 +50,38 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
 
   useFrames(phase === 'playing', (seconds) => {
     const state = game.current;
-    const burst = passPotatoTime(state, seconds);
+    const { number } = state.question;
+    const wasFlying = state.flight > 0;
+    const event = passPotatoTime(state, seconds);
     const [from, to] = [spot(state.from), spot(state.holder)];
     const t = 1 - Math.max(0, state.flight) / FLIGHT;
-    const swelling = 0.42 + state.air * 0.75;
+    const swelling = 0.34 + state.air * 0.62;
     const shake = state.air > 0.65 ? (Math.random() - 0.5) * 10 * state.air : 0;
     moveTo(
       balloon.current,
-      [from[0] + (to[0] - from[0]) * t + shake, from[1] + (to[1] - from[1]) * t - 34 - Math.sin(t * Math.PI) * 40],
+      [from[0] + (to[0] - from[0]) * t + shake, from[1] + (to[1] - from[1]) * t - 26 - Math.sin(t * Math.PI) * 24],
       `scale(${swelling})`
     );
-    const landed = state.flight > 0 ? null : state.holder;
-    if (landed !== holder) setHolder(landed);
-    if (state.friends.some(({ isReady, isOut }, i) => isReady !== friends[i].isReady || isOut !== friends[i].isOut)) {
-      setFriends(state.friends.map((friend) => ({ ...friend })));
+    if (wasFlying && state.flight <= 0) {
+      if (state.holder === ME) {
+        setVerdict('¡Te toca! Di un número');
+        soundEffects.vibrate(40);
+      }
+      redraw();
     }
-    if (burst === null) return;
+    if (!event) return;
+    redraw();
+    if (event.type === 'passed') return sounds.toss();
+    if (event.type === 'guess') {
+      setVerdict(state.answer === 'right' ? `«¡Eso es!» Es ${number}.` : hint(state));
+      return state.answer === 'right' ? sounds.right() : sounds.tap();
+    }
+
     sounds.pop();
     soundEffects.vibrate(120);
-    const says = burst === ME ? step.soaked : step.popped;
-    setVerdict(says[pops.current++ % says.length]);
+    setEntry('');
+    const says = event.who === ME ? step.soaked : step.popped;
+    setVerdict(`${says[pops.current++ % says.length]} Era ${number}.`);
     if (state.lives === 0) {
       setPhase('lost');
       soundEffects.playDefeat();
@@ -72,55 +93,60 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
 
   const start = () => {
     game.current = newGame();
-    setFriends(game.current.friends.map((friend) => ({ ...friend })));
-    setHolder(null);
+    setEntry('');
     setVerdict('');
     setPhase('playing');
   };
 
-  const pass = (to: number) => {
-    const result = phase === 'playing' ? passBalloon(game.current, to) : null;
-    if (result === 'passed') {
-      setVerdict('');
+  const { friends, holder, flight, question, guess, lives } = game.current;
+  const isMine = phase === 'playing' && holder === ME && flight <= 0;
+
+  const send = () => {
+    const answer = sayNumber(game.current, Number(entry));
+    if (!answer) return;
+    setEntry('');
+    if (answer === 'right') {
+      setVerdict(`«¡Eso es!» Es ${question.number}. Globo fuera.`);
+      sounds.right();
       sounds.toss();
-    } else if (result === 'busy') {
-      setVerdict('¡No puede cogerlo! Y el globo sigue creciendo');
+    } else {
+      setVerdict(hint(game.current));
       sounds.wrong();
     }
   };
 
-  const isMine = holder === ME && phase === 'playing';
   return (
     <Contest
       {...{ step, phase, onWin }}
-      verdict={isMine ? verdict || '¡Lo tienes tú! Dáselo a quien diga «¡Aquí!»' : verdict || 'Atención, que vuelve…'}
-      score={`Vidas: ${game.current.lives} de ${LIVES}`}
+      verdict={question.text}
       onStart={start}
+      controls={
+        <>
+          <p className="story-referee" role="status">
+            {verdict || 'El globo ya se está inflando…'}
+          </p>
+          <NumberPad value={entry} digits={MOST_DIGITS} isDisabled={!isMine} onChange={setEntry} onSend={send} />
+        </>
+      }
     >
-      <Arena height={HEIGHT} className={`story-ring ${isMine ? 'is-mine' : ''}`}>
+      <Arena height={HEIGHT} className="story-ring">
         {ring.map((member, i) => {
           const [x, y] = spot(i);
-          const { isOut, isReady } = friends[i];
+          const { isOut } = friends[i];
+          const says = isOut ? 'Fuera' : holder === i && phase === 'playing' && flight <= 0 ? (guess === null ? 'Mmm…' : `¿${guess}?`) : '';
           return (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Dárselo a ${member.name}`}
-              className={`story-friend ${isOut ? 'is-out' : isReady ? 'is-ready' : ''}`}
-              style={{ left: `${(x / 360) * 100}%`, top: `${(y / HEIGHT) * 100}%` }}
-              disabled={isOut}
-              onPointerDown={() => pass(i)}
-              // Con el teclado no hay toque
-              onClick={(event) => event.detail === 0 && pass(i)}
-            >
+            <div key={i} className={`story-friend ${isOut ? 'is-out' : ''}`} style={{ left: `${(x / 360) * 100}%`, top: `${(y / HEIGHT) * 100}%` }}>
               <CastFigure member={member} />
-              <span>{isOut ? 'Fuera' : isReady ? '¡Aquí!' : BUSY[i % BUSY.length]}</span>
-            </button>
+              {says && <span>{says}</span>}
+            </div>
           );
         })}
         <div className="story-friend is-me" style={{ left: '50%', top: `${(MY_PLACE[1] / HEIGHT) * 100}%` }}>
           {me}
         </div>
+        <p className="story-lives">
+          Vidas: {lives} de {LIVES}
+        </p>
         <div ref={balloon} className="story-hot-balloon" hidden={phase !== 'playing'}>
           <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="5" strokeLinejoin="round" aria-hidden="true">
             <BalloonShape color="#d9482b" pattern="plain" />
