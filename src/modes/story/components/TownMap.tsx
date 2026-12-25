@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { soundEffects } from '../../../services/soundEffects';
 import type { Point, TownData } from '../services/chapter';
 import { buildStreets, distance, findPath, nearestNode } from '../services/streets';
 import { createTownPainter } from '../services/townPainter';
@@ -10,6 +11,8 @@ const WALK_SPEED = 36;
 const FLEE_SPEED = 22;
 const DASH_SPEED = 95;
 const PATROL_SPEED = 26;
+/** Metros alrededor de su salida por los que escapa quien huye. */
+const FLEE_RADIUS = 420;
 
 export interface Actor {
   id: string;
@@ -18,6 +21,8 @@ export interface Actor {
   figure: React.ReactNode;
   /** Metros a los que se da por alcanzado. */
   reach: number;
+  /** Segundos que hay que quedarse al lado para alcanzarlo. Al alejarse se va perdiendo lo hecho. */
+  holdSeconds?: number;
   /** `patrol` recorre `route` sin parar; `flee` escapa por las calles. */
   moves?: 'patrol' | 'flee';
   route?: Point[];
@@ -36,8 +41,8 @@ interface TownMapProps {
   /** Todo quieto mientras hay un diálogo delante. */
   paused: boolean;
   onReach: (id: string, at: Point) => void;
-  /** Devuelve a quien juega a un punto cada vez que cambia `n`. */
-  warp?: { to: Point; n: number };
+  /** Lleva a quien juega a un punto cada vez que llega un objeto nuevo. */
+  warp?: { to: Point };
 }
 
 interface Walker {
@@ -72,7 +77,9 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const meRef = useRef<HTMLDivElement>(null);
   const actorRefs = useRef(new Map<string, HTMLElement>());
   const arrowRefs = useRef(new Map<string, HTMLElement>());
-  const reachRef = useRef<HTMLDivElement>(null);
+  const reachRefs = useRef(new Map<string, HTMLElement>());
+  /** Segundos que lleva manipulado cada uno. */
+  const heldRef = useRef(new Map<string, number>());
   const [hasWalked, setHasWalked] = useState(false);
 
   const snap = (point: Point) => streets.nodes[nearestNode(streets, point)];
@@ -131,11 +138,10 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
           const route = actor.route ?? [];
           walker.path = findPath(streets, from, nearestNode(streets, route[walker.leg++ % route.length]));
         } else {
-          // Lejos de quien persigue y sin salirse del centro del mapa
-          const options = Array.from({ length: 12 }, () => Math.floor(Math.random() * streets.nodes.length)).filter((id) => {
-            const [x, y] = streets.nodes[id];
-            return Math.abs(x / town.width - 0.5) < 0.35 && Math.abs(y / town.height - 0.5) < 0.35;
-          });
+          // Lejos de quien persigue, pero sin salirse del barrio donde empezó
+          const options = Array.from({ length: 40 }, () => Math.floor(Math.random() * streets.nodes.length)).filter(
+            (id) => distance(streets.nodes[id], actor.at) < FLEE_RADIUS
+          );
           const far = (id: number) => Math.abs(distance(streets.nodes[id], playerRef.current.at) - 190);
           const target = options.sort((a, b) => far(a) - far(b))[0];
           if (target !== undefined) walker.path = findPath(streets, from, target);
@@ -167,8 +173,13 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       for (const actor of actors) {
         const walker = paused ? walkerFor(actor) : moveActor(actor, seconds);
         const gap = distance(walker.at, player.at);
-        place(actorRefs.current.get(actor.id), walker.at);
-        if (actor.showReach) place(reachRef.current, walker.at);
+        const pin = actorRefs.current.get(actor.id);
+        place(pin, walker.at);
+        place(reachRefs.current.get(actor.id), walker.at);
+        if (actor.moves === 'patrol' && walker.path.length > 0) {
+          const dx = walker.path[0][0] - walker.at[0];
+          if (Math.abs(dx) > 1) pin?.classList.toggle('is-left', dx < 0);
+        }
 
         const arrow = arrowRefs.current.get(actor.id);
         if (arrow) {
@@ -180,7 +191,17 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
 
         // Una persecución no se gana en plena carrera
-        const isReached = gap <= actor.reach && !(actor.moves === 'flee' && walker.dash);
+        let isReached = gap <= actor.reach && !(actor.moves === 'flee' && walker.dash);
+        if (actor.holdSeconds && !paused) {
+          const before = heldRef.current.get(actor.id) ?? 0;
+          const held = Math.max(0, before + (isReached ? seconds : -seconds));
+          heldRef.current.set(actor.id, held);
+          pin?.classList.toggle('is-held', isReached);
+          pin?.style.setProperty('--held', String(Math.min(1, held / actor.holdSeconds)));
+          // Un chispazo cada medio segundo
+          if (isReached && Math.floor(held * 2) > Math.floor(before * 2)) soundEffects.playTone(200 + held * 90, 0.06, 'square');
+          isReached = held >= actor.holdSeconds;
+        }
         if (!isReached) touchedRef.current.delete(actor.id);
         else if (!paused && !touchedRef.current.has(actor.id)) {
           touchedRef.current.add(actor.id);
@@ -213,15 +234,16 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     else refs.current!.delete(id);
   };
 
-  const watcher = actors.find(({ showReach }) => showReach);
   return (
     <div ref={boxRef} className={`story-town ${night ? 'is-night' : ''}`} onPointerDown={handleTap}>
       <canvas ref={canvasRef} aria-hidden="true" />
-      {watcher && (
-        <div ref={reachRef} className="story-pin">
-          <span className="story-reach" style={{ width: watcher.reach * SCALE * 2, height: watcher.reach * SCALE * 2 }} />
-        </div>
-      )}
+      {actors
+        .filter(({ showReach }) => showReach)
+        .map(({ id, reach }) => (
+          <div key={id} ref={keepRef(reachRefs, id)} className="story-pin">
+            <span className="story-reach" style={{ width: reach * SCALE * 2, height: reach * SCALE * 2 }} />
+          </div>
+        ))}
       {actors.map((actor) => (
         <div key={actor.id} ref={keepRef(actorRefs, actor.id)} className="story-pin">
           <button
@@ -232,6 +254,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             onClick={() => goToActor(actor)}
           >
             {actor.figure}
+            {actor.holdSeconds && !actor.quiet && <span className="story-hold" aria-hidden="true" />}
           </button>
         </div>
       ))}

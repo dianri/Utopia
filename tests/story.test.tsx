@@ -1,9 +1,12 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { missionAt } from '../src/modes/story/services/chapter';
 import type { ChapterContent, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
+import { Ride } from '../src/modes/story/components/Ride';
+import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
+import { isDistracted, markOf, newTug, passTime, tug, zoneOf } from '../src/modes/story/services/tug';
 import { advance, click, isVisible, ME, openApp, waitUntil } from './support/game';
 
 // Una manzana cuadrada con una calle que la cruza
@@ -30,7 +33,7 @@ const CONTENT: ChapterContent = {
         { id: 'b', at: [280, 280], label: 'Sitio B', lines: [{ text: 'Has llegado' }] },
       ],
     },
-    { type: 'lamps', mission: 'Dos', goal: 'Luces', start: [280, 280], lamps: [[20, 280]], patrol: [[280, 20], [270, 20]], caught: [[{ text: 'Te han visto' }]] },
+    { type: 'lamps', mission: 'Dos', goal: 'Luces', start: [280, 280], lamps: [[20, 280]], patrols: [[[280, 20], [270, 20]]], caught: [[{ text: 'Te han visto' }]] },
     { type: 'stone', mission: 'Dos', name: 'piedra de prueba', color: '#888', title: 'Recuerdo de prueba', text: 'Pasó esto' },
     { type: 'chase', mission: 'Tres', goal: 'Corre', who: 'bicho', start: [20, 20], rounds: [
       { line: 'Excusa', choices: [{ text: 'Vale', reply: 'Gano yo' }, { text: 'No vale', reply: 'Vaya', ok: true }] },
@@ -153,6 +156,90 @@ describe('capítulos', () => {
     await advance(1000);
     server.client.rpc = rpc;
     expect(saved()).toMatchObject({ step: 2 });
+  });
+});
+
+describe('minijuegos', () => {
+  /** Lanza y sigue la bola hasta que cae en algún sitio. */
+  const throwBall = (dx: number, dy: number, open: number) => {
+    let ball = launch(dx, dy);
+    for (let i = 0; i < 300; i += 1) {
+      const next = fly(ball, 1 / 60);
+      const result = landing(ball, next, open);
+      if (result) return result;
+      ball = next;
+    }
+    return null;
+  };
+
+  it('la bola entra por la ventana abierta, choca con la persiana y puede quedarse corta', () => {
+    expect(throwBall(-41, 62, 1)).toBe('in');
+    expect(throwBall(-41, 62, 0)).toBe('wall');
+    expect(throwBall(-10, 20, 1)).toBe('floor');
+    expect(WINDOW.x).toBeGreaterThan(200);
+    const seen = Array.from({ length: 60 }, (_, i) => opening(i / 10));
+    expect(Math.min(...seen)).toBe(0);
+    expect(Math.max(...seen)).toBe(1);
+  });
+
+  it('en la cuerda se gana tirando a ritmo y se pierde si nadie aguanta el tirón', () => {
+    const player = newTug(0);
+    while (Math.abs(player.pull) < 100 && player.clock < 60) {
+      passTime(player, 1 / 60);
+      const [from, to] = zoneOf(player);
+      player.isBracing = player.moment === 'warning' || player.moment === 'yank';
+      const mark = markOf(player);
+      if (isDistracted(player.moment) || (mark > from && mark < to)) tug(player, 0.5);
+    }
+    expect(player.pull).toBeGreaterThanOrEqual(100);
+
+    const idle = newTug(0);
+    while (idle.pull > -100) passTime(idle, 1 / 60);
+    expect(idle.clock).toBeLessThan(20);
+  });
+
+  it('en las dos primeras rondas el rival se resbala y se pelea', () => {
+    const momentsOf = (round: number) => {
+      const state = newTug(round);
+      const seen = new Set<string>();
+      while (state.clock < 12) {
+        passTime(state, 1 / 60);
+        seen.add(state.moment);
+      }
+      return seen;
+    };
+    expect(momentsOf(0).has('slipping')).toBe(true);
+    expect(momentsOf(1).has('fighting')).toBe(true);
+  });
+
+  it('aporrear la pantalla no gana la cuerda', () => {
+    const state = newTug(0);
+    while (Math.abs(state.pull) < 100 && state.clock < 60) {
+      passTime(state, 1 / 60);
+      tug(state);
+    }
+    expect(state.pull).toBeLessThanOrEqual(-100);
+  });
+
+  it('el coche solo sigue si se dice la frase entera en orden y a tiempo', async () => {
+    const onWin = vi.fn();
+    const step = {
+      type: 'ride' as const, title: 'Viaje', text: 'Di la frase', driver: 'ana', from: 'A', to: 'B', won: 'Has llegado',
+      detours: [{ line: 'Me paro', pieces: ['uno', 'dos', 'uno'], shout: '¡Uno dos uno!', bought: 'Ha comprado algo' }],
+    };
+    render(<Ride step={step} driver={CONTENT.cast.ana} me={null} onWin={onWin} />);
+    await click('Empezar');
+    await waitUntil('la pregunta', () => isVisible('Me paro'));
+    await waitUntil('que se acabe el tiempo', () => isVisible('Ha comprado algo'));
+    await click('Volver al coche');
+    await waitUntil('la pregunta', () => isVisible('Me paro'));
+    const tap = (text: string) =>
+      fireEvent.click(screen.getAllByRole<HTMLButtonElement>('button', { name: text }).find((button) => !button.disabled)!);
+    tap('dos');
+    ['uno', 'dos', 'uno'].forEach(tap);
+    await waitUntil('la llegada', () => isVisible('Has llegado'));
+    await click('Seguir');
+    expect(onWin).toHaveBeenCalled();
   });
 });
 
