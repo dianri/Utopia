@@ -21,7 +21,8 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
   const [isSharing, setIsSharing] = useState(false);
   const goHome = () => setView('home');
   useBackButton(onExit !== undefined, () => onExit?.(), BACK_LEVEL.exitMode);
-  useBackButton(view !== 'home', goHome);
+  // El editor pregunta antes si hay algo sin guardar
+  useBackButton(view === 'my-code' || view === 'enter-code', goHome);
 
   const exitButton = onExit && (
     <button type="button" className="story-link" onClick={onExit}>

@@ -9,7 +9,7 @@ import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
 import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
 import { isDistracted, markOf, newTug, passTime, tug, zoneOf } from '../src/modes/story/services/tug';
-import { advance, click, isVisible, ME, openApp, waitUntil } from './support/game';
+import { advance, click, isVisible, ME, openApp, type, waitUntil } from './support/game';
 
 vi.mock('../src/modes/story/services/snapshot', () => ({ takeSnapshot: vi.fn() }));
 
@@ -158,11 +158,28 @@ describe('capítulos', () => {
     await click('Seguir');
     await click('Pintar mi globo');
     await back('volver al mapa', () => canPaint() && !isVisible('Tu globo'));
-    await back('volver al inicio', () => isVisible(/Hola/));
+    await click('Pintar mi globo');
+    await click('Globo');
+    await click('Verde');
+    await back('avisar de que se pierde', () => isVisible(/sin guardar el globo/));
+    await click('Salir sin guardar');
+    expect(canPaint()).toBe(true);
+    await back('la pregunta', () => isVisible('¿Salir del capítulo?'));
+    await back('quedarse', () => !isVisible('¿Salir del capítulo?') && canPaint());
+    await back('la pregunta', () => isVisible('¿Salir del capítulo?'));
+    await click('Salir');
+    expect(isVisible(/Hola/)).toBe(true);
     await click('Ver mi código');
     await click('Listo');
     await click('Cambiar mi personaje');
     await back('volver al inicio', () => isVisible(/Hola/));
+    await click('Cambiar mi personaje');
+    await type('Como te conocen todos', 'Otro nombre');
+    await back('avisar de que se pierde', () => isVisible('¿Salir sin guardar?'));
+    await click('Quedarme');
+    expect(screen.getByDisplayValue('Otro nombre')).toBeTruthy();
+    await click('Volver');
+    await click('Salir sin guardar');
     await back('volver a elegir modo', () => isVisible(/Modo de prueba/) && !isVisible(/Hola/));
   });
 
@@ -173,6 +190,7 @@ describe('capítulos', () => {
     expect(isVisible('Recuerdo de prueba')).toBe(true);
     await click('Guardar el recuerdo');
     await click('Salir del capítulo');
+    await click('Salir');
 
     saved()!.step = 7;
     await click('Cambiar de modo');

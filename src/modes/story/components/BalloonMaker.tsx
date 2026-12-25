@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
+import { useBackButton } from '../../../hooks/useBackButton';
 import { BRUSHES, extendStroke, INKS, isFull, startStroke, undoStroke } from '../services/balloonArt';
 import type { Balloon, Point } from '../services/chapter';
 import { BALLOON_COLORS, BALLOON_PATTERNS, BalloonShape } from './BalloonShape';
+import { LeavePrompt } from './LeavePrompt';
 
 interface BalloonMakerProps {
   title: string;
@@ -9,14 +11,18 @@ interface BalloonMakerProps {
   /** El que ya se tenía, para retocarlo. */
   initial?: Balloon;
   onDone: (balloon: Balloon) => void;
+  /** Cerrar sin guardar, si se puede. */
+  onCancel?: () => void;
 }
 
 const VIEW = { x: -16, y: -16, width: 112, height: 156 };
 
 /** Decorar el globo: color, estampado y, encima, lo que se pinte con el dedo. */
-export const BalloonMaker: React.FC<BalloonMakerProps> = ({ title, text, initial, onDone }) => {
+export const BalloonMaker: React.FC<BalloonMakerProps> = ({ title, text, initial, onDone, onCancel }) => {
   const [balloon, setBalloon] = useState<Balloon>(initial ?? { color: BALLOON_COLORS[0].id, pattern: BALLOON_PATTERNS[0].id });
   const [isPainting, setIsPainting] = useState(true);
+  const [isLeaving, setIsLeaving] = useState(false);
+  useBackButton(onCancel !== undefined, () => (balloon === initial ? onCancel?.() : setIsLeaving(true)));
   const [ink, setInk] = useState(0);
   const [brush, setBrush] = useState(1);
   /** Solo pinta un dedo a la vez. */
@@ -127,6 +133,16 @@ export const BalloonMaker: React.FC<BalloonMakerProps> = ({ title, text, initial
       <button type="button" className="story-button main" onClick={() => onDone(balloon)}>
         Este es mi globo
       </button>
+      {isLeaving && (
+        <LeavePrompt
+          title="¿Salir sin guardar el globo?"
+          text="Perderás lo que acabas de cambiar."
+          stay="Seguir pintando"
+          leave="Salir sin guardar"
+          onStay={() => setIsLeaving(false)}
+          onLeave={onCancel!}
+        />
+      )}
     </main>
   );
 };

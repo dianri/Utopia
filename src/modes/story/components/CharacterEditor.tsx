@@ -5,6 +5,7 @@ import type { Profile, ProfileDraft } from '../../../services/profile';
 import { AVATARS } from '../services/avatars';
 import { NoFaceError, drawPortrait, readPhoto } from '../services/portrait';
 import { Character } from './Character';
+import { LeavePrompt } from './LeavePrompt';
 import { Scene } from './Scene';
 import { SelfieCamera } from './SelfieCamera';
 
@@ -24,6 +25,11 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
   const [isDrawing, setIsDrawing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [isLeaving, setIsLeaving] = useState(false);
+  const hasChanges =
+    nickname !== (profile?.nickname ?? '') || avatar !== (profile?.avatar ?? AVATARS[0].id) || portrait !== (profile?.portrait ?? null);
+  const leave = () => (hasChanges ? setIsLeaving(true) : onCancel());
+  useBackButton(true, () => !isSaving && leave());
   const isBusyRef = useRef(false);
 
   const usePhoto = async (getPhoto: () => Promise<HTMLCanvasElement>) => {
@@ -135,10 +141,20 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
       <button type="button" className="story-button main" disabled={isSaving || isDrawing} onClick={handleSave}>
         {isSaving ? 'Guardando…' : 'Guardar'}
       </button>
-      <button type="button" className="story-link" disabled={isSaving} onClick={onCancel}>
+      <button type="button" className="story-link" disabled={isSaving} onClick={leave}>
         Volver
       </button>
 
+      {isLeaving && (
+        <LeavePrompt
+          title="¿Salir sin guardar?"
+          text="Perderás los cambios de tu personaje."
+          stay="Quedarme"
+          leave="Salir sin guardar"
+          onStay={() => setIsLeaving(false)}
+          onLeave={onCancel}
+        />
+      )}
       {isCameraOpen && (
         <SelfieCamera
           onPhoto={(photo) => {

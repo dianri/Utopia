@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { useBackButton } from '../../../hooks/useBackButton';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
+import { BACK_LEVEL, useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
+import { FrozenContext } from '../hooks/useFrames';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
@@ -12,6 +13,7 @@ import { CastFigure, Character } from './Character';
 import { Dialogue } from './Dialogue';
 import { FineTicket } from './FineTicket';
 import { Lamp } from './Lamp';
+import { LeavePrompt } from './LeavePrompt';
 import { PatrolCar } from './PatrolCar';
 import { Ride } from './Ride';
 import { SmokeThrow } from './SmokeThrow';
@@ -33,6 +35,7 @@ interface ChapterProps {
   town: TownData;
   profile: Profile;
   saved: Progress;
+  isReplay: boolean;
   onProgress: (progress: Progress) => void;
   onExit: () => void;
 }
@@ -45,14 +48,16 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, onProgress, onExit }) => {
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, onProgress, onExit }) => {
   const { cast, steps, start } = chapter.content;
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [fine, setFine] = useState<Fine | null>(null);
   const [isPainting, setIsPainting] = useState(false);
-  useBackButton(isPainting, () => setIsPainting(false));
+  const [isLeaving, setIsLeaving] = useState(false);
+  const isFrozen = useContext(FrozenContext) || isLeaving;
+  useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
   const [timesCaught, setTimesCaught] = useState(0);
   const [warp, setWarp] = useState<{ to: Point }>();
 
@@ -236,57 +241,74 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
 
   if (!step) return null;
   return (
-    <div className="story-stage">
-      <TownMap
-        town={town}
-        start={state.at ?? start}
-        me={figure()}
-        actors={actors}
-        night={step.type === 'lamps'}
-        paused={!isOnMap || talk !== null || fine !== null || isPainting}
-        onReach={handleReach}
-        warp={warp}
-      />
-      {(isOnMap || step.type === 'talk') && (
-        <header className="story-hud">
-          <button type="button" className="story-close" aria-label="Salir del capítulo" onClick={onExit}>
-            ✕
-          </button>
-          {mission && (
-            <div>
-              <small>
-                Misión {mission.number} de {mission.total}
-              </small>
-              <strong>{mission.name}</strong>
-              {'goal' in step && (
-                <span>
-                  {step.goal}
-                  {total > 1 && ` (${done.length} de ${total})`}
-                </span>
-              )}
-            </div>
-          )}
-          {isOnMap && !talk && state.balloon && (
-            <button type="button" className="story-close story-repaint" aria-label="Pintar mi globo" onClick={() => setIsPainting(true)}>
-              <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="7" strokeLinejoin="round" aria-hidden="true">
-                <BalloonShape {...state.balloon} />
-              </svg>
-            </button>
-          )}
-        </header>
-      )}
-      {renderPanel()}
-      {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
-      {isPainting && (
-        <BalloonMaker
-          title="Tu globo"
-          initial={state.balloon}
-          onDone={(balloon) => {
-            setIsPainting(false);
-            update(index, { ...state, balloon });
-          }}
+    <FrozenContext.Provider value={isFrozen}>
+      <div className="story-stage">
+        <TownMap
+          town={town}
+          start={state.at ?? start}
+          me={figure()}
+          actors={actors}
+          night={step.type === 'lamps'}
+          paused={!isOnMap || talk !== null || fine !== null || isPainting}
+          onReach={handleReach}
+          warp={warp}
         />
-      )}
-    </div>
+        {(isOnMap || step.type === 'talk') && (
+          <header className="story-hud">
+            <button type="button" className="story-close" aria-label="Salir del capítulo" onClick={() => setIsLeaving(true)}>
+              ✕
+            </button>
+            {mission && (
+              <div>
+                <small>
+                  Misión {mission.number} de {mission.total}
+                </small>
+                <strong>{mission.name}</strong>
+                {'goal' in step && (
+                  <span>
+                    {step.goal}
+                    {total > 1 && ` (${done.length} de ${total})`}
+                  </span>
+                )}
+              </div>
+            )}
+            {isOnMap && !talk && state.balloon && (
+              <button type="button" className="story-close story-repaint" aria-label="Pintar mi globo" onClick={() => setIsPainting(true)}>
+                <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="7" strokeLinejoin="round" aria-hidden="true">
+                  <BalloonShape {...state.balloon} />
+                </svg>
+              </button>
+            )}
+          </header>
+        )}
+        {renderPanel()}
+        {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
+        {isPainting && (
+          <BalloonMaker
+            title="Tu globo"
+            initial={state.balloon}
+            onCancel={() => setIsPainting(false)}
+            onDone={(balloon) => {
+              setIsPainting(false);
+              update(index, { ...state, balloon });
+            }}
+          />
+        )}
+        {isLeaving && (
+          <LeavePrompt
+            title="¿Salir del capítulo?"
+            text={
+              isReplay
+                ? 'Lo estás repitiendo, así que la próxima vez empezará desde el principio.'
+                : 'Se guarda por qué misión vas. Si estás en mitad de un juego, ese juego empezará de nuevo.'
+            }
+            stay="Quedarme"
+            leave="Salir"
+            onStay={() => setIsLeaving(false)}
+            onLeave={onExit}
+          />
+        )}
+      </div>
+    </FrozenContext.Provider>
   );
 };
