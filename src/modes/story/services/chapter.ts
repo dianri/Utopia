@@ -134,12 +134,27 @@ export type Step = StepBase &
         driver: string;
         from: string;
         to: string;
-        detours: { line: string; pieces: string[]; shout: string; bought: string }[];
+        shop: string;
+        detours: Detour[];
         won: string;
       }
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
+
+export type Purchase = 'cola' | 'snacks' | 'umbrella' | 'ice' | 'torch' | 'plant' | 'mop' | 'melon';
+
+export interface Detour {
+  line: string;
+  pieces: string[];
+  shout: string;
+  /** Lo que dice quien conduce mientras compra, frase a frase. */
+  calm: string[];
+  items: Purchase[];
+  bought: string;
+  /** Para igualmente, aunque se le diga la frase. */
+  stopsAnyway?: boolean;
+}
 
 export type StepOf<T extends Step['type']> = Extract<Step, { type: T }>;
 

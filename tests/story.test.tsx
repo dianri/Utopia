@@ -286,14 +286,19 @@ describe('minijuegos', () => {
   it('el coche solo sigue si se dice la frase entera en orden y a tiempo', async () => {
     const onWin = vi.fn();
     const step = {
-      type: 'ride' as const, title: 'Viaje', text: 'Di la frase', driver: 'ana', from: 'A', to: 'B', won: 'Has llegado',
-      detours: [{ line: 'Me paro', pieces: ['uno', 'dos', 'uno'], shout: '¡Uno dos uno!', bought: 'Ha comprado algo' }],
+      type: 'ride' as const, title: 'Viaje', text: 'Di la frase', driver: 'ana', from: 'A', to: 'B', won: 'Has llegado', shop: 'Tienda',
+      detours: [
+        { line: 'Me paro', pieces: ['uno', 'dos', 'uno'], shout: '¡Uno dos uno!', calm: ['Tranquilidad', 'Ya voy'], items: ['cola' as const, 'ice' as const], bought: 'Ha comprado algo', stopsAnyway: true },
+        { line: 'Otra vez', pieces: ['tres'], shout: '¡Tres!', calm: ['Ya'], items: [], bought: 'Nada' },
+      ],
     };
-    render(<Ride step={step} driver={CONTENT.cast.ana} me={null} onWin={onWin} />);
+    const { container } = render(<Ride step={step} driver={CONTENT.cast.ana} me={null} onWin={onWin} />);
+    const loaded = () => container.querySelectorAll('.story-purchase').length;
     await click('Empezar');
     await waitUntil('la pregunta', () => isVisible('Me paro'));
-    await waitUntil('que se acabe el tiempo', () => isVisible('Ha comprado algo'));
-    await click('Volver al coche');
+    await waitUntil('que se acabe el tiempo', () => isVisible('Ha comprado algo'), 20_000);
+    expect(loaded()).toBe(2);
+    await click('En marcha');
     await waitUntil('la pregunta', () => isVisible('Me paro'));
     const tap = (text: string) =>
       fireEvent.click(screen.getAllByRole<HTMLButtonElement>('button', { name: text }).find((button) => !button.disabled)!);
@@ -301,6 +306,13 @@ describe('minijuegos', () => {
     expect(next()).toEqual(['uno', 'uno']);
     tap('dos');
     ['uno', 'dos', 'uno'].forEach(tap);
+    // Ni caso: compra igual, pero esa parada ya no se repite
+    await waitUntil('la respuesta', () => isVisible('Tranquilidad'));
+    await waitUntil('la compra', () => isVisible('Ha comprado algo'));
+    expect(loaded()).toBe(4);
+    await click('En marcha');
+    await waitUntil('la segunda pregunta', () => isVisible('Otra vez'));
+    tap('tres');
     await waitUntil('la llegada', () => isVisible('Has llegado'));
     await click('Seguir');
     expect(onWin).toHaveBeenCalled();
