@@ -42,6 +42,8 @@ export interface Actor {
   ambush?: boolean;
   /** Enseña a qué distancia alcanza. */
   showReach?: boolean;
+  /** Hay que rodearlo: la flecha lo evita, pero tocando la calle se puede ir contra él. */
+  isHazard?: boolean;
   /** Sin flecha en el borde cuando no cabe en pantalla. */
   quiet?: boolean;
 }
@@ -106,8 +108,19 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const approachRef = useRef<{ id: string; until: number } | null>(null);
   /** Alcanzados que aún no se han dejado atrás: no vuelven a avisar. */
   const touchedRef = useRef(new Set<string>());
-  const latest = useRef({ actors, paused, isBusy, night, onReach });
-  latest.current = { actors, paused, isBusy, night, onReach };
+  const hazards = useMemo(() => {
+    const spots = actors.filter(({ isHazard }) => isHazard).map(({ at, reach }) => ({ at: streets.nodes[nearestNode(streets, at)], reach }));
+    return new Set(streets.nodes.flatMap((node, i) => (spots.some(({ at, reach }) => distance(at, node) <= reach) ? [i] : [])));
+  }, [actors, streets]);
+  const latest = useRef({ actors, paused, isBusy, night, onReach, hazards });
+  latest.current = { actors, paused, isBusy, night, onReach, hazards };
+
+  /** Rodeando los peligros, si se puede. */
+  const findSafePath = (from: Point, to: Point) => {
+    const [start, end] = [nearestNode(streets, from), nearestNode(streets, to)];
+    const safe = findPath(streets, start, end, latest.current.hazards);
+    return safe.length > 0 ? safe : findPath(streets, start, end);
+  };
 
   const goTo = (target: Point) => {
     const player = playerRef.current;
@@ -200,7 +213,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         approach.until = FOLLOW_SECONDS;
         const target = walkersRef.current.get(approach.id)?.at;
         // Desde la esquina a la que ya va: volver a la más cercana sería dar marcha atrás
-        if (target) player.path = findPath(streets, nearestNode(streets, player.path[0] ?? player.at), nearestNode(streets, target));
+        if (target) player.path = findSafePath(player.path[0] ?? player.at, target);
       }
       if (!paused) walk(player, WALK_SPEED * seconds);
 
@@ -294,6 +307,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const approachActor = (actor: Actor) => {
     if (paused || isBusy) return;
     goToActor(actor);
+    playerRef.current.path = findSafePath(playerRef.current.at, walkersRef.current.get(actor.id)?.at ?? actor.at);
     approachRef.current = { id: actor.id, until: FOLLOW_SECONDS };
   };
   const keepRef = (refs: React.RefObject<Map<string, HTMLElement>>, id: string) => (element: HTMLElement | null) => {
@@ -312,7 +326,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
           </div>
         ))}
       {actors.map((actor) => (
-        <div key={actor.id} ref={keepRef(actorRefs, actor.id)} className="story-pin">
+        <div key={actor.id} ref={keepRef(actorRefs, actor.id)} className={`story-pin ${actor.isHazard ? 'is-hazard' : ''}`}>
           <button
             type="button"
             className="story-actor"
