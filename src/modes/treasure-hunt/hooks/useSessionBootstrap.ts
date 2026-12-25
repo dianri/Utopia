@@ -89,7 +89,7 @@ export function useSessionBootstrap({
             }
           } else {
             // La partida ya concluyó o no existe, limpiar parámetro de URL
-            window.history.replaceState({}, '', window.location.pathname);
+            window.history.replaceState(window.history.state, '', window.location.pathname);
           }
         } catch {
           // continuar a abrir el modal

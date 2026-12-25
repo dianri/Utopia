@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useBackButton } from '../../../../hooks/useBackButton';
 import type { MovementMode, PlayerRole, Coordinates, PlayerSpeed } from '../../../../types/game';
 import { MapPin, Navigation, Play, Globe, Lock, Gauge, Map, Zap } from 'lucide-react';
 import { RoleSelectorGrid } from './RoleSelectionModal';
@@ -46,6 +47,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ onConfirm, onC
   const [isLoadingGps, setIsLoadingGps] = useState<boolean>(false);
   const [gpsObtained, setGpsObtained] = useState<boolean>(false);
   const [isLocationPickerOpen, setIsLocationPickerOpen] = useState<boolean>(false);
+  useBackButton(isLocationPickerOpen, () => setIsLocationPickerOpen(false));
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState<boolean>(false);
   const playerNameInputRef = useRef<HTMLInputElement>(null);
 

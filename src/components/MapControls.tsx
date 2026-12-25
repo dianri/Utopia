@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBackButton } from '../hooks/useBackButton';
 import { Building2, Map as MapIcon, X } from 'lucide-react';
 
 interface MapControlsProps {
@@ -30,6 +31,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
   onCenter,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  useBackButton(isOpen, () => setIsOpen(false));
   const pick = (action: () => void) => () => {
     action();
     setIsOpen(false);

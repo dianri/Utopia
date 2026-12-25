@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { BACK_LEVEL, useBackButton } from '../../../../hooks/useBackButton';
 import type { Player, Monster, PlayerRole } from '../../../../types/game';
 import {
   Volume2,
@@ -47,6 +48,8 @@ export const TacticalHeader: React.FC<TacticalHeaderProps> = ({
   children,
 }) => {
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
+  useBackButton(true, () => setShowConfirmModal(true), BACK_LEVEL.screen);
+  useBackButton(showConfirmModal, () => setShowConfirmModal(false));
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
   const [shareToast, setShareToast] = useState<string | null>(null);
   const myMaxHp = myPlayer.maxHp || getMaxHpForRole(myPlayer.role);
