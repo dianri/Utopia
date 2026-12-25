@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.24.0 · Un modo puede pedir una clave para entrar (`ModeKey.tsx`, `openModes.ts`):** se pone en la base de datos y se comprueba allí, con un tope de intentos. Migración `add_mode_access_key` (en `public`, `add_mode_access_key_public`).
 - **v1.23.0 · Sonidos y efectos en el modo en desarrollo (`sounds.ts`, `Confetti.tsx`):** voces, pasos, sirena, chispazos y demás, hechos en el momento y sin archivos, con un botón para apagarlos en el inicio del modo. Las animaciones solo mueven y cambian la opacidad.
 - **v1.22.0 · El minijuego de lanzar, en el modo en desarrollo, se juega tocando la ventana (`SmokeThrow.tsx`):** hay cinco ventanas que se abren y se cierran, con gente que se asoma y se esconde.
 - **v1.21.0 · Las farolas se encienden uniendo cables por colores, en el modo en desarrollo (`Wiring.tsx`):** la patrulla solo pilla con la caja abierta, y se puede cerrar para disimular sin perder lo unido.

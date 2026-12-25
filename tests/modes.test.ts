@@ -41,7 +41,7 @@ describe('Separación entre modos', () => {
   });
 
   it('el motor no importa ningún modo: solo la app conoce la lista', () => {
-    const allowed = ['App.tsx', 'components/ModeChooser.tsx', 'modes/registry.ts'];
+    const allowed = ['App.tsx', 'components/ModeChooser.tsx', 'components/ModeKey.tsx', 'modes/registry.ts'];
     const coupled = sourceFiles
       .filter((file) => !modeOf(file) && !allowed.includes(relative(SRC, file)))
       .filter((file) => importsOf(file).some((target) => target.startsWith(MODES_DIR)))

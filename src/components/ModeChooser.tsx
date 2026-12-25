@@ -33,6 +33,7 @@ export const ModeChooser: React.FC<ModeChooserProps> = ({ modes, onChoose }) => 
           <span className="flex flex-col gap-1">
             <span className="text-xl font-bold text-white leading-tight">{mode.name}</span>
             {mode.tagline && <span className="text-base text-slate-300 leading-snug">{mode.tagline}</span>}
+            {mode.isLocked && <span className="text-base font-bold text-hud-cyan leading-snug">🔒 Hace falta una clave</span>}
           </span>
         </button>
       ))}

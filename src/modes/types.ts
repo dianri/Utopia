@@ -21,6 +21,8 @@ export interface GameMode {
    * texto que haya allí. El repositorio es público: aquí no se cuenta nada de su contenido.
    */
   needsRelease?: boolean;
+  /** Hay que acertar su clave antes de entrar. Lo dice la base de datos. */
+  isLocked?: boolean;
   /** Todas sus pantallas, desde la de inicio hasta la del final. */
   Screen: ComponentType<ModeScreenProps>;
 }

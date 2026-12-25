@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { ModeChooser } from './components/ModeChooser';
+import { ModeKey } from './components/ModeKey';
 import { GAME_MODES } from './modes/registry';
 import type { GameMode } from './modes/types';
 import { discardStaleBackLayers } from './services/backButton';
@@ -27,7 +28,7 @@ export const App: React.FC = () => {
         GAME_MODES.flatMap((candidate) => {
           if (!candidate.needsRelease) return [candidate];
           const release = open.find(({ id }) => id === candidate.id);
-          return release ? [{ ...candidate, name: release.name, tagline: release.tagline }] : [];
+          return release ? [{ ...candidate, name: release.name, tagline: release.tagline, isLocked: release.isLocked }] : [];
         })
       );
     });
@@ -36,8 +37,15 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  const unlock = (unlocked: GameMode) => {
+    const open = { ...unlocked, isLocked: false };
+    setModes((prev) => prev && prev.map((candidate) => (candidate.id === open.id ? open : candidate)));
+    setMode(open);
+  };
+
   const canChoose = modes !== null && modes.length > 1;
   const active = mode ?? (modes && !canChoose ? modes[0] : null);
+  if (active?.isLocked) return <ModeKey mode={active} onUnlock={() => unlock(active)} onBack={() => setMode(null)} />;
   if (active) {
     // Antes de pintar sus pantallas: el motor le pide el contenido al dibujar
     if (active.content) setModeContent(active.content);
