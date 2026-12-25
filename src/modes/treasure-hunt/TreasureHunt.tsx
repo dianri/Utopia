@@ -7,9 +7,10 @@ import { HowToPlay } from './components/Lobby/HowToPlay';
 import { LobbyModals } from './components/Lobby/LobbyModals';
 import { MatchStatusScreens } from './components/PostGame/MatchStatusScreens';
 import { useGame } from './hooks/useGame';
+import type { ModeScreenProps } from '../types';
 
 /** Pantallas de «Caza del tesoro»: solo elige cuáles se ven. */
-export const TreasureHunt: React.FC = () => {
+export const TreasureHunt: React.FC<ModeScreenProps> = ({ onExit }) => {
   const game = useGame();
   const { room, myPlayer, cancelledAlertMessage } = game;
 
@@ -18,7 +19,7 @@ export const TreasureHunt: React.FC = () => {
       {room && myPlayer ? (
         <GameMapView key={room.id} game={game} room={room} myPlayer={myPlayer} />
       ) : (
-        <HomeScreen game={game} />
+        <HomeScreen game={game} onExit={onExit} />
       )}
 
       {room && myPlayer && room.status === 'playing' && (

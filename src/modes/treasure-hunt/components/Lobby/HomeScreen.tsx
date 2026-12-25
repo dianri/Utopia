@@ -8,10 +8,11 @@ import type { Game } from '../../hooks/useGame';
 
 interface HomeScreenProps {
   game: Game;
+  onExit?: () => void;
 }
 
 /** Pantalla de inicio. Aquí no se importa nada que use MapLibre (ver LazyMap). */
-export const HomeScreen: React.FC<HomeScreenProps> = ({ game }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ game, onExit }) => {
   const {
     setShowLeaderboard, savedActiveRoomCode, handleJoinRoom, setSavedActiveRoomCode,
     setShowCreateModal, setTargetPrivateGame, setJoinModalInitialCode, setShowJoinModal,
@@ -136,6 +137,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ game }) => {
           >
             Cómo se juega
           </button>
+          {onExit && (
+            <button
+              onClick={onExit}
+              className="py-2 px-3 text-xs font-mono text-slate-300 underline underline-offset-4 hover:text-hud-cyan"
+            >
+              Cambiar de modo
+            </button>
+          )}
         </div>
 
         {/* SEPARADOR TÁCTICO */}
