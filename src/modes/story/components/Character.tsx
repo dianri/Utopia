@@ -267,8 +267,8 @@ interface CharacterProps extends FigureProps {
 export const Character: React.FC<CharacterProps> = ({ avatar, portrait, balloon, ...figure }) => (
   <Figure label={AVATARS.find(({ id }) => id === avatar)!.name} {...figure}>
     {balloon && !figure.bust && (
-      <g transform="translate(500 20) scale(2.2)" strokeWidth="4">
-        <path fill="none" d="M40 130Q26 220 0 305" />
+      <g transform="translate(490 -75) scale(3)" strokeWidth="3.4">
+        <path fill="none" d="M40 130Q30 195 -3 255" />
         <BalloonShape {...balloon} />
       </g>
     )}

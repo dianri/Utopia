@@ -1,4 +1,5 @@
-import React, { useId } from 'react';
+import React, { useId, useMemo } from 'react';
+import { readDrawing } from '../services/balloonArt';
 import type { Balloon } from '../services/chapter';
 
 const PAINT = '#fff6e0';
@@ -44,8 +45,9 @@ export const BALLOON_PATTERNS = [
 ];
 
 /** Globo de 80 × 130, para usar dentro de un SVG. */
-export const BalloonShape: React.FC<Balloon> = ({ color, pattern }) => {
+export const BalloonShape: React.FC<Balloon> = ({ color, pattern, drawing }) => {
   const clip = useId();
+  const strokes = useMemo(() => readDrawing(drawing ?? ''), [drawing]);
   const outline = 'M40 -10Q92 -8 90 45Q86 92 40 116Q-6 92 -10 45Q-12 -8 40 -10Z';
   return (
     <>
@@ -56,6 +58,9 @@ export const BalloonShape: React.FC<Balloon> = ({ color, pattern }) => {
       <path fill={color} stroke="none" d={outline} />
       <g clipPath={`url(#${clip})`} stroke="none">
         {BALLOON_PATTERNS.find(({ id }) => id === pattern)?.shape}
+        {strokes.map((stroke, i) => (
+          <path key={i} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round" d={stroke.path} />
+        ))}
       </g>
       <path fill="none" d={outline} />
       <path fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" opacity=".7" d="M5 30Q8 10 24 6" />

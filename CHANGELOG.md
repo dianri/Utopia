@@ -15,6 +15,9 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
 
 ### Added
+- **v1.12.0 · Pintar el globo con el dedo en el modo en desarrollo (`BalloonMaker.tsx`, `balloonArt.ts`):**
+  - Siete colores, tres grosores, deshacer y borrar. El dibujo va encima del color y del estampado, y se ve en el mapa y en los juegos. Se puede retocar en cualquier momento desde el mapa.
+  - Se guarda con el progreso en un texto de unos 3 KB como mucho, dentro del límite que ya tenía la base de datos. Sin migraciones.
 - **v1.11.0 · Más juegos y más recorrido en el modo en desarrollo (`src/modes/story/`):**
   - Tres tipos de paso nuevos: orientar una antena sin que te vean (`Antenna.tsx`), lanzar por una ventana (`SmokeThrow.tsx`, `throwing.ts`) y ordenar una frase a contrarreloj durante un viaje (`Ride.tsx`).
   - Duelo de cuerda al mejor de tres rondas, con tirones a ritmo, momentos de aguantar, y un equipo rival que se resbala y se pelea entre sí (`TugOfWar.tsx`, `tug.ts`).

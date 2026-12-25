@@ -5,6 +5,7 @@ import type { ChapterContent, TownData } from '../src/modes/story/services/chapt
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
 import { Ride } from '../src/modes/story/components/Ride';
+import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
 import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
 import { isDistracted, markOf, newTug, passTime, tug, zoneOf } from '../src/modes/story/services/tug';
 import { advance, click, isVisible, ME, openApp, waitUntil } from './support/game';
@@ -81,8 +82,19 @@ describe('capítulos', () => {
     await click('Seguir');
     await click('Verde');
     await click('Lunares');
+    const canvas = screen.getByRole('img', { name: /Tu globo/ });
+    canvas.setPointerCapture = () => {}; // Aquí no hay un dedo de verdad que capturar
+    fireEvent.pointerDown(canvas, { pointerId: 1 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    await click('Deshacer');
+    fireEvent.pointerDown(canvas, { pointerId: 2 });
     await click('Este es mi globo');
-    expect(saved()).toMatchObject({ step: 2, state: { balloon: { color: '#4f9a4a', pattern: 'dots' } } });
+    expect(saved()).toMatchObject({ step: 2, state: { balloon: { color: '#4f9a4a', pattern: 'dots', drawing: expect.stringMatching(/^\S{4}$/) } } });
+
+    await click('Pintar mi globo');
+    await click('Borrar todo');
+    await click('Este es mi globo');
+    expect(saved()!.state.balloon).toEqual({ color: '#4f9a4a', pattern: 'dots', drawing: undefined });
 
     await walkTo('Persona A', 'Hola');
     await click('Mala');
@@ -156,6 +168,31 @@ describe('capítulos', () => {
     await advance(1000);
     server.client.rpc = rpc;
     expect(saved()).toMatchObject({ step: 2 });
+  });
+});
+
+describe('dibujo del globo', () => {
+  it('se recupera con su color, su grosor y su forma, y se deshace por trazos', () => {
+    let drawing = startStroke('', 2, 1, [10, 10]);
+    drawing = extendStroke(drawing, [10.5, 10]);
+    drawing = extendStroke(drawing, [40, 60]);
+    drawing = startStroke(drawing, 0, 2, [70, 20]);
+    const strokes = readDrawing(drawing);
+    expect(strokes).toMatchObject([{ color: INKS[2].color, width: 7 }, { color: INKS[0].color, width: 15 }]);
+    const [x, y, endX, endY] = strokes[0].path.match(/-?[\d.]+/g)!.map(Number);
+    expect(Math.hypot(x - 10, y - 10)).toBeLessThan(1.5);
+    expect(Math.hypot(endX - 40, endY - 60)).toBeLessThan(1.5);
+    expect(readDrawing(undoStroke(drawing))).toHaveLength(1);
+  });
+
+  it('por mucho que se pinte, cabe en lo que admite el progreso', () => {
+    let drawing = '';
+    for (let i = 0; i < 9000; i += 1) {
+      const at: [number, number] = [Math.random() * 90, Math.random() * 110];
+      drawing = i % 30 === 0 ? startStroke(drawing, i % 7, i % 3, at) : extendStroke(drawing, at);
+    }
+    expect(isFull(drawing)).toBe(true);
+    expect(JSON.stringify({ balloon: { color: '#d9482b', pattern: 'plain', drawing } }).length).toBeLessThan(3400);
   });
 });
 
