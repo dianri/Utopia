@@ -239,6 +239,10 @@ export class FakeServer {
   profiles: Row[] = [];
   /** Cuánto adelanta el reloj del servidor al del móvil. */
   clockAheadMs = 0;
+  /** Historia: capítulos, mapa y progreso por perfil. */
+  chapters: Row[] = [];
+  storyMap: Row | null = null;
+  storyProgress = new Map<string, Row[]>();
   private online = new Map<string, Row>();
   private nextId = 1;
   private wrongCodes = 0;
@@ -252,6 +256,9 @@ export class FakeServer {
     this.openModes = [];
     this.profiles = [];
     this.wrongCodes = 0;
+    this.chapters = [];
+    this.storyMap = null;
+    this.storyProgress.clear();
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -364,6 +371,29 @@ export class FakeServer {
       if (previous) previous.active_user_id = null;
       profile.active_user_id = this.userId;
       return { data: { status: 'ok', profile }, error: null };
+    },
+    get_story: () => {
+      const mine = this.myProfile();
+      return {
+        data: mine && {
+          chapters: this.chapters.map(({ title, content, ...info }) =>
+            new Date(info.opens_at).getTime() <= Date.now() ? { ...info, title, content } : info
+          ),
+          progress: this.storyProgress.get(mine.id) ?? [],
+        },
+        error: null,
+      };
+    },
+    get_story_map: () => ({ data: this.storyMap, error: null }),
+    save_story_progress: ({ p_chapter, p_step, p_state }) => {
+      const mine = this.myProfile();
+      if (!mine) return { data: false, error: null };
+      const all = this.storyProgress.get(mine.id) ?? [];
+      const saved = all.find(({ chapter }) => chapter === p_chapter);
+      if (!saved) all.push({ chapter: p_chapter, step: p_step, state: p_state });
+      else if (p_step >= saved.step) Object.assign(saved, { step: p_step, state: p_state });
+      this.storyProgress.set(mine.id, all);
+      return { data: true, error: null };
     },
     renew_profile_code: () => {
       const mine = this.myProfile();
