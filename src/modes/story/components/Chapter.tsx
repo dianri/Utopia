@@ -4,12 +4,13 @@ import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
-import type { ChapterState, Choice, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
+import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
 import { Antenna } from './Antenna';
 import { BalloonMaker } from './BalloonMaker';
 import { BalloonShape } from './BalloonShape';
 import { CastFigure, Character } from './Character';
 import { Dialogue } from './Dialogue';
+import { FineTicket } from './FineTicket';
 import { Lamp } from './Lamp';
 import { PatrolCar } from './PatrolCar';
 import { Ride } from './Ride';
@@ -49,6 +50,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
+  const [fine, setFine] = useState<Fine | null>(null);
   const [isPainting, setIsPainting] = useState(false);
   useBackButton(isPainting, () => setIsPainting(false));
   const [timesCaught, setTimesCaught] = useState(0);
@@ -104,6 +106,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         }),
         ...step.patrols.map((route, i): Actor => ({
           id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true, onlyWhileHolding: true,
+          ambush: !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt,
           quiet: true, label: 'Patrulla', figure: <PatrolCar />,
         })),
       ];
@@ -115,7 +118,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       }];
     }
     return [];
-  }, [step, index, state.done, cast]);
+  }, [step, index, state.done, state.fined, cast]);
 
   const handleReach = (actorId: string, at: Point) => {
     const id = actorId.slice(actorId.indexOf(':') + 1);
@@ -138,7 +141,9 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         lines: step.caught[timesCaught % step.caught.length],
         onDone: () => {
           setTalk(null);
+          setFine(step.fines[timesCaught % step.fines.length]);
           setWarp({ to: step.start });
+          update(index, { ...state, fined: true, at: step.start });
         },
       });
     } else if (step.type === 'lamps') {
@@ -238,7 +243,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         me={figure()}
         actors={actors}
         night={step.type === 'lamps'}
-        paused={!isOnMap || talk !== null || isPainting}
+        paused={!isOnMap || talk !== null || fine !== null || isPainting}
         onReach={handleReach}
         warp={warp}
       />
@@ -271,6 +276,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         </header>
       )}
       {renderPanel()}
+      {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
       {isPainting && (
         <BalloonMaker
           title="Tu globo"

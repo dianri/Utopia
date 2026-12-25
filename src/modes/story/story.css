@@ -955,6 +955,46 @@
   width: 46px;
   height: 46px;
 }
+.story-fine {
+  position: relative;
+  width: 100%;
+  padding: 18px 20px 26px;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  transform: rotate(-1.5deg);
+  animation: story-pop 0.5s ease-out;
+}
+.story-fine h1 {
+  padding-bottom: 10px;
+  border-bottom: 4px dashed var(--ink);
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.story-fine dt {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.story-fine dd {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.story-stamp {
+  display: block;
+  width: fit-content;
+  margin: 18px 0 0 auto;
+  padding: 4px 12px;
+  border: 4px solid #2458b8;
+  border-radius: 10px;
+  color: #2458b8;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  transform: rotate(-7deg);
+}
+
 .story-shop {
   position: absolute;
   left: 4px;
@@ -1033,6 +1073,7 @@
   .is-held .story-lamp,
   .is-moving > *,
   .story-purchase,
+  .story-fine,
   .story-stone {
     animation: none;
   }
