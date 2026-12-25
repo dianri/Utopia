@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { ModeChooser } from './components/ModeChooser';
 import { GAME_MODES } from './modes/registry';
 import type { GameMode } from './modes/types';
+import { discardStaleBackLayers } from './services/backButton';
 import { setModeContent } from './services/modeContent';
 import { fetchOpenModes } from './services/openModes';
 
@@ -15,6 +16,8 @@ const Splash = () => <div className="w-screen h-screen bg-hud-dark" />;
 export const App: React.FC = () => {
   const [modes, setModes] = useState<GameMode[] | null>(null);
   const [mode, setMode] = useState<GameMode | null>(() => (goesStraightToGame() ? GAME_MODES[0] : null));
+
+  useEffect(discardStaleBackLayers, []);
 
   useEffect(() => {
     let cancelled = false;

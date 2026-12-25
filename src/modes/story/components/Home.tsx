@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { useStory } from '../hooks/useStory';
 import { fetchTown, isOpen, progressOf, wonStones } from '../services/chapter';
@@ -31,6 +32,8 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
+  useBackButton(playing !== null, () => setPlaying(null));
+  useBackButton(isAlbumOpen, () => setIsAlbumOpen(false));
 
   if (playing) {
     const { chapter, town, from, isReplay } = playing;
