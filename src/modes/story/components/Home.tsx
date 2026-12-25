@@ -33,7 +33,6 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
-  useBackButton(playing !== null, () => setPlaying(null));
   const [isListOpen, setIsListOpen] = useState(false);
   useBackButton(isListOpen, () => setIsListOpen(false));
   useBackButton(isAlbumOpen, () => setIsAlbumOpen(false));
@@ -48,6 +47,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       <Chapter
         {...{ chapter, town, profile }}
         saved={from}
+        isReplay={isReplay}
         onProgress={isReplay ? () => {} : advance}
         onExit={() => setPlaying(null)}
       />

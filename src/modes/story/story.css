@@ -281,6 +281,28 @@
   width: 100%;
   max-width: 340px;
 }
+.story-leave {
+  position: fixed;
+  z-index: 3150;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(43 27 47 / 0.75);
+}
+.story .story-panel > .story-leave {
+  max-width: none;
+}
+.story-leave > div {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--paper);
+  text-align: center;
+}
 
 .story-town {
   position: absolute;
