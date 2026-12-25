@@ -848,7 +848,7 @@
   transition: left 0.6s;
 }
 .story-ride {
-  height: 220px;
+  height: 236px;
   background: linear-gradient(#28204f, #6a4b7a);
 }
 .story-ride-hills,
@@ -915,6 +915,38 @@
   width: 46px;
   height: 46px;
 }
+.story-shop {
+  position: absolute;
+  left: 4px;
+  bottom: 48px;
+  width: 140px;
+}
+.story-shopper {
+  position: absolute;
+  left: 2px;
+  bottom: 14px;
+}
+.story-shopper svg {
+  height: 88px;
+}
+.story-ride:has(.story-shop) .story-ride-car {
+  left: auto;
+  right: 8px;
+}
+/* Sale de la tienda y cae en el maletero */
+.story-purchase {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: story-toss 0.7s ease-in;
+}
+@keyframes story-toss {
+  from {
+    transform: translate(-105px, 10px) rotate(-300deg) scale(0.6);
+  }
+  45% {
+    transform: translate(-50px, -60px) rotate(-150deg);
+  }
+}
 .story-phrase {
   display: flex;
   flex-wrap: wrap;
@@ -960,6 +992,7 @@
   .story-tug,
   .is-held .story-lamp,
   .is-moving > *,
+  .story-purchase,
   .story-stone {
     animation: none;
   }

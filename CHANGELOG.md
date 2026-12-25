@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.13.0 · En el viaje en coche, las compras se ven entrar en el maletero y quien conduce responde (`Ride.tsx`, `Shopping.tsx`):** hay paradas que hace aunque se le diga la frase.
 - **v1.12.2 · El trozo de la frase que toca pulsar se marca de color (`Ride.tsx`).**
 - **v1.12.1 · La patrulla solo pilla a quien está manipulando una farola (`TownMap.tsx`):** pasar a su lado ya no cuenta, y las farolas solo se manipulan estando parado.
 - **v1.8.1 · El juego pasa a ser el modo «Caza del tesoro» (`src/modes/`, `modeContent.ts`):**
