@@ -54,7 +54,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
 
   const step = steps[index];
   const mission = missionAt(steps, index);
-  const done = state.done ?? [];
+  // Si se han quitado farolas con el paso a medias, las que ya no existen no cuentan
+  const done = (state.done ?? []).filter((id) => step?.type !== 'lamps' || Number(id) < step.lamps.length);
 
   const update = (step: number, next: ChapterState) => {
     setIndex(step);
@@ -100,7 +101,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           };
         }),
         ...step.patrols.map((route, i): Actor => ({
-          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true,
+          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true, onlyWhileHolding: true,
           quiet: true, label: 'Patrulla', figure: <PatrolCar />,
         })),
       ];

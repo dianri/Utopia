@@ -143,6 +143,31 @@ describe('capítulos', () => {
     expect(saved()!.step).toBe(7);
   });
 
+  /** Empieza parado junto a una farola, con la patrulla quieta en un punto. */
+  const playLamps = async (patrol: [number, number]) => {
+    const lamps = CONTENT.steps[3] as Extract<ChapterContent['steps'][number], { type: 'lamps' }>;
+    const steps = [{ ...lamps, lamps: [[20, 280], [280, 20]] as [number, number][], patrols: [[patrol]] }, ...CONTENT.steps.slice(4)];
+    server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps } }];
+    // La farola 7 ya no existe: no puede contar como encendida
+    server.storyProgress.set('profile-seed', [{ chapter: 1, step: 0, state: { at: [20, 280], done: ['7'] } }]);
+    await openStory();
+    await click('Empezar');
+    expect(isVisible(/0 de 2/)).toBe(true);
+  };
+
+  it('la patrulla pilla a quien está tocando una farola', async () => {
+    await playLamps([20, 280]);
+    await waitUntil('la patrulla', () => isVisible('Te han visto'));
+  });
+
+  it('la patrulla no pilla a quien solo pasa a su lado', async () => {
+    await playLamps([280, 280]);
+    await waitUntil('la primera farola', () => isVisible(/1 de 2/), 20_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Patrulla' }));
+    await advance(12_000);
+    expect(isVisible('Te han visto')).toBe(false);
+  });
+
   it('reintenta guardar cuando vuelve la conexión', async () => {
     await openStory();
     await click('Empezar');
