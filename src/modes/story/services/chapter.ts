@@ -22,7 +22,7 @@ export interface TownData {
   /** Cerros: centro y radio. */
   hills?: [number, number, number][];
   labels?: [number, number, string][];
-  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar'][];
+  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar' | 'camp' | 'fire' | 'fountain'][];
   credit: string;
 }
 
@@ -77,11 +77,21 @@ interface StepBase {
   mission?: string;
   /** Punto del mapa en el que aparece quien juega al empezar el paso. */
   at?: Point;
+  /** Con el mapa a oscuras. */
+  night?: boolean;
+}
+
+/** Lo común a los minijuegos de reto: qué se dice al empezar, al ganar y al perder. */
+interface Contest {
+  title: string;
+  text: string;
+  won: string;
+  lost: string;
 }
 
 export type Step = StepBase &
   (
-    | { type: 'talk'; lines: Line[] }
+    | { type: 'talk'; lines: Line[]; /** Hay que acertar con una para seguir. */ choices?: Choice[] }
     | { type: 'balloon'; title: string; text: string }
     | { type: 'visit'; goal: string; stops: Stop[] }
     | {
@@ -152,6 +162,51 @@ export type Step = StepBase &
         detours: Detour[];
         won: string;
       }
+    | (Contest & {
+        /** Robar colas de zorro por la espalda sin que te quiten las tuyas. */
+        type: 'tails';
+        rivals: string[];
+        /** Lo que se oye al robar una y al perderla. */
+        stole: string[];
+        robbed: string[];
+      })
+    | (Contest & {
+        /** Pasarse en corro un globo que se infla hasta reventar. */
+        type: 'potato';
+        ring: string[];
+        /** Los del corro que lo devuelven enseguida. */
+        cheats: string[];
+        /** Lo que dicen al reventarle a alguien del corro y a quien juega. */
+        popped: string[];
+        soaked: string[];
+      })
+    | (Contest & {
+        /** Carrera: subir un cerro midiendo las fuerzas, beber arriba y bajar saltando. */
+        type: 'hill';
+        rival: string;
+        /** Lo que se dice al quedarse sin fuerzas, al fallar en la fuente por mucho chorro o por poco, y al tropezar. */
+        exhausted: string;
+        eye: string;
+        dry: string;
+        tripped: string;
+      })
+    | (Contest & {
+        /** Tirar migas a los del otro lado de la mesa y esquivar las suyas. */
+        type: 'crumbs';
+        team: string[];
+        hits: string[];
+        splats: string[];
+        treat: string;
+      })
+    | (Contest & {
+        /** Apagar las ascuas que saltan a una mantita. */
+        type: 'embers';
+        thrower: string;
+        /** Lo que se dice al lanzar un petardo, al apagarlo en el aire y al quemarse la mantita. */
+        crackers: string[];
+        caught: string;
+        holes: string[];
+      })
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
@@ -265,6 +320,13 @@ export const wonStones = (story: StoryData) =>
     .filter(isOpen)
     .flatMap(({ chapter, content }) => content.steps.slice(0, progressOf(story, chapter).step))
     .filter((step): step is StepOf<'stone'> => step.type === 'stone');
+
+/** El globo de quien juega: el de este capítulo o, si aquí no se hace ninguno, el último que hizo en otro. */
+export function balloonFor(story: StoryData, { chapter, content }: OpenChapter): Balloon | undefined {
+  const own = progressOf(story, chapter).state.balloon;
+  if (own || content.steps.some(({ type }) => type === 'balloon')) return own;
+  return [...story.progress].sort((a, b) => b.chapter - a.chapter).find(({ state }) => state.balloon)?.state.balloon;
+}
 
 export const missionNames = (steps: Step[]) => [...new Set(steps.flatMap(({ mission }) => mission ?? []))];
 
