@@ -328,7 +328,7 @@ describe('compartir una captura', () => {
     expect(screen.getByRole('img', { name: 'Captura de la pantalla' })).toBeTruthy();
     expect(share).not.toHaveBeenCalled();
     await click('Compartir');
-    expect(share).toHaveBeenCalledWith({ files: [file] });
+    expect(share).toHaveBeenCalledWith({ files: [file], text: `¡Ven a jugar! ${window.location.origin}/` });
     expect(screen.queryByRole('dialog')).toBeNull();
 
     vi.mocked(takeSnapshot).mockReturnValue(new Promise(() => {}));
@@ -342,6 +342,12 @@ describe('compartir una captura', () => {
     await click('Compartir una captura');
     expect(screen.queryByRole('button', { name: 'Compartir' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Guardar' }).getAttribute('download')).toBe('captura.png');
+
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    await click('Copiar el enlace al juego');
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/`);
+    expect(isVisible('Enlace copiado')).toBe(true);
   });
 
   it('no está donde se ve el código personal', async () => {
