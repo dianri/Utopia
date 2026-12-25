@@ -154,6 +154,8 @@ export interface ChapterContent {
 export interface Balloon {
   color: string;
   pattern: string;
+  /** Lo pintado a mano encima, en el formato de `balloonArt.ts`. */
+  drawing?: string;
 }
 
 export interface ChapterState {

@@ -6,6 +6,7 @@ import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
 import { Antenna } from './Antenna';
 import { BalloonMaker } from './BalloonMaker';
+import { BalloonShape } from './BalloonShape';
 import { CastFigure, Character } from './Character';
 import { Dialogue } from './Dialogue';
 import { Lamp } from './Lamp';
@@ -47,6 +48,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
+  const [isPainting, setIsPainting] = useState(false);
   const [timesCaught, setTimesCaught] = useState(0);
   const [warp, setWarp] = useState<{ to: Point }>();
 
@@ -233,7 +235,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         me={figure()}
         actors={actors}
         night={step.type === 'lamps'}
-        paused={!isOnMap || talk !== null}
+        paused={!isOnMap || talk !== null || isPainting}
         onReach={handleReach}
         warp={warp}
       />
@@ -256,9 +258,26 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
               )}
             </div>
           )}
+          {isOnMap && !talk && state.balloon && (
+            <button type="button" className="story-close story-repaint" aria-label="Pintar mi globo" onClick={() => setIsPainting(true)}>
+              <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="7" strokeLinejoin="round" aria-hidden="true">
+                <BalloonShape {...state.balloon} />
+              </svg>
+            </button>
+          )}
         </header>
       )}
       {renderPanel()}
+      {isPainting && (
+        <BalloonMaker
+          title="Tu globo"
+          initial={state.balloon}
+          onDone={(balloon) => {
+            setIsPainting(false);
+            update(index, { ...state, balloon });
+          }}
+        />
+      )}
     </div>
   );
 };
