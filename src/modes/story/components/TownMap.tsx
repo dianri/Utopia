@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { FrozenContext } from '../hooks/useFrames';
 import { soundEffects } from '../../../services/soundEffects';
 import type { Point, TownData } from '../services/chapter';
 import { buildStreets, distance, findPath, nearestNode } from '../services/streets';
@@ -72,7 +73,8 @@ function walk(walker: Walker, meters: number) {
 }
 
 /** Mapa dibujado del pueblo. Se anda tocando una calle o a un personaje. */
-export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused, onReach, warp }) => {
+export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, onReach, warp }) => {
+  const paused = useContext(FrozenContext) || isPaused;
   const streets = useMemo(() => buildStreets(town.roads), [town]);
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

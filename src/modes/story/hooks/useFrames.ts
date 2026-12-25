@@ -1,7 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 
-/** Llama a `onFrame` en cada fotograma con los segundos transcurridos, mientras `isActive`. */
-export function useFrames(isActive: boolean, onFrame: (seconds: number) => void) {
+/** Para todos los juegos a la vez, por ejemplo mientras se comparte una captura. */
+export const FrozenContext = createContext(false);
+
+/** Llama a `onFrame` en cada fotograma con los segundos transcurridos, mientras `isWanted`. */
+export function useFrames(isWanted: boolean, onFrame: (seconds: number) => void) {
+  const isActive = !useContext(FrozenContext) && isWanted;
   const latest = useRef(onFrame);
   latest.current = onFrame;
   useEffect(() => {
