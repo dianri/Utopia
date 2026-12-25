@@ -128,12 +128,15 @@ export type Step = StepBase &
         zones: string[];
       }
     | {
-        /** Colar bolas de humo por una ventana que se abre y se cierra. */
+        /** Colar bolas de humo por las ventanas cuando alguien se asoma. */
         type: 'throw';
         title: string;
         text: string;
         sign: string;
-        rival: string;
+        team: string[];
+        /** Quien también se asoma sin tener la culpa, y lo que dice si le dan. */
+        bystander: string;
+        oops: string;
         taunts: string[];
         won: string;
       }

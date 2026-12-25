@@ -1,127 +1,160 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, StepOf } from '../services/chapter';
-import { HAND, WINDOW, fly, landing, launch, opening } from '../services/throwing';
-import type { Ball } from '../services/throwing';
+import { FLIGHT, hitWindow, landing, newWindows, openingOf, passWindows, peekOf } from '../services/throwing';
 import { CastFigure } from './Character';
 
-const HITS_TO_WIN = 3;
-const MISSES = { wall: '¡Clonc! Ha dado en la persiana', floor: 'Se ha quedado corta', out: 'Demasiado fuerte' };
+const HITS_TO_WIN = 5;
+/** Esquina de cada ventana en el dibujo, de 360 de ancho. */
+const PLACES = [[20, 78], [135, 78], [250, 78], [20, 178], [250, 178]];
+const [WIDTH, HEIGHT] = [90, 74];
+const BOARD_HEIGHT = 370;
+const HAND = { x: 206, y: 296 };
 
 interface SmokeThrowProps {
   step: StepOf<'throw'>;
-  rival: CastMember;
+  team: CastMember[];
+  bystander: CastMember;
   me: React.ReactNode;
   onWin: () => void;
 }
 
-/** Bolas de humo de broma: se arrastra hacia atrás, se suelta y tienen que entrar por la ventana. */
-export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, rival, me, onWin }) => {
+interface Throw {
+  target: number;
+  clock: number;
+}
+
+/** Bolas de humo de broma: se toca una ventana justo cuando alguien se asoma. */
+export const SmokeThrow: React.FC<SmokeThrowProps> = ({ step, team, bystander, me, onWin }) => {
   const [phase, setPhase] = useState<'ready' | 'playing' | 'won'>('ready');
+  const [windows, setWindows] = useState(() => newWindows(team.length));
+  const [ball, setBall] = useState<Throw | null>(null);
   const [hits, setHits] = useState(0);
   const [verdict, setVerdict] = useState('');
-  const [open, setOpen] = useState(1);
-  const [ball, setBall] = useState<Ball | null>(null);
-  const [aim, setAim] = useState<{ dx: number; dy: number } | null>(null);
-  const clock = useRef(0);
-  const grab = useRef<{ x: number; y: number; scale: number } | null>(null);
+  const [puffs, setPuffs] = useState<{ id: number; target: number }[]>([]);
+  const thrown = useRef(0);
+  // Se dibujan una vez: en cada fotograma solo se mueven
+  const figures = useMemo(
+    () => ({ team: team.map((member, i) => <CastFigure key={i} member={member} bust />), bystander: <CastFigure member={bystander} bust /> }),
+    [team, bystander]
+  );
 
-  useFrames(phase === 'playing', (seconds) => {
-    clock.current += seconds;
-    const nowOpen = opening(clock.current);
-    setOpen(nowOpen);
-    if (!ball) return;
-    const next = fly(ball, seconds);
-    const result = landing(ball, next, nowOpen);
-    setBall(result ? null : next);
-    if (!result) return;
-    if (result !== 'in') {
-      setVerdict(result === 'wall' && next.x > 340 ? MISSES.out : MISSES[result]);
+  const land = (target: number) => {
+    const result = landing(windows[target]);
+    if (result === 'closed') {
+      setVerdict('¡Clonc! Estaba cerrada');
       soundEffects.playTone(160, 0.15, 'square');
       return;
     }
-    soundEffects.playCrateLoot();
+    setPuffs([...puffs.slice(-3), { id: thrown.current, target }]);
+    if (result === 'empty') {
+      setVerdict('Ahí no había nadie');
+      soundEffects.playTone(240, 0.15, 'triangle');
+      return;
+    }
+    setWindows(windows.map((window, i) => (i === target ? hitWindow(window) : window)));
     soundEffects.vibrate(60);
+    if (result === 'bystander') {
+      setHits(Math.max(0, hits - 1));
+      setVerdict(step.oops);
+      soundEffects.playTone(200, 0.3, 'sawtooth');
+      return;
+    }
+    soundEffects.playCrateLoot();
     setHits(hits + 1);
     setVerdict(step.taunts[hits % step.taunts.length]);
-    if (hits + 1 >= HITS_TO_WIN) {
-      setPhase('won');
-      soundEffects.playVictoryFanfare();
+    if (hits + 1 < HITS_TO_WIN) return;
+    setPhase('won');
+    soundEffects.playVictoryFanfare();
+  };
+
+  useFrames(phase === 'playing', (seconds) => {
+    setWindows((current) => passWindows(current, team.length, seconds));
+    if (!ball) return;
+    if (ball.clock + seconds < FLIGHT) {
+      setBall({ ...ball, clock: ball.clock + seconds });
+      return;
     }
+    setBall(null);
+    land(ball.target);
   });
 
-  const handleDown = (event: React.PointerEvent<HTMLDivElement>) => {
+  const throwAt = (target: number) => {
     if (phase !== 'playing' || ball) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    grab.current = { x: event.clientX, y: event.clientY, scale: 360 / (event.currentTarget.clientWidth || 360) };
-    setAim({ dx: 0, dy: 0 });
-  };
-  const pullOf = (event: React.PointerEvent) => {
-    const { x, y, scale } = grab.current!;
-    return { dx: (event.clientX - x) * scale, dy: (event.clientY - y) * scale };
-  };
-  const handleMove = (event: React.PointerEvent) => grab.current && setAim(pullOf(event));
-  const handleUp = (event: React.PointerEvent) => {
-    if (!grab.current) return;
-    const { dx, dy } = pullOf(event);
-    grab.current = null;
-    setAim(null);
-    // Un toque sin arrastrar no es un lanzamiento
-    if (Math.hypot(dx, dy) < 12) return;
+    thrown.current += 1;
     setVerdict('');
-    setBall(launch(dx, dy));
+    setBall({ target, clock: 0 });
     soundEffects.playTone(420, 0.1, 'triangle');
   };
-  const cancel = () => {
-    grab.current = null;
-    setAim(null);
-  };
 
-  const path = aim && Array.from({ length: 9 }, (_, i) => fly(launch(aim.dx, aim.dy), (i + 1) * 0.075));
-  const { x, y, width, height } = WINDOW;
+  const flight = ball ? ball.clock / FLIGHT : 0;
+  const [toX, toY] = ball ? [PLACES[ball.target][0] + WIDTH / 2, PLACES[ball.target][1] + HEIGHT / 2] : [HAND.x, HAND.y];
+  const ballX = HAND.x + (toX - HAND.x) * flight;
+  const ballY = HAND.y + (toY - HAND.y) * flight - Math.sin(flight * Math.PI) * 46;
+  const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
+
   return (
     <main className="story-panel">
       <h1>{step.title}</h1>
       {phase === 'ready' && <p>{step.text}</p>}
-      <div
-        className="story-board story-throw"
-        onPointerDown={handleDown}
-        onPointerMove={handleMove}
-        onPointerUp={handleUp}
-        onPointerCancel={cancel}
-      >
-        <div className="story-throw-rival">{phase !== 'won' && <CastFigure member={rival} bust />}</div>
-        <svg viewBox="0 0 360 300" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
-          <path fill="#28204f" stroke="none" d="M0 0H172V262H0Z" />
-          <path fill="#6d6580" stroke="none" d="M0 258H360V300H0Z" />
-          {/* Fachada con el hueco de la ventana */}
-          <path fill="#d9a273" fillRule="evenodd" d={`M170 30H362V262H170ZM${x} ${y}V${y + height}H${x + width}V${y}Z`} />
-          <path fill="#c8704b" d="M160 18H364V38H160Z" />
-          <rect x="196" y="48" width="140" height="32" rx="6" fill="#2b1b2f" />
-          <text x="266" y="71" textAnchor="middle" fill="#ffe28a" stroke="none" fontSize="21" fontWeight="800">
+      <div className="story-board story-throw">
+        <svg viewBox={`0 0 360 ${BOARD_HEIGHT}`} aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
+          <path fill="#d9a273" stroke="none" d="M0 0H360V316H0Z" />
+          <path fill="#c98d5e" stroke="none" d="M0 262H360V316H0Z" />
+          <path fill="#6d6580" stroke="none" d={`M0 314H360V${BOARD_HEIGHT}H0Z`} />
+          <path d="M0 314H360" />
+          <path fill="#c8704b" d="M-4 -4H364V14H-4Z" />
+          <rect x="95" y="24" width="170" height="38" rx="7" fill="#2b1b2f" />
+          <text x="180" y="51" textAnchor="middle" fill="#ffe28a" stroke="none" fontSize="24" fontWeight="800">
             {step.sign}
           </text>
-          <path fill="#6b4630" d="M184 180H212V262H184Z" />
-          <path fill="#8d8f98" d={`M${x} ${y}H${x + width}V${y + height * (1 - open)}H${x}Z`} />
-          <path fill="none" strokeWidth="6" d={`M${x} ${y}H${x + width}V${y + height}H${x}Z`} />
-          <g className="story-smoke" stroke="none">
-            {Array.from({ length: hits * 5 }, (_, i) => (
-              <circle key={i} cx={x + ((i * 37) % 84)} cy={y + 34 - ((i * 23) % 70)} r={13 + ((i * 7) % 12)} style={{ animationDelay: `${(i % 5) * 0.3}s` }} />
-            ))}
-          </g>
-          {path?.map((point, i) => <circle key={i} cx={point.x} cy={point.y} r={4.5 - i * 0.35} fill="#fff6e0" stroke="none" />)}
-          <circle cx={ball?.x ?? HAND.x} cy={ball?.y ?? HAND.y} r="9" fill="#b9b4c9" strokeWidth="3" />
+          <path fill="#6b4630" d="M138 184H222V314H138Z" />
+          <path fill="#8a5a34" strokeWidth="3" d="M149 196H176V244H149ZM184 196H211V244H184Z" />
+        </svg>
+        {windows.map((window, i) => {
+          const [x, y] = PLACES[i];
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Ventana ${i + 1}`}
+              className="story-window"
+              style={{ left: percent(x, 360), top: percent(y, BOARD_HEIGHT), width: percent(WIDTH, 360), height: percent(HEIGHT, BOARD_HEIGHT) }}
+              onPointerDown={() => throwAt(i)}
+              // Con el teclado no hay toque
+              onClick={(event) => event.detail === 0 && throwAt(i)}
+            >
+              {window.guest !== null && phase !== 'won' && (
+                <span className={window.isHit ? 'is-coughing' : ''} style={{ transform: `translateY(${(1 - peekOf(window)) * 105}%)` }}>
+                  {window.guest === 'bystander' ? figures.bystander : figures.team[window.guest]}
+                </span>
+              )}
+              <i style={{ transform: `translateY(${-openingOf(window) * 100}%)` }} />
+            </button>
+          );
+        })}
+        <svg viewBox={`0 0 360 ${BOARD_HEIGHT}`} className="story-throw-front" aria-hidden="true">
+          {puffs.map(({ id, target }) => (
+            <g key={id} className="story-puffs" transform={`translate(${PLACES[target][0] + WIDTH / 2} ${PLACES[target][1] + HEIGHT / 2})`}>
+              {[[-26, 8, 20], [22, 12, 22], [0, -10, 26], [-12, 20, 18], [30, -12, 16]].map(([cx, cy, r], i) => (
+                <circle key={i} {...{ cx, cy, r }} style={{ animationDelay: `${i * 0.05}s` }} />
+              ))}
+            </g>
+          ))}
         </svg>
         <div className="story-throw-me">{me}</div>
+        <svg viewBox={`0 0 360 ${BOARD_HEIGHT}`} className="story-throw-front" aria-hidden="true">
+          <circle cx={ballX} cy={ballY} r={12 - flight * 4} fill="#b9b4c9" stroke="#2b1b2f" strokeWidth="3" />
+        </svg>
       </div>
       {phase === 'playing' && (
         <>
           <p className="story-verdict" role="status">
-            {verdict || 'Arrastra hacia atrás y suelta'}
+            {verdict || 'Toca una ventana cuando se asomen'}
           </p>
           <p>
-            Dentro: {hits} de {HITS_TO_WIN}
+            Aciertos: {hits} de {HITS_TO_WIN}
           </p>
         </>
       )}
