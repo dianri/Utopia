@@ -22,12 +22,13 @@ import { Stone } from './Stone';
 import { TownMap } from './TownMap';
 import type { Actor } from './TownMap';
 import { TugOfWar } from './TugOfWar';
+import { MOST_CABLES, Wiring } from './Wiring';
 
 /** En metros. Lo justo para quedarse al lado sin taparse. */
 const STOP_REACH = 20;
 const LAMP_REACH = 9;
-/** Lo que se tarda en manipular una farola hasta que enciende. */
-const LAMP_SECONDS = 4;
+/** Cables de la primera farola; cada dos encendidas, uno más. */
+const FEWEST_CABLES = 4;
 const CHASE_REACH = 20;
 const PATROL_REACH = 34;
 
@@ -61,6 +62,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [isLeaving, setIsLeaving] = useState(false);
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
+  /** Farola que se está arreglando y si su caja está abierta. */
+  const [wiring, setWiring] = useState<{ id: string; isOpen: boolean } | null>(null);
   const [timesCaught, setTimesCaught] = useState(0);
   const [warp, setWarp] = useState<{ to: Point }>();
 
@@ -87,6 +90,9 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     if (all.length >= total) nextStep({ at });
     else update(index, { ...state, done: all, at });
   };
+
+  // La primera vez que le pillan está preparada
+  const isAmbush = step?.type === 'lamps' && !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt;
 
   const actors = useMemo<Actor[]>(() => {
     const id = (name: string | number) => `${index}:${name}`;
@@ -115,14 +121,14 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           const isLit = done.includes(String(i));
           return {
             id: id(i), at, reach: isLit ? -1 : LAMP_REACH, quiet: isLit,
-            holdSeconds: LAMP_SECONDS,
+            onlyWhenStopped: true,
             label: isLit ? 'Farola encendida' : 'Farola apagada',
             figure: <Lamp isLit={isLit} />,
           };
         }),
         ...step.patrols.map((route, i): Actor => ({
-          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true, onlyWhileHolding: true,
-          ambush: !state.fined && step.ambushAt !== undefined && done.length >= step.ambushAt,
+          id: id(`patrol-${i}`), at: route[0], route, moves: 'patrol', reach: PATROL_REACH, showReach: true, onlyWhileBusy: true,
+          ambush: isAmbush,
           quiet: true, label: 'Patrulla', figure: <PatrolCar />,
         })),
       ];
@@ -134,7 +140,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       }];
     }
     return [];
-  }, [step, index, state.done, state.fined, cast]);
+  }, [step, index, state.done, isAmbush, cast]);
 
   const handleReach = (actorId: string, at: Point) => {
     const id = actorId.slice(actorId.indexOf(':') + 1);
@@ -152,6 +158,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       });
     } else if (step.type === 'lamps' && id.startsWith('patrol')) {
       soundEffects.playAlarm();
+      setWiring(null);
       setTimesCaught(timesCaught + 1);
       setTalk({
         lines: step.caught[timesCaught % step.caught.length],
@@ -163,8 +170,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         },
       });
     } else if (step.type === 'lamps') {
-      soundEffects.playTone(880, 0.25, 'sine');
-      complete(id, step.lamps.length, at);
+      setWiring({ id, isOpen: true });
     } else if (step.type === 'chase') {
       const round = step.rounds[done.length];
       setTalk({
@@ -260,6 +266,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           me={figure()}
           actors={actors}
           night={step.type === 'lamps'}
+          isBusy={wiring?.isOpen}
           paused={!isOnMap || talk !== null || fine !== null || isPainting}
           onReach={handleReach}
           warp={warp}
@@ -283,7 +290,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
                 )}
               </div>
             )}
-            {isOnMap && !talk && state.balloon && (
+            {isOnMap && !talk && !wiring?.isOpen && state.balloon && (
               <button type="button" className="story-close story-repaint" aria-label="Pintar mi globo" onClick={() => setIsPainting(true)}>
                 <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="7" strokeLinejoin="round" aria-hidden="true">
                   <BalloonShape {...state.balloon} />
@@ -293,6 +300,22 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           </header>
         )}
         {renderPanel()}
+        {step.type === 'lamps' && wiring && (
+          <Wiring
+            key={wiring.id}
+            cables={Math.min(MOST_CABLES, FEWEST_CABLES + Math.floor(done.length / 2))}
+            isOpen={wiring.isOpen}
+            isTooLate={isAmbush}
+            onClose={() => setWiring({ ...wiring, isOpen: false })}
+            onDone={() => {
+              // En la encerrona no da tiempo: la patrulla está llegando
+              if (isAmbush) return;
+              soundEffects.playTone(880, 0.25, 'sine');
+              setWiring(null);
+              complete(wiring.id, step.lamps.length, step.lamps[Number(wiring.id)]);
+            }}
+          />
+        )}
         {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
         {isPainting && (
           <BalloonMaker

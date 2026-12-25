@@ -14,6 +14,8 @@ const DASH_SPEED = 95;
 const PATROL_SPEED = 26;
 /** Lo que tarda en llegar la patrulla de una encerrona, por mucha vuelta que dé. */
 const AMBUSH_SECONDS = 2.8;
+/** Metros a los que se avisa de que llega una patrulla a quien está ocupado. */
+const WARNING_GAP = 80;
 /** Metros alrededor de su salida por los que escapa quien huye. */
 const FLEE_RADIUS = 420;
 
@@ -24,14 +26,14 @@ export interface Actor {
   figure: React.ReactNode;
   /** Metros a los que se da por alcanzado. */
   reach: number;
-  /** Segundos que hay que quedarse al lado para alcanzarlo. Al alejarse se va perdiendo lo hecho. */
-  holdSeconds?: number;
-  /** Solo alcanza a quien juega mientras está manipulando algo (`holdSeconds`). */
-  onlyWhileHolding?: boolean;
+  /** Hay que pararse al lado: pasar de largo no cuenta. Si se sigue ahí, al tocarlo vuelve a avisar. */
+  onlyWhenStopped?: boolean;
+  /** Solo alcanza a quien juega mientras está ocupado (`isBusy`). */
+  onlyWhileBusy?: boolean;
   /** `patrol` recorre `route` sin parar; `flee` escapa por las calles. */
   moves?: 'patrol' | 'flee';
   route?: Point[];
-  /** En cuanto se manipula algo, el más cercano va a por quien juega, y no se puede terminar hasta que llega. */
+  /** En cuanto quien juega se ocupa, el más cercano va a por él. */
   ambush?: boolean;
   /** Enseña a qué distancia alcanza. */
   showReach?: boolean;
@@ -47,6 +49,8 @@ interface TownMapProps {
   night?: boolean;
   /** Todo quieto mientras hay un diálogo delante. */
   paused: boolean;
+  /** Quien juega está quieto haciendo algo en la mitad de abajo de la pantalla; lo demás se sigue moviendo. */
+  isBusy?: boolean;
   onReach: (id: string, at: Point) => void;
   /** Lleva a quien juega a un punto cada vez que llega un objeto nuevo. */
   warp?: { to: Point };
@@ -79,7 +83,7 @@ function walk(walker: Walker, meters: number) {
 }
 
 /** Mapa dibujado del pueblo. Se anda tocando una calle o a un personaje. */
-export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, onReach, warp }) => {
+export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, isBusy = false, onReach, warp }) => {
   const paused = useContext(FrozenContext) || isPaused;
   const streets = useMemo(() => buildStreets(town.roads), [town]);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -88,8 +92,6 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const actorRefs = useRef(new Map<string, HTMLElement>());
   const arrowRefs = useRef(new Map<string, HTMLElement>());
   const reachRefs = useRef(new Map<string, HTMLElement>());
-  /** Segundos que lleva manipulado cada uno. */
-  const heldRef = useRef(new Map<string, number>());
   const [hasWalked, setHasWalked] = useState(false);
 
   const snap = (point: Point) => streets.nodes[nearestNode(streets, point)];
@@ -97,8 +99,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   const walkersRef = useRef(new Map<string, Walker>());
   /** Alcanzados que aún no se han dejado atrás: no vuelven a avisar. */
   const touchedRef = useRef(new Set<string>());
-  const latest = useRef({ actors, paused, night, onReach });
-  latest.current = { actors, paused, night, onReach };
+  const latest = useRef({ actors, paused, isBusy, night, onReach });
+  latest.current = { actors, paused, isBusy, night, onReach };
 
   const goTo = (target: Point) => {
     const player = playerRef.current;
@@ -129,6 +131,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let last = performance.now();
     let frame = 0;
+    let wasNear = false;
 
     const walkerFor = (actor: Actor): Walker => {
       let walker = walkersRef.current.get(actor.id);
@@ -178,7 +181,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       frame = requestAnimationFrame(tick);
       const seconds = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
-      const { actors, paused, night, onReach } = latest.current;
+      const { actors, paused, isBusy, night, onReach } = latest.current;
       const player = playerRef.current;
       if (!paused) walk(player, WALK_SPEED * seconds);
 
@@ -191,12 +194,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
       };
 
-      // Manipular es estar parado al lado: pasar de largo no cuenta
-      const canHold = ({ at, reach, holdSeconds }: Actor) =>
-        holdSeconds !== undefined && player.path.length === 0 && distance(streets.nodes[nearestNode(streets, at)], player.at) <= reach;
-      const isHolding = actors.some(canHold);
       const gapTo = (actor: Actor) => distance(walkerFor(actor).at, player.at);
-      const ambusher = isHolding ? actors.filter(({ ambush }) => ambush).sort((a, b) => gapTo(a) - gapTo(b))[0] : undefined;
+      const ambusher = isBusy ? actors.filter(({ ambush }) => ambush).sort((a, b) => gapTo(a) - gapTo(b))[0] : undefined;
 
       for (const actor of actors) {
         const walker = paused ? walkerFor(actor) : moveActor(actor, seconds, actor === ambusher);
@@ -219,19 +218,11 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
 
         // Una persecución no se gana en plena carrera
-        let isReached = gap <= actor.reach && !(actor.moves === 'flee' && walker.dash) && (isHolding || !actor.onlyWhileHolding);
-        if (actor.holdSeconds && !paused) {
-          isReached = canHold(actor);
-          const before = heldRef.current.get(actor.id) ?? 0;
-          const most = ambusher ? actor.holdSeconds * 0.9 : Infinity;
-          const held = Math.min(most, Math.max(0, before + (isReached ? seconds : -seconds)));
-          heldRef.current.set(actor.id, held);
-          pin?.classList.toggle('is-held', isReached);
-          pin?.style.setProperty('--held', String(Math.min(1, held / actor.holdSeconds)));
-          // Un chispazo cada medio segundo
-          if (isReached && Math.floor(held * 2) > Math.floor(before * 2)) soundEffects.playTone(200 + held * 90, 0.06, 'square');
-          isReached = held >= actor.holdSeconds;
-        }
+        const isReached =
+          gap <= actor.reach &&
+          !(actor.moves === 'flee' && walker.dash) &&
+          (isBusy || !actor.onlyWhileBusy) &&
+          (player.path.length === 0 || !actor.onlyWhenStopped);
         if (!isReached) touchedRef.current.delete(actor.id);
         else if (!paused && !touchedRef.current.has(actor.id)) {
           touchedRef.current.add(actor.id);
@@ -241,6 +232,10 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         }
       }
       place(meRef.current, player.at);
+      const isNear = isBusy && actors.some((actor) => actor.moves === 'patrol' && gapTo(actor) < WARNING_GAP);
+      if (isNear && !wasNear) soundEffects.playTone(300, 0.2, 'square');
+      wasNear = isNear;
+      boxRef.current?.classList.toggle('is-near', isNear);
       const isWalking = player.path.length > 0 && !paused && !reducedMotion;
       meRef.current?.classList.toggle('is-walking', isWalking);
       painter?.paint(player.at, SCALE, width, height, night === true);
@@ -250,7 +245,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
   }, [streets, town]);
 
   const handleTap = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (paused) return;
+    if (paused || isBusy) return;
     const box = event.currentTarget.getBoundingClientRect();
     const { at } = playerRef.current;
     goTo([
@@ -258,14 +253,18 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       at[1] + (event.clientY - box.top - box.height / 2) / SCALE,
     ]);
   };
-  const goToActor = (actor: Actor) => !paused && goTo(walkersRef.current.get(actor.id)?.at ?? actor.at);
+  const goToActor = (actor: Actor) => {
+    if (paused || isBusy) return;
+    if (actor.onlyWhenStopped) touchedRef.current.delete(actor.id);
+    goTo(walkersRef.current.get(actor.id)?.at ?? actor.at);
+  };
   const keepRef = (refs: React.RefObject<Map<string, HTMLElement>>, id: string) => (element: HTMLElement | null) => {
     if (element) refs.current!.set(id, element);
     else refs.current!.delete(id);
   };
 
   return (
-    <div ref={boxRef} className={`story-town ${night ? 'is-night' : ''}`} onPointerDown={handleTap}>
+    <div ref={boxRef} className={`story-town ${night ? 'is-night' : ''} ${isBusy ? 'is-busy' : ''}`} onPointerDown={handleTap}>
       <canvas ref={canvasRef} aria-hidden="true" />
       {actors
         .filter(({ showReach }) => showReach)
@@ -284,7 +283,6 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             onClick={() => goToActor(actor)}
           >
             {actor.figure}
-            {actor.holdSeconds && !actor.quiet && <span className="story-hold" aria-hidden="true" />}
           </button>
         </div>
       ))}
