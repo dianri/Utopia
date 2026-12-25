@@ -132,6 +132,16 @@ describe('capítulos', () => {
     expect(isVisible('Pasó esto')).toBe(true);
   });
 
+  it('el sonido se apaga en el inicio y se queda apagado', async () => {
+    await openStory();
+    await click('Sonido: encendido');
+    expect(isVisible('Sonido: apagado')).toBe(true);
+    await click('Cambiar de modo');
+    await click(/Modo de prueba/);
+    await click('Sonido: apagado');
+    expect(isVisible('Sonido: encendido')).toBe(true);
+  });
+
   it('enseña quién juega y por dónde va, sin nombrar la misión', async () => {
     const friend = (id: string, nickname: string) => ({ id, code: id, nickname, avatar: 'jester', portrait: null, active_user_id: null });
     server.profiles.push(friend('p2', 'Va a medias'), friend('p3', 'Ha acabado'), friend('p4', 'Ni caso'));

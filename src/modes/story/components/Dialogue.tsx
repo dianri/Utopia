@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CastMember, Choice, Line } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { CastFigure } from './Character';
 
 interface DialogueProps {
@@ -21,9 +22,13 @@ export const Dialogue: React.FC<DialogueProps> = ({ lines, choices, cast, me, ca
 
   const isAsking = choices !== undefined && picked === null && index >= lines.length - 1;
   const other = lines.findLast(({ who }) => who && who !== 'me')?.who;
-  const line: Line = picked ? { who: other, text: picked.reply } : lines[index];
+  const line = useMemo<Line>(() => (picked ? { who: other, text: picked.reply } : lines[index]), [picked, other, lines, index]);
 
-  useEffect(() => nextRef.current?.focus(), [line]);
+  useEffect(() => {
+    nextRef.current?.focus();
+    if (line.who) sounds.voice(line.who, line.text);
+    else sounds.page();
+  }, [line]);
 
   const next = () => {
     if (picked) {
@@ -41,7 +46,7 @@ export const Dialogue: React.FC<DialogueProps> = ({ lines, choices, cast, me, ca
     <div className="story-dialogue" role="dialog" aria-label="Conversación">
       <div className="story-bubble">
         {line.who && (
-          <div className="story-speaker">
+          <div key={line.text} className="story-speaker">
             {line.who === 'me' ? me.bust : <CastFigure member={cast[line.who]} bust />}
           </div>
         )}

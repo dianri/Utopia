@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BACK_LEVEL, useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
@@ -6,11 +6,13 @@ import { FrozenContext } from '../hooks/useFrames';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
 import { BalloonMaker } from './BalloonMaker';
 import { BalloonShape } from './BalloonShape';
 import { CastFigure, Character } from './Character';
+import { Confetti } from './Confetti';
 import { Dialogue } from './Dialogue';
 import { FineTicket } from './FineTicket';
 import { Lamp } from './Lamp';
@@ -71,6 +73,15 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const mission = missionAt(steps, index);
   // Si se han quitado farolas con el paso a medias, las que ya no existen no cuentan
   const done = (state.done ?? []).filter((id) => step?.type !== 'lamps' || Number(id) < step.lamps.length);
+
+  const missionName = mission?.name;
+  useEffect(() => {
+    if (missionName) sounds.mission();
+  }, [missionName]);
+  useEffect(() => {
+    if (step?.type === 'stone') sounds.sparkle();
+    if (step?.type === 'end') sounds.cheer();
+  }, [step]);
 
   const update = (step: number, next: ChapterState) => {
     setIndex(step);
@@ -221,6 +232,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'stone':
         return (
           <main className="story-panel">
+            <Confetti />
             <p>Has ganado la {step.name}</p>
             <Stone color={step.color} className="story-stone" />
             <h1>{step.title}</h1>
@@ -233,6 +245,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'end':
         return (
           <main className="story-panel">
+            <Confetti />
             <h1>{step.title}</h1>
             <div className="story-crowd">
               {step.crowd.map((who) => (
@@ -279,7 +292,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
               ✕
             </button>
             {mission && (
-              <div>
+              <div key={mission.name}>
                 <small>
                   Misión {mission.number} de {mission.total}
                 </small>
@@ -312,7 +325,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             onDone={() => {
               // En la encerrona no da tiempo: la patrulla está llegando
               if (isAmbush) return;
-              soundEffects.playTone(880, 0.25, 'sine');
+              sounds.lampOn();
               setWiring(null);
               complete(wiring.id, step.lamps.length, step.lamps[Number(wiring.id)]);
             }}

@@ -2,8 +2,10 @@ import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { AntennaPart, StepOf } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { AntennaBuilder } from './AntennaBuilder';
 import { Rig } from './AntennaParts';
+import { Confetti } from './Confetti';
 
 /** Puntos de conexión por segundo con la señal perfecta; hacen falta 100 por zona. */
 const RATE = 34;
@@ -25,7 +27,7 @@ export const Antenna: React.FC<{ step: StepOf<'antenna'>; onWin: () => void }> =
   const [angle, setAngle] = useState(90);
   const [level, setLevel] = useState(0);
   const barRef = useRef<HTMLSpanElement>(null);
-  const game = useRef({ target: newTarget(90), progress: 0, clock: 0, isHolding: false });
+  const game = useRef({ target: newTarget(90), progress: 0, clock: 0, untilNoise: 0, isHolding: false });
 
   useFrames(phase === 'playing', (seconds) => {
     const state = game.current;
@@ -34,7 +36,14 @@ export const Antenna: React.FC<{ step: StepOf<'antenna'>; onWin: () => void }> =
     // El viento mueve un poco el punto bueno: no basta con dejarla quieta
     const target = state.target + Math.sin(state.clock * 0.9) * 9;
     const signal = state.isHolding ? Math.max(0, 1 - Math.abs(angle - target) / SPREAD) : 0;
-    setLevel(BARS.filter((bar) => signal >= bar).length);
+    const next = BARS.filter((bar) => signal >= bar).length;
+    if (next > level) sounds.signal(next);
+    setLevel(next);
+    state.untilNoise -= seconds;
+    if (state.isHolding && state.untilNoise <= 0) {
+      state.untilNoise = 0.12;
+      sounds.radio(signal);
+    }
     if (signal >= GOOD_SIGNAL) state.progress += RATE * signal * seconds;
     if (barRef.current) barRef.current.style.width = `${Math.min(100, state.progress)}%`;
     if (state.progress < 100) return;
@@ -56,6 +65,7 @@ export const Antenna: React.FC<{ step: StepOf<'antenna'>; onWin: () => void }> =
   if (phase === 'building') return <AntennaBuilder build={step.build} onDone={() => setPhase('ready')} />;
   return (
     <main className="story-panel">
+      {phase === 'won' && <Confetti />}
       <h1>{step.title}</h1>
       {phase === 'ready' && <p>{step.text}</p>}
       <svg viewBox="0 0 360 240" className="story-board" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">

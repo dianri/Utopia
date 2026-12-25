@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import { soundEffects } from '../../../services/soundEffects';
+import { sounds } from '../services/sounds';
 
 /** Con un dibujo además del color, para quien no los distingue. */
 const CABLES = [
@@ -44,7 +45,9 @@ export const Wiring: React.FC<WiringProps> = ({ cables, isOpen, isTooLate, onClo
   const [joined, setJoined] = useState<number[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ cable: number; x: number; y: number } | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  /** Dónde ha saltado el último chispazo. */
+  const [spark, setSpark] = useState<{ id: number; row: number } | null>(null);
+  const hasFailed = spark !== null;
   const boardRef = useRef<HTMLDivElement>(null);
   const close = () => !isTooLate && onClose();
   useBackButton(isOpen, close);
@@ -52,14 +55,15 @@ export const Wiring: React.FC<WiringProps> = ({ cables, isOpen, isTooLate, onClo
 
   const join = (cable: number, end: number) => {
     setPicked(null);
-    setHasFailed(cable !== end);
+    setSpark(cable === end ? null : { id: Date.now(), row: right.indexOf(end) });
     if (cable !== end) {
-      soundEffects.playTone(140, 0.25, 'square');
+      sounds.spark();
+      soundEffects.vibrate([30, 40, 30]);
       return;
     }
     const all = [...joined, cable];
     setJoined(all);
-    soundEffects.playTone(420 + all.length * 90, 0.12, 'triangle');
+    sounds.plug();
     if (all.length === cables) onDone();
   };
 
@@ -95,6 +99,11 @@ export const Wiring: React.FC<WiringProps> = ({ cables, isOpen, isTooLate, onClo
           {joined.map((cable) => wire(cable, 90, right.indexOf(cable) + 0.5))}
           {drag && wire(drag.cable, drag.x, drag.y)}
         </svg>
+        {spark && (
+          <svg key={spark.id} viewBox="0 0 60 60" className="story-spark" style={{ top: `${((spark.row + 0.5) / cables) * 100}%` }} aria-hidden="true">
+            <path fill="#fff3a0" stroke="#f2b632" strokeWidth="3" d="M30 2L36 20L54 10L42 27L58 34L40 37L46 56L31 43L18 58L21 39L2 38L18 28L6 12L25 20Z" />
+          </svg>
+        )}
         <div>
           {left.map((cable) => (
             <button
@@ -107,7 +116,7 @@ export const Wiring: React.FC<WiringProps> = ({ cables, isOpen, isTooLate, onClo
               onClick={() => setPicked(cable)}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                setHasFailed(false);
+                setSpark(null);
                 setDrag({ cable, ...toBoard(event) });
               }}
               onPointerMove={(event) => drag && setDrag({ ...drag, ...toBoard(event) })}

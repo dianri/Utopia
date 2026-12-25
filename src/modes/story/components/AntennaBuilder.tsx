@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
+import { sounds } from '../services/sounds';
 import type { AntennaBuild, AntennaPart } from '../services/chapter';
 import { PART_SPOTS, PartIcon, Rig } from './AntennaParts';
 
@@ -31,7 +32,7 @@ export const AntennaBuilder: React.FC<{ build: AntennaBuild; onDone: () => void 
     const { needs = [], early, placed: praise } = build.parts.find((candidate) => candidate.part === part)!;
     const isEarly = needs.some((need) => !placed.includes(need));
     if (part !== spot || isEarly) {
-      soundEffects.playTone(180, 0.2, 'square');
+      sounds.wrong();
       setNotice(part === spot && early ? early : build.misfits[misses % build.misfits.length]);
       if (part !== spot) setMisses(misses + 1);
       return;
@@ -40,7 +41,7 @@ export const AntennaBuilder: React.FC<{ build: AntennaBuild; onDone: () => void 
     setPicked(null);
     setNotice(praise);
     if (placed.length + 1 === build.parts.length) soundEffects.playVictoryFanfare();
-    else soundEffects.playCrateLoot();
+    else sounds.thunk();
   };
 
   const drop = (event: React.PointerEvent) => {

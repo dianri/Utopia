@@ -2,7 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, Purchase, StepOf } from '../services/chapter';
+import { sounds } from '../services/sounds';
 import { CastFigure } from './Character';
+import { Confetti } from './Confetti';
 import { Cargo, Shop } from './Shopping';
 
 const DRIVE_SECONDS = 2.6;
@@ -34,6 +36,7 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
   const [speech, setSpeech] = useState('');
   const clock = useRef(0);
   const thrown = useRef(0);
+  const untilEngine = useRef(0);
   const barRef = useRef<HTMLSpanElement>(null);
   const detour = step.detours[Math.min(stage, step.detours.length - 1)];
   // Otro reparto en cada intento
@@ -46,6 +49,7 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
   };
 
   const goShopping = () => {
+    sounds.brakes();
     clock.current = 0;
     thrown.current = 0;
     setSpeech(detour.calm[0]);
@@ -62,6 +66,11 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
 
   useFrames(phase === 'driving' || phase === 'asking' || phase === 'shopping', (seconds) => {
     clock.current += seconds;
+    untilEngine.current -= seconds;
+    if (phase !== 'shopping' && untilEngine.current <= 0) {
+      untilEngine.current = 0.13;
+      sounds.engine();
+    }
     if (phase === 'driving') {
       if (clock.current < DRIVE_SECONDS) return;
       if (isIgnored) return goShopping();
@@ -81,11 +90,12 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
         const item = detour.items[thrown.current];
         thrown.current += 1;
         setCargo((loaded) => [...loaded, item]);
-        soundEffects.playTone(300 + thrown.current * 60, 0.12, 'triangle');
+        sounds.thunk();
       }
       if (clock.current >= total) {
         setSpeech('');
         setPhase('stopped');
+        sounds.till();
       }
       return;
     }
@@ -99,7 +109,7 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
   const say = ({ id, text }: { id: number; text: string }) => {
     if (text !== detour.pieces[said.length]) {
       clock.current += MISTAKE_SECONDS;
-      soundEffects.playTone(150, 0.12, 'square');
+      sounds.wrong();
       return;
     }
     soundEffects.playTone(420 + said.length * 45, 0.1, 'triangle');
@@ -117,6 +127,7 @@ export const Ride: React.FC<RideProps> = ({ step, driver, me, onWin }) => {
   const isMoving = phase === 'driving' || phase === 'asking';
   return (
     <main className="story-panel">
+      {phase === 'won' && <Confetti />}
       <h1>{step.title}</h1>
       {phase === 'ready' && <p>{step.text}</p>}
       <div className="story-route">

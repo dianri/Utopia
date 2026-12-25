@@ -4,11 +4,24 @@
  * Funciona 100% offline sin archivos de audio externos.
  */
 
+interface SweepOptions {
+  /** En hercios. */
+  from: number;
+  to?: number;
+  seconds: number;
+  type?: OscillatorType;
+  volume?: number;
+  /** Segundos hasta que suena. */
+  delay?: number;
+}
+
 class SoundEffectsService {
   private ctx: AudioContext | null = null;
   private stealthMode: boolean = false;
   private heartbeatInterval: number | null = null;
   private isMuted: boolean = false;
+  /** Un segundo de ruido blanco, hecho una sola vez. */
+  private noise: AudioBuffer | null = null;
 
   constructor() {
     // Escuchar el modo de sigilo guardado en localStorage
@@ -362,6 +375,52 @@ class SoundEffectsService {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration);
+  }
+
+  /** Pieza básica: un tono que va de una frecuencia a otra. No vibra. */
+  public playSweep({ from, to = from, seconds, type = 'sine', volume = 0.2, delay = 0 }: SweepOptions) {
+    if (this.stealthMode || this.isMuted) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    osc.connect(this.fadingGain(ctx, volume, start, seconds));
+    osc.start(start);
+    osc.stop(start + seconds);
+  }
+
+  /** Pieza básica: ruido filtrado alrededor de una frecuencia que va de `from` a `to`. No vibra. */
+  public playNoise({ from, to = from, seconds, volume = 0.2, delay = 0 }: Omit<SweepOptions, 'type'>) {
+    if (this.stealthMode || this.isMuted) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+    if (!this.noise) {
+      this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const start = ctx.currentTime + delay;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    source.connect(filter);
+    filter.connect(this.fadingGain(ctx, volume, start, seconds));
+    source.start(start, Math.random() * Math.max(0, 1 - seconds));
+    source.stop(start + seconds);
+  }
+
+  private fadingGain(ctx: AudioContext, volume: number, start: number, seconds: number) {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+    gain.connect(ctx.destination);
+    return gain;
   }
 
   /** Dos ladridos cortos: el perro avisa de una amenaza. */

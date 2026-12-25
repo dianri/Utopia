@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import { takeSnapshot } from '../services/snapshot';
+import { sounds } from '../services/sounds';
 
 interface ShareButtonProps {
   screenRef: React.RefObject<HTMLElement>;
@@ -22,6 +23,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ screenRef, isOpen, onT
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+    sounds.shutter();
     takeSnapshot(screenRef.current!)
       .then((file) => !cancelled && setImage(file))
       .catch((err) => {
