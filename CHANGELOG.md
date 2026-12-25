@@ -15,6 +15,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Excepción: en un duelo que lleva 10 s sin conexión se puede huir con cualquier vida, porque no podría acabar de otra forma.
 
 ### Added
+- **v1.9.0 · Elegir modo y perfil de jugador (`App.tsx`, `ModeChooser.tsx`, `openModes.ts`, `useProfile.ts`, `src/modes/story/`):**
+  - Si hay más de un modo abierto, la app pregunta a cuál se juega. Con uno solo entra directa, como hasta ahora. Los enlaces de invitación y las partidas a medias no pasan por esa pantalla.
+  - Base de un modo nuevo, en desarrollo. No se ve hasta que la base de datos lo abre.
+  - Perfil con nombre, ocho avatares y, si se quiere, la cara en dibujo a partir de un selfie o una foto. El dibujo se hace en el móvil y la foto no se envía.
+  - Código personal para pasar el perfil a otro móvil, con un solo móvil activo a la vez. Se puede renovar, y cinco códigos equivocados obligan a esperar 15 minutos.
+  - Nueva dependencia: `@mediapipe/tasks-vision` (unos 10 MB que solo se descargan al hacerse el primer dibujo).
+  - Base de datos: migración `20261225001015_add_profiles_and_mode_releases` (tablas `mode_releases`, `profiles` y `profile_code_failures`, y RPC `list_open_modes`, `get_my_profile`, `save_profile`, `claim_profile` y `renew_profile_code`).
 - **v1.7.0 · Mascotas que se ven y con poder propio (`petPowers.ts`, `usePetPowers.ts`, `ArenaPets.tsx`, `usePetCueEffects.ts`, `CombatArena.tsx`, `PvPArena.tsx`):**
   - En la arena salen junto al enemigo, atacan, se ponen delante cuando reciben un golpe por su dueño y caen al quedarse sin vida. En los duelos también se ven las del rival. Sustituye a los avisos pequeños de la esquina.
   - **Perro:** ladra y señala a quien se acerca a menos de 120 m. **Conejo:** trae cajas desde 100 m. **Dron:** dispara en el mapa a monstruos a menos de 60 m (40 de daño cada 2,5 s). **Ratón eléctrico:** paraliza al monstruo 2 s cada 10 s. **Gato:** esquiva 1 de cada 4 golpes (antes 1 de cada 10). **Robot médico:** cura 10 cada 5 s, también en combate (antes 2 y solo fuera).

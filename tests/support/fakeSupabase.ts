@@ -233,10 +233,15 @@ export class FakeServer {
   channels: FakeChannel[] = [];
   sent: SentBroadcast[] = [];
   rpcCalls: { name: string; args: Row }[] = [];
+  /** Modos que la base de datos da por abiertos, además de la caza del tesoro. */
+  openModes: { mode_id: string; name: string; tagline: string }[] = [];
+  /** Perfiles, cada uno con el móvil (usuario anónimo) que lo tiene abierto. */
+  profiles: Row[] = [];
   /** Cuánto adelanta el reloj del servidor al del móvil. */
   clockAheadMs = 0;
   private online = new Map<string, Row>();
   private nextId = 1;
+  private wrongCodes = 0;
 
   reset() {
     this.userId = 'user-me';
@@ -244,6 +249,9 @@ export class FakeServer {
     this.channels = [];
     this.sent = [];
     this.rpcCalls = [];
+    this.openModes = [];
+    this.profiles = [];
+    this.wrongCodes = 0;
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -334,6 +342,35 @@ export class FakeServer {
 
   // ---------- RPC ----------
   private rpcs: Record<string, (args: Row) => Result> = {
+    list_open_modes: () => ({ data: this.openModes, error: null }),
+    get_my_profile: () => ({ data: this.myProfile(), error: null }),
+    save_profile: ({ p_nickname, p_avatar, p_portrait }) => {
+      let mine = this.myProfile();
+      if (!mine) {
+        const id = this.nextId++;
+        mine = { id: `profile-${id}`, code: `PRUEBA-CODIGO-${1000 + id}`, active_user_id: this.userId };
+        this.profiles.push(mine);
+      }
+      return { data: Object.assign(mine, { nickname: p_nickname, avatar: p_avatar, portrait: p_portrait }), error: null };
+    },
+    claim_profile: ({ p_code }) => {
+      if (this.wrongCodes >= 5) return { data: { status: 'wait' }, error: null };
+      const profile = this.profiles.find(({ code }) => code === String(p_code).trim().toUpperCase());
+      if (!profile) {
+        this.wrongCodes++;
+        return { data: { status: 'wrong' }, error: null };
+      }
+      const previous = this.myProfile();
+      if (previous) previous.active_user_id = null;
+      profile.active_user_id = this.userId;
+      return { data: { status: 'ok', profile }, error: null };
+    },
+    renew_profile_code: () => {
+      const mine = this.myProfile();
+      if (!mine) return fail('Este móvil no tiene perfil');
+      mine.code = `PRUEBA-NUEVO-${1000 + this.nextId++}`;
+      return { data: mine, error: null };
+    },
     cleanup_stale_games: () => ({ data: null, error: null }),
     generate_room_code: () => ({ data: 'NUEVA1', error: null }),
     list_open_games: () => ({
@@ -458,6 +495,10 @@ export class FakeServer {
         });
       }),
   };
+
+  private myProfile(): Row | null {
+    return this.profiles.find((profile) => profile.active_user_id === this.userId) ?? null;
+  }
 
   /** El servidor registra la derrota de un jugador en un duelo (efecto de `resolve_pvp_duel`). */
   downPlayer(row: Row) {

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GAME_MODES } from '../src/modes/registry';
+import { TREASURE_HUNT_CONTENT } from '../src/modes/treasure-hunt/content';
 import { getDefaultWeapon, getMaxHpForRole, getWeaponIcon } from '../src/services/combatEngine';
 import { createPet, createSequentialMonster, getMonsterVisualConfig } from '../src/services/mapEntities';
 import { setModeContent, type ModeContent } from '../src/services/modeContent';
@@ -40,7 +41,7 @@ describe('Separación entre modos', () => {
   });
 
   it('el motor no importa ningún modo: solo la app conoce la lista', () => {
-    const allowed = ['App.tsx', 'modes/registry.ts'];
+    const allowed = ['App.tsx', 'components/ModeChooser.tsx', 'modes/registry.ts'];
     const coupled = sourceFiles
       .filter((file) => !modeOf(file) && !allowed.includes(relative(SRC, file)))
       .filter((file) => importsOf(file).some((target) => target.startsWith(MODES_DIR)))
@@ -59,17 +60,17 @@ describe('Separación entre modos', () => {
 
   it.each(GAME_MODES.map((mode) => [mode.id, mode] as const))('«%s» tiene sus carpetas y todos sus dibujos', (id, mode) => {
     expect(existsSync(join(MODES_DIR, id))).toBe(true);
-    const images = JSON.stringify(mode.content).match(/\/assets\/[^"]+\.png/g) ?? [];
-    expect(images.length).toBeGreaterThan(0);
+    const images = JSON.stringify(mode).match(/\/assets\/[^"]+\.(png|svg)/g) ?? [];
+    expect(images).toContain(mode.cover);
     expect(images.filter((image) => !existsSync(join(SRC, '../public', image)))).toEqual([]);
   });
 });
 
 describe('Contenido del modo activo', () => {
   it('cambiar personajes, dibujos y números en un modo no toca los del otro', () => {
-    const original = GAME_MODES[0].content;
+    const original = TREASURE_HUNT_CONTENT;
     const other: ModeContent = structuredClone(original);
-    other.monsters[0].name = 'El Ya Quedaremos';
+    other.monsters[0].name = 'Monstruo de prueba';
     other.monsters[0].visual.icon = '/otro/monstruo.png';
     other.pets.dog.icon = '/otro/perro.png';
     other.icons.weapons.pistol = '/otro/arma.png';
@@ -91,7 +92,7 @@ describe('Contenido del modo activo', () => {
     const before = look();
     setModeContent(other);
     expect(look()).toEqual({
-      monster: 'El Ya Quedaremos',
+      monster: 'Monstruo de prueba',
       monsterIcon: '/otro/monstruo.png',
       petIcon: '/otro/perro.png',
       weaponIcon: '/otro/arma.png',
