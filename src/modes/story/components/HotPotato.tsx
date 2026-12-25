@@ -3,7 +3,7 @@ import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, Point, StepOf } from '../services/chapter';
 import { FLIGHT, isPotatoWon, LIVES, ME, MOST_DIGITS, newHotPotato, passPotatoTime, sayNumber } from '../services/hotPotato';
-import type { HotPotato as Game } from '../services/hotPotato';
+import type { Answer, HotPotato as Game } from '../services/hotPotato';
 import { sounds } from '../services/sounds';
 import { Arena, moveTo } from './Arena';
 import { BalloonShape } from './BalloonShape';
@@ -12,6 +12,7 @@ import { Contest } from './Contest';
 import type { Phase } from './Contest';
 import { NumberPad } from './NumberPad';
 
+const SHOUTS: Record<Answer, string> = { more: '▲ ¡MÁS!', less: '▼ ¡MENOS!', right: '¡ESO ES!' };
 const HEIGHT = 230;
 const MY_PLACE: Point = [180, 180];
 
@@ -21,10 +22,10 @@ const placeOf = (i: number, total: number): Point => {
   return [180 + Math.cos(angle) * 140, 118 - Math.sin(angle) * 66];
 };
 
-/** Lo que contesta el árbitro, con lo que ya se sabe para no tener que recordarlo. */
-function hint({ low, high, answer }: Game): string {
+/** Lo que ya se sabe del número, para no tener que recordarlo. */
+function hint({ low, high }: Game): string {
   const known = [low !== null && `más de ${low}`, high !== null && `menos de ${high}`].filter(Boolean).join(' y ');
-  return `«¡${answer === 'more' ? 'Más' : 'Menos'}!» Es ${known}.`;
+  return `Es ${known}`;
 }
 
 interface HotPotatoProps {
@@ -44,6 +45,8 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
   const [, redraw] = useReducer((times: number) => times + 1, 0);
   const [entry, setEntry] = useState('');
   const [verdict, setVerdict] = useState('');
+  /** Lo que grita el árbitro. */
+  const [shout, setShout] = useState<Answer | null>(null);
   const balloon = useRef<HTMLDivElement>(null);
   const pops = useRef(0);
   const spot = (who: number) => (who === ME ? MY_PLACE : placeOf(who, ring.length));
@@ -65,6 +68,7 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     if (wasFlying && state.flight <= 0) {
       if (state.holder === ME) {
         setVerdict('¡Te toca! Di un número');
+        setShout(null);
         soundEffects.vibrate(40);
       }
       redraw();
@@ -73,13 +77,15 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     redraw();
     if (event.type === 'passed') return sounds.toss();
     if (event.type === 'guess') {
-      setVerdict(state.answer === 'right' ? `«¡Eso es!» Es ${number}.` : hint(state));
+      setShout(state.answer);
+      setVerdict(state.answer === 'right' ? `Es ${number}` : hint(state));
       return state.answer === 'right' ? sounds.right() : sounds.tap();
     }
 
     sounds.pop();
     soundEffects.vibrate(120);
     setEntry('');
+    setShout(null);
     const says = event.who === ME ? step.soaked : step.popped;
     setVerdict(`${says[pops.current++ % says.length]} Era ${number}.`);
     if (state.lives === 0) {
@@ -95,6 +101,7 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     game.current = newGame();
     setEntry('');
     setVerdict('');
+    setShout(null);
     setPhase('playing');
   };
 
@@ -105,8 +112,9 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     const answer = sayNumber(game.current, Number(entry));
     if (!answer) return;
     setEntry('');
+    setShout(answer);
     if (answer === 'right') {
-      setVerdict(`«¡Eso es!» Es ${question.number}. Globo fuera.`);
+      setVerdict(`Es ${question.number}. Globo fuera`);
       sounds.right();
       sounds.toss();
     } else {
@@ -123,6 +131,12 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
       controls={
         <>
           <p className="story-referee" role="status">
+            {shout && (
+              // Con otro número vuelve a saltar aunque diga lo mismo
+              <strong key={verdict} className={`is-${shout}`}>
+                {SHOUTS[shout]}
+              </strong>
+            )}
             {verdict || 'El globo ya se está inflando…'}
           </p>
           <NumberPad value={entry} digits={MOST_DIGITS} isDisabled={!isMine} onChange={setEntry} onSend={send} />

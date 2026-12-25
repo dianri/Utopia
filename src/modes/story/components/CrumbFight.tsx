@@ -13,6 +13,15 @@ import type { Phase } from './Contest';
 /** Nunca hay más en el aire a la vez. */
 const MOST_CRUMBS = 26;
 
+/** Chorizo, o morcilla dentro de `.is-dark`. */
+const Sausage: React.FC = () => (
+  <svg viewBox="0 0 64 40" stroke="#2b1b2f" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path fill="none" d="M7 13L2 7M57 13L62 7" />
+    <path className="story-sausage" d="M8 10Q32 24 56 10Q64 16 58 25Q32 44 6 25Q0 16 8 10Z" />
+    <path fill="none" stroke="#fff" strokeOpacity="0.65" d="M17 23L21 28M31 26L33 31M45 23L43 28" />
+  </svg>
+);
+
 interface CrumbFightProps {
   step: StepOf<'crumbs'>;
   team: CastMember[];
@@ -49,7 +58,10 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
       if (crumb) moveTo(element, [crumb.x, crumb.y], `rotate(${crumb.y * 2}deg)`);
     }
     if (treat.current) treat.current.hidden = !falling;
-    if (falling) moveTo(treat.current, [falling.x, falling.y], `rotate(${falling.y}deg)`);
+    if (falling) {
+      moveTo(treat.current, [falling.x, falling.y]);
+      treat.current?.classList.toggle('is-dark', falling.kind === 'morcilla');
+    }
   };
 
   useFrames(phase === 'playing', (seconds) => {
@@ -64,8 +76,9 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
         setVerdict(step.splats[state.splats % step.splats.length]);
         sounds.wrong();
         soundEffects.vibrate(60);
-      } else if (event.type === 'treat') {
-        setVerdict(step.treat);
+      } else if (event.type !== 'thrown') {
+        setSplats(state.splats);
+        setVerdict(event.type === 'chorizo' ? step.treat : step.healed);
         sounds.right();
       }
     }
@@ -115,11 +128,16 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
           <ellipse cx="180" cy="139" rx="44" ry="9" fill="#e8c36a" />
         </svg>
         <div ref={treat} className="story-treat" hidden>
-          <svg viewBox="0 0 40 24" stroke="#2b1b2f" strokeWidth="3" aria-hidden="true">
-            <rect x="3" y="4" width="34" height="16" rx="8" fill="#b0263b" />
-            <path fill="none" stroke="#f2b6a0" d="M12 9L16 14M22 9L26 14" />
-          </svg>
+          <b>¡Cógelo!</b>
+          <Sausage />
         </div>
+        {phase === 'ready' &&
+          ['', 'is-dark'].map((kind, i) => (
+            <div key={kind} className={`story-treat ${kind}`} style={{ transform: `translate(${i ? 66 : 34}cqw, 66cqw)` }}>
+              <b>¡Cógelo!</b>
+              <Sausage />
+            </div>
+          ))}
         {Array.from({ length: MOST_CRUMBS }, (_, i) => (
           <i key={i} ref={keep(crumbs, i)} className="story-crumb" hidden />
         ))}

@@ -19,6 +19,8 @@ export interface TownData {
   /** Centro, fachada, fondo, giro y color. */
   houses: [number, number, number, number, number, number][];
   trees: Point[];
+  /** Cactus en mitad de la calle: pinchan el globo. */
+  cacti?: Point[];
   /** Cerros: centro y radio. */
   hills?: [number, number, number][];
   labels?: [number, number, string][];
@@ -85,6 +87,8 @@ interface StepBase {
 export interface Question {
   text: string;
   number: number;
+  /** De 1, la más fácil, a 3. */
+  level?: number;
 }
 
 /** Lo común a los minijuegos de reto: qué se dice al empezar, al ganar y al perder. */
@@ -169,14 +173,11 @@ export type Step = StepBase &
         won: string;
       }
     | (Contest & {
-        /** Robar colas de zorro por la espalda, midiendo el aliento, hasta quedarse con todas. */
+        /** Robar colas de zorro por la espalda, midiendo el aliento y evitando el barro, hasta quedarse con todas. */
         type: 'tails';
         rivals: string[];
-        /** Los que llevan otra cola escondida. */
-        cheats: string[];
-        /** Lo que se oye al robar una, al perderla y cuando a alguien le queda otra. */
+        /** Lo que se oye al robar una y al perderla. */
         stole: string[];
-        spare: string[];
         robbed: string[];
       })
     | (Contest & {
@@ -194,6 +195,11 @@ export type Step = StepBase &
         /** Carrera: subir un cerro midiendo las fuerzas, beber arriba y bajar saltando. */
         type: 'hill';
         rival: string;
+        /** El rival sube con las dos manos ocupadas. */
+        isCarefree?: boolean;
+        /** Quien se queda abajo mirando, y lo que se gritan durante la carrera. */
+        watcher?: string;
+        shouts?: Line[];
         /** Lo que se dice al quedarse sin fuerzas, al fallar en la fuente por mucho chorro o por poco, y al tropezar. */
         exhausted: string;
         eye: string;
@@ -207,6 +213,8 @@ export type Step = StepBase &
         hits: string[];
         splats: string[];
         treat: string;
+        /** Al coger una morcilla. */
+        healed: string;
       })
     | (Contest & {
         /** Apagar las ascuas que saltan a una mantita. */
@@ -275,6 +283,8 @@ export interface Balloon {
   pattern: string;
   /** Lo pintado a mano encima, en el formato de `balloonArt.ts`. */
   drawing?: string;
+  /** Tiritas de cuando se ha pinchado. */
+  patches?: number;
 }
 
 export interface ChapterState {

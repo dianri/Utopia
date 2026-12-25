@@ -6,8 +6,16 @@ import { distance } from './streets';
 export const MEADOW = { width: 360, height: 430 };
 /** Posición de quien juega en `runners`. */
 export const ME = 0;
-/** Colas que se roban de golpe a quien se ha quedado sin aliento, y también las que se dibujan. */
-export const MOST_AT_ONCE = 3;
+/** Colas que se dibujan a cada cual, aunque lleve más. */
+export const MOST_SHOWN = 3;
+/** Charcos de barro: centro, ancho y alto, medidos desde el centro. */
+export const MUD: { at: Point; size: Point }[] = [
+  { at: [92, 128], size: [46, 25] },
+  { at: [272, 236], size: [50, 27] },
+  { at: [112, 318], size: [42, 23] },
+];
+/** Lo que queda de la velocidad dentro del barro. */
+const STUCK = 0.38;
 const EDGE = 26;
 const MY_SPEED = 138;
 const RUN_SPEED = 134;
@@ -26,23 +34,18 @@ const MY_TURN = 2;
 const SIGHT = 95;
 /** Distancia a la que nota que van a por su cola. */
 const WARY = 62;
-/** Como mucho van estos a la vez a por quien juega, si lleva varias colas. A por el resto va uno. */
-const MOST_HUNTERS = 2;
-/** Lo que prefieren a quien juega. */
-const TEMPTING = 40;
 const TAIL_LENGTH = 24;
 const MY_REACH = 13;
 const THEIR_REACH = 19;
-/** Lo que se tarda en poder perder otra cola, y en poder robar otra. */
+/** Lo que se tarda en poder perder otra cola, y en poder robar otra. A quien juega le dejan más en paz. */
 const TRUCE = 3;
+const MY_TRUCE = 5;
 const PAUSE = 0.7;
 
 export interface Runner {
   at: Point;
   heading: number;
   tails: number;
-  /** Colas escondidas en la ropa: salen al perder la última. */
-  hidden: number;
   stamina: number;
   isTired: boolean;
   truce: number;
@@ -64,24 +67,20 @@ export interface TailHunt {
 export interface TailEvent {
   thief: number;
   victim: number;
-  taken: number;
-  /** Le quedaba otra escondida. */
-  hadSpare: boolean;
   isOut: boolean;
 }
 
 const somewhere = (): Point => [between(EDGE, MEADOW.width - EDGE), between(EDGE, MEADOW.height - EDGE)];
-const newRunner = (at: Point, heading: number, hidden: number): Runner => ({
-  at, heading, hidden, tails: 1, stamina: 1, isTired: false, truce: 3, pause: 0,
+const newRunner = (at: Point, heading: number): Runner => ({
+  at, heading, tails: 1, stamina: 1, isTired: false, truce: 3, pause: 0,
   isAlert: false, untilMood: between(1, 4), goal: somewhere(), victim: null, dodge: 0,
 });
 
-/** Una posición de `cheats` por rival: si lleva una cola escondida. */
-export const newTailHunt = (cheats: boolean[]): TailHunt => ({
+export const newTailHunt = (rivals: number): TailHunt => ({
   runners: [
-    newRunner([MEADOW.width / 2, MEADOW.height - 40], -Math.PI / 2, 0),
-    ...cheats.map((isCheat, i) =>
-      newRunner([((i + 0.5) / cheats.length) * (MEADOW.width - 2 * EDGE) + EDGE, [70, 150, 230][i % 3]], between(0, Math.PI * 2), isCheat ? 1 : 0)
+    newRunner([MEADOW.width / 2, MEADOW.height - 40], -Math.PI / 2),
+    ...Array.from({ length: rivals }, (_, i) =>
+      newRunner([((i + 0.5) / rivals) * (MEADOW.width - 2 * EDGE) + EDGE, [70, 150, 230][i % 3]], between(0, Math.PI * 2))
     ),
   ],
 });
@@ -101,7 +100,11 @@ function turn(runner: Runner, wanted: number, most: number) {
   runner.heading += Math.max(-most, Math.min(most, gap));
 }
 
-function move(runner: Runner, meters: number) {
+export const isInMud = ([x, y]: Point) =>
+  MUD.some(({ at, size }) => ((x - at[0]) / size[0]) ** 2 + ((y - at[1]) / size[1]) ** 2 < 1);
+
+function move(runner: Runner, wanted: number) {
+  const meters = wanted * (isInMud(runner.at) ? STUCK : 1);
   const clamp = (value: number, size: number) => Math.min(size - EDGE, Math.max(EDGE, value));
   runner.at = [
     clamp(runner.at[0] + Math.cos(runner.heading) * meters, MEADOW.width),
@@ -131,22 +134,21 @@ function moveMe(hunt: TailHunt, goal: Point | null, seconds: number) {
   if (near) turn(me, headingTo(me.at, near.at), MY_TURN * seconds);
 }
 
-/** La cola que más apetece: cerca, de quien está sin aliento o lleva muchas, y que no vayan ya otros a por ella. */
-function chooseVictim({ runners }: TailHunt, hunter: number, chased: Map<number, number>): number | null {
+/** La cola que más apetece: cerca, de quien está sin aliento o lleva muchas, y que no vaya ya otro a por ella. */
+function chooseVictim({ runners }: TailHunt, hunter: number, chased: Set<number>): number | null {
   const { at } = runners[hunter];
-  const appeal = (i: number) => distance(at, runners[i].at) - (runners[i].isTired ? 45 : 0) - runners[i].tails * 8 - (i === ME ? TEMPTING : 0);
+  const appeal = (i: number) => distance(at, runners[i].at) - (runners[i].isTired ? 45 : 0) - runners[i].tails * 8;
   const [best] = runners
     .map((_, i) => i)
     .filter((i) => {
       const other = runners[i];
-      const most = i === ME && other.tails > 1 ? MOST_HUNTERS : 1;
-      return i !== hunter && isPlaying(other) && other.truce === 0 && distance(at, other.at) < SIGHT && (chased.get(i) ?? 0) < most;
+      return i !== hunter && isPlaying(other) && other.truce === 0 && distance(at, other.at) < SIGHT && !chased.has(i);
     })
     .sort((a, b) => appeal(a) - appeal(b));
   return best ?? null;
 }
 
-function moveRival(hunt: TailHunt, index: number, chased: Map<number, number>, seconds: number) {
+function moveRival(hunt: TailHunt, index: number, chased: Set<number>, seconds: number) {
   const rival = hunt.runners[index];
   rival.untilMood -= seconds;
   if (rival.untilMood <= 0) {
@@ -166,7 +168,7 @@ function moveRival(hunt: TailHunt, index: number, chased: Map<number, number>, s
   const victim = rival.isAlert && !rival.isTired && rival.pause === 0 ? chooseVictim(hunt, index, chased) : null;
   if (victim !== null) {
     rival.victim = victim;
-    chased.set(victim, (chased.get(victim) ?? 0) + 1);
+    chased.add(victim);
     turn(rival, headingTo(rival.at, tailTip(hunt.runners[victim])), TURN * seconds);
     move(rival, RUN_SPEED * seconds);
     breathe(rival, -EFFORT * seconds);
@@ -180,17 +182,11 @@ function moveRival(hunt: TailHunt, index: number, chased: Map<number, number>, s
 
 function steal(hunt: TailHunt, thief: number, victim: number): TailEvent {
   const [from, to] = [hunt.runners[victim], hunt.runners[thief]];
-  const taken = from.isTired ? Math.min(MOST_AT_ONCE, from.tails) : 1;
-  from.tails -= taken;
-  to.tails += taken;
+  from.tails -= 1;
+  to.tails += 1;
   to.pause = PAUSE;
-  from.truce = TRUCE;
-  const hadSpare = from.tails === 0 && from.hidden > 0;
-  if (hadSpare) {
-    from.tails = from.hidden;
-    from.hidden = 0;
-  }
-  return { thief, victim, taken, hadSpare, isOut: from.tails === 0 };
+  from.truce = victim === ME ? MY_TRUCE : TRUCE;
+  return { thief, victim, isOut: from.tails === 0 };
 }
 
 /** Pasa el tiempo. `goal` es hacia donde corre quien juega, o null si está parado. */
@@ -201,7 +197,7 @@ export function passTailTime(hunt: TailHunt, goal: Point | null, seconds: number
     runner.pause = Math.max(0, runner.pause - seconds);
   }
   moveMe(hunt, goal, seconds);
-  const chased = new Map<number, number>();
+  const chased = new Set<number>();
   runners.forEach((runner, i) => i !== ME && isPlaying(runner) && moveRival(hunt, i, chased, seconds));
 
   for (const [thief, runner] of runners.entries()) {

@@ -50,8 +50,8 @@ export function nearestNode({ nodes }: Streets, point: Point): number {
   return best;
 }
 
-/** Camino más corto por las calles, sin incluir el punto de salida. */
-export function findPath({ nodes, links }: Streets, from: number, to: number): Point[] {
+/** Camino más corto por las calles, sin incluir el punto de salida ni pasar por `avoid`. */
+export function findPath({ nodes, links }: Streets, from: number, to: number, avoid?: Set<number>): Point[] {
   const cost = new Map<number, number>([[from, 0]]);
   const cameFrom = new Map<number, number>();
   const pending = new Set([from]);
@@ -68,6 +68,7 @@ export function findPath({ nodes, links }: Streets, from: number, to: number): P
     if (current === to) break;
     pending.delete(current);
     for (const { to: next, length } of links[current]) {
+      if (avoid?.has(next)) continue;
       const total = cost.get(current)! + length;
       if (total < (cost.get(next) ?? Infinity)) {
         cost.set(next, total);

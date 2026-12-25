@@ -15,16 +15,35 @@ const HEIGHT = 300;
 const [ACROSS, UP] = [8, 4];
 const [MY_X, GROUND_Y] = [140, 200];
 const STEP_SECONDS = 0.28;
+/** Lo que dura cada grito y dónde está quien mira, en metros. */
+const SHOUT_SECONDS = 3.4;
+const WATCHER_X = -7;
+
+/** Lo que lleva el rival en cada mano. */
+const BusyHands: React.FC = () => (
+  <div className="story-hands">
+    <svg viewBox="0 0 120 70" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round">
+      <path className="story-smoke" fill="none" stroke="#fff" strokeWidth="5" d="M5 22Q-3 14 5 7T3 -10" />
+      <path strokeWidth="10" d="M8 30L26 38" />
+      <path stroke="#fff" strokeWidth="5" d="M9 30L25 37" />
+      <circle cx="7" cy="29" r="3.5" fill="#f2752d" stroke="none" />
+      <path fill="none" strokeWidth="5" d="M110 30H118V48H110" />
+      <path fill="#f2b632" d="M88 22H110V56H88Z" />
+      <path fill="#fff" d="M85 24Q83 13 92 14Q98 7 105 13Q115 13 113 24Z" />
+    </svg>
+  </div>
+);
 
 interface HillClimbProps {
   step: StepOf<'hill'>;
   rival: CastMember;
+  watcher?: CastMember;
   me: React.ReactNode;
   onWin: () => void;
 }
 
 /** Carrera al cerro: se corre manteniendo pulsado, arriba se bebe y al bajar se salta. */
-export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) => {
+export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, watcher, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [stage, setStage] = useState<HillRace['phase']>('up');
   const [verdict, setVerdict] = useState('');
@@ -37,6 +56,10 @@ export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) 
   const level = useRef<HTMLSpanElement>(null);
   const marks = useRef<(HTMLSpanElement | null)[]>([]);
   const untilStep = useRef(0);
+  const watcherRef = useRef<HTMLDivElement>(null);
+  const [shout, setShout] = useState(0);
+  const untilShout = useRef(SHOUT_SECONDS);
+  const shouts = step.shouts ?? [];
 
   const draw = () => {
     const state = race.current;
@@ -46,6 +69,7 @@ export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) 
     moveTo(myRef.current, [MY_X, GROUND_Y - liftOf(state) * 46], state.stun > 0 ? 'rotate(-24deg)' : '');
     myRef.current?.classList.toggle('is-walking', isMoving && state.air <= 0);
     moveTo(rivalRef.current, [MY_X + (state.rival - state.x) * ACROSS, GROUND_Y + (floor - heightAt(state.rival)) * UP]);
+    moveTo(watcherRef.current, [MY_X + (WATCHER_X - state.x) * ACROSS, GROUND_Y + (floor - heightAt(WATCHER_X)) * UP]);
     // El chorro sale hacia quien bebe
     const force = jetOf(state);
     jet.current?.setAttribute('d', `M0 0Q${-10 - force * 14} ${-20 - force * 62} ${-24 - force * 12} ${-8 - force * 30}`);
@@ -61,6 +85,12 @@ export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) 
     const state = race.current;
     const event = passHillTime(state, seconds);
     draw();
+    if (shouts.length > 0 && (untilShout.current -= seconds) <= 0) {
+      untilShout.current = SHOUT_SECONDS;
+      setShout(shout + 1);
+      const { who, text } = shouts[(shout + 1) % shouts.length];
+      if (who) sounds.voice(who, text);
+    }
     if (state.stun <= 0 && state.phase !== 'drink' && state.air <= 0 && (untilStep.current -= seconds) <= 0) {
       untilStep.current = state.phase === 'up' && !state.isRunning ? STEP_SECONDS * 2 : STEP_SECONDS;
       sounds.step();
@@ -83,6 +113,8 @@ export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) 
 
   const start = () => {
     race.current = newHillRace();
+    untilShout.current = SHOUT_SECONDS;
+    setShout(0);
     setStage('up');
     setVerdict('');
     setPhase('playing');
@@ -193,7 +225,18 @@ export const HillClimb: React.FC<HillClimbProps> = ({ step, rival, me, onWin }) 
         </svg>
         <div ref={rivalRef} className="story-runner">
           <CastFigure member={rival} />
+          {step.isCarefree && <BusyHands />}
         </div>
+        {watcher && (
+          <div ref={watcherRef} className="story-runner">
+            <CastFigure member={watcher} />
+          </div>
+        )}
+        {shouts.length > 0 && phase === 'playing' && (
+          <p key={shout} className={`story-shout ${shouts[shout % shouts.length].who === step.watcher ? '' : 'is-rival'}`}>
+            {shouts[shout % shouts.length].text}
+          </p>
+        )}
         <div
           ref={(element) => {
             myRef.current = element;

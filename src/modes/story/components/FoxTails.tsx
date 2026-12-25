@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import type { CastMember, Point, StepOf } from '../services/chapter';
-import { isPlaying, ME, MEADOW, MOST_AT_ONCE, newTailHunt, passTailTime, rivalsLeft } from '../services/foxTails';
+import { isInMud, isPlaying, ME, MEADOW, MOST_SHOWN, MUD, newTailHunt, passTailTime, rivalsLeft } from '../services/foxTails';
 import type { Runner, TailEvent, TailHunt } from '../services/foxTails';
 import { sounds } from '../services/sounds';
 import { Arena, keep, moveTo } from './Arena';
@@ -28,7 +28,7 @@ interface FoxTailsProps {
 export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [verdict, setVerdict] = useState('');
-  const newGame = () => newTailHunt(step.rivals.map((who) => step.cheats.includes(who)));
+  const newGame = () => newTailHunt(step.rivals.length);
   const hunt = useRef<TailHunt>(null as never);
   hunt.current ??= newGame();
   const [counts, setCounts] = useState(hunt.current.runners.map(({ tails }) => tails));
@@ -46,6 +46,7 @@ export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) =
     body.style.zIndex = String(Math.round(runner.at[1]));
     body.classList.toggle('is-alert', runner.victim === ME);
     body.classList.toggle('is-tired', runner.isTired);
+    body.classList.toggle('is-muddy', isInMud(runner.at));
     body.classList.toggle('is-safe', phase === 'playing' && runner.truce > 0);
     const breath = breaths.current.get(id);
     if (breath) breath.style.transform = `scaleX(${runner.stamina})`;
@@ -56,11 +57,10 @@ export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) =
     tail.style.transform = `rotate(${runner.heading + Math.PI}rad)`;
   };
 
-  const tell = ({ thief, victim, taken, hadSpare }: TailEvent) => {
+  const tell = ({ thief, victim }: TailEvent) => {
     if (thief !== ME && victim !== ME) return sounds.tap();
-    const says = victim === ME ? step.robbed : hadSpare ? step.spare : step.stole;
-    const many = taken > 1 ? (victim === ME ? ` Te quitan ${taken} de golpe.` : ` ¡${taken} de golpe!`) : '';
-    setVerdict(says[turns.current++ % says.length] + many);
+    const says = victim === ME ? step.robbed : step.stole;
+    setVerdict(says[turns.current++ % says.length]);
     soundEffects.vibrate(victim === ME ? 80 : 30);
     if (victim === ME) sounds.wrong();
     else sounds.right();
@@ -114,6 +114,15 @@ export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) =
       }
     >
       <Arena height={MEADOW.height} className="story-meadow" onPoint={(point) => (goal.current = point)}>
+        <svg viewBox={`0 0 ${MEADOW.width} ${MEADOW.height}`} aria-hidden="true">
+          {MUD.map(({ at: [x, y], size: [width, height] }) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <ellipse rx={width} ry={height} fill="#7a5434" stroke="#5a3b22" strokeWidth="3" />
+              <ellipse cx={-width * 0.25} cy={-height * 0.2} rx={width * 0.5} ry={height * 0.4} fill="#94683f" />
+              <circle cx={width * 0.45} cy={height * 0.3} r="5" fill="#94683f" />
+            </g>
+          ))}
+        </svg>
         {[null, ...rivals].map((member, id) => (
           <div
             key={id}
@@ -125,7 +134,7 @@ export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) =
             hidden={counts[id] === 0}
           >
             <span ref={keep(tails, id)}>
-              {Array.from({ length: Math.min(MOST_AT_ONCE, counts[id]) }, (_, i) => (
+              {Array.from({ length: Math.min(MOST_SHOWN, counts[id]) }, (_, i) => (
                 <Tail key={i} />
               ))}
             </span>

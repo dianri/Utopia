@@ -10,7 +10,9 @@ import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
 import { BalloonMaker } from './BalloonMaker';
+import { BalloonPop } from './BalloonPop';
 import { BalloonShape } from './BalloonShape';
+import { Cactus } from './Cactus';
 import { CastFigure, Character } from './Character';
 import { Confetti } from './Confetti';
 import { CrumbFight } from './CrumbFight';
@@ -38,6 +40,8 @@ const LAMP_REACH = 9;
 const FEWEST_CABLES = 4;
 const CHASE_REACH = 20;
 const PATROL_REACH = 34;
+const CACTUS_REACH = 7;
+const CACTUS = 'cactus-';
 
 interface ChapterProps {
   chapter: OpenChapter;
@@ -66,6 +70,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [talk, setTalk] = useState<Talk | null>(null);
   const [fine, setFine] = useState<Fine | null>(null);
   const [isPainting, setIsPainting] = useState(false);
+  const [hasPopped, setHasPopped] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
@@ -125,7 +130,12 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     const id = (name: string | number) => `${index}:${name}`;
     const done = state.done ?? [];
     if (step?.type === 'visit') {
-      return step.stops
+      // Sin globo no pinchan nada
+      const cacti = state.balloon ? (town.cacti ?? []) : [];
+      const hazards = cacti.map((at, i): Actor => ({
+        id: id(`${CACTUS}${i}`), at, reach: CACTUS_REACH, isHazard: true, quiet: true, label: 'Cactus', figure: <Cactus />,
+      }));
+      const stops = step.stops
         .filter((stop) => !done.includes(stop.id))
         .map((stop) => ({
           id: id(stop.id),
@@ -141,6 +151,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             </span>
           ),
         }));
+      return [...hazards, ...stops];
     }
     if (step?.type === 'lamps') {
       return [
@@ -167,11 +178,13 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       }];
     }
     return [];
-  }, [step, index, state.done, isAmbush, cast]);
+  }, [step, index, state.done, state.balloon, isAmbush, cast, town.cacti]);
 
   const handleReach = (actorId: string, at: Point) => {
     const id = actorId.slice(actorId.indexOf(':') + 1);
-    if (step.type === 'visit') {
+    if (id.startsWith(CACTUS)) {
+      setHasPopped(true);
+    } else if (step.type === 'visit') {
       const stop = step.stops.find((candidate) => candidate.id === id)!;
       soundEffects.playTone(660, 0.12, 'triangle');
       setTalk({
@@ -248,7 +261,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'potato':
         return <HotPotato key={index} step={step} ring={team} me={figure()} onWin={() => nextStep()} />;
       case 'hill':
-        return <HillClimb key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+        return <HillClimb key={index} step={step} rival={cast[step.rival]} watcher={step.watcher ? cast[step.watcher] : undefined} me={figure()} onWin={() => nextStep()} />;
       case 'crumbs':
         return <CrumbFight key={index} step={step} team={team} me={figure()} onWin={() => nextStep()} />;
       case 'embers':
@@ -306,7 +319,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           actors={actors}
           night={step.type === 'lamps' || step.night}
           isBusy={wiring?.isOpen}
-          paused={!isOnMap || talk !== null || fine !== null || isPainting}
+          paused={!isOnMap || talk !== null || fine !== null || isPainting || hasPopped}
           onReach={handleReach}
           warp={warp}
         />
@@ -356,6 +369,15 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           />
         )}
         {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
+        {hasPopped && state.balloon && (
+          <BalloonPop
+            balloon={state.balloon}
+            onDone={(balloon) => {
+              setHasPopped(false);
+              update(index, { ...state, balloon });
+            }}
+          />
+        )}
         {isPainting && (
           <BalloonMaker
             title="Tu globo"

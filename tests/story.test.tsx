@@ -6,10 +6,11 @@ import { buildStreets, findPath, nearestNode } from '../src/modes/story/services
 import { server } from './support/fakeSupabase';
 import { HITS_TO_WIN, newCrumbFight, passCrumbTime } from '../src/modes/story/services/crumbFight';
 import { catchCracker, isSafe, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
-import { ME as FOX, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
+import { isInMud, ME as FOX, MUD, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
+import { BalloonPop } from '../src/modes/story/components/BalloonPop';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
@@ -605,41 +606,54 @@ describe('minijuegos', () => {
 describe('retos', () => {
   const SECOND = 1 / 60;
 
-  /** Dos rivales quietos y sin tregua, lejos de quien juega. */
-  const newDuel = (cheats: boolean[]) => {
-    const hunt = newTailHunt(cheats);
+  /** Rivales quietos y sin tregua, lejos de quien juega y del barro. */
+  const newDuel = (rivals: number) => {
+    const hunt = newTailHunt(rivals);
     hunt.runners.forEach((runner, i) =>
       Object.assign(runner, { at: [60 + i * 110, 60 + i * 110], heading: -Math.PI / 2, truce: 0, isAlert: false, untilMood: 99 })
     );
     return hunt;
   };
 
-  it('las colas se roban por la espalda, y a quien va sin aliento se le quitan hasta tres', () => {
-    const hunt = newDuel([false, false]);
+  it('las colas se roban por la espalda y de una en una, aunque vaya sin aliento', () => {
+    const hunt = newDuel(2);
     const [me, rival] = hunt.runners;
-    rival.tails = 5;
+    Object.assign(rival, { tails: 2, isTired: true, stamina: 0 });
     expect(passTailTime(hunt, null, 0)).toBeNull();
     me.at = tailTip(rival);
-    expect(passTailTime(hunt, null, 0)).toEqual({ thief: FOX, victim: 1, taken: 1, hadSpare: false, isOut: false });
+    expect(passTailTime(hunt, null, 0)).toEqual({ thief: FOX, victim: 1, isOut: false });
+    expect([me.tails, rival.tails]).toEqual([2, 1]);
     expect(passTailTime(hunt, null, 0)).toBeNull();
-    Object.assign(rival, { truce: 0, isTired: true, stamina: 0 });
-    me.pause = 0;
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ taken: 3, isOut: false });
-    expect([me.tails, rival.tails]).toEqual([5, 1]);
-  });
-
-  it('quien hace trampas saca otra cola, pero solo una vez', () => {
-    const hunt = newDuel([true, false]);
-    const [me, cheat] = hunt.runners;
-    me.at = tailTip(cheat);
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: true, isOut: false });
-    cheat.truce = me.pause = 0;
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: false, isOut: true });
+    rival.truce = me.pause = 0;
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, isOut: true });
     expect(rivalsLeft(hunt)).toBe(1);
   });
 
+  it('a por quien juega va como mucho un rival a la vez', () => {
+    const hunt = newTailHunt(7);
+    let most = 0;
+    for (let i = 0; i < 60 * 30; i += 1) {
+      passTailTime(hunt, null, SECOND);
+      hunt.runners.forEach((runner) => (runner.tails = 3));
+      most = Math.max(most, hunt.runners.filter(({ victim }) => victim === FOX).length);
+    }
+    expect(most).toBe(1);
+  });
+
+  it('el barro frena a todo el mundo', () => {
+    const stepFrom = (at: [number, number]) => {
+      const hunt = newDuel(0);
+      hunt.runners[FOX].at = at;
+      passTailTime(hunt, [at[0] + 100, at[1]], SECOND);
+      return hunt.runners[FOX].at[0] - at[0];
+    };
+    const [{ at }] = MUD;
+    expect(isInMud(at)).toBe(true);
+    expect(stepFrom(at)).toBeLessThan(stepFrom([180, 400]) / 2);
+  });
+
   it('los rivales también se roban entre ellos, y quien juega pierde con su última cola', () => {
-    const hunt = newDuel([false, false]);
+    const hunt = newDuel(2);
     const [me, one, two] = hunt.runners;
     Object.assign(one, { at: tailTip(two), isAlert: true });
     expect(passTailTime(hunt, null, 0)).toMatchObject({ thief: 1, victim: 2, isOut: true });
@@ -648,7 +662,7 @@ describe('retos', () => {
   });
 
   it('correr gasta el aliento: sin él se va lento, y parando se recupera', () => {
-    const hunt = newDuel([]);
+    const hunt = newDuel(0);
     const [me] = hunt.runners;
     const run = (seconds: number) => {
       const from = me.at[0];
@@ -694,9 +708,30 @@ describe('retos', () => {
     expect(game.lives).toBe(3);
   });
 
+  it('las preguntas empiezan fáciles y suben con cada persona eliminada', () => {
+    const questions = [1, 2, 3].map((level) => ({ text: `Nivel ${level}`, number: 5, level }));
+    const game = newHotPotato([false, false, false, false, false], questions);
+    expect(game.question.level).toBe(1);
+    game.friends[0].isOut = true;
+    Object.assign(game, { holder: HOLDING, flight: 0 });
+    expect(sayNumber(game, 5)).toBe('right');
+    expect(game.question.level).toBe(2);
+  });
+
+  it('a quien juega siempre le queda tiempo para contestar cuando le llega el globo', () => {
+    for (let round = 0; round < 20; round += 1) {
+      const game = newHotPotato([false, false, false, false, false], [{ text: '¿Colón?', number: 1492 }]);
+      while (game.holder !== HOLDING && !isPotatoWon(game)) passPotatoTime(game, SECOND);
+      if (isPotatoWon(game)) continue;
+      const before = game.lives;
+      for (let i = 0; i < 60 * 23; i += 1) passPotatoTime(game, SECOND);
+      expect(game.lives).toBe(before);
+    }
+  });
+
   it('a quien se queda el globo le acaba reventando', () => {
     const game = newHotPotato([false, false, false], [{ text: '¿Colón?', number: 1492 }]);
-    Object.assign(game, { holder: HOLDING, flight: 0, air: 0 });
+    Object.assign(game, { holder: HOLDING, flight: 0, air: 0, limit: 0.1 });
     let event: ReturnType<typeof passPotatoTime> = null;
     for (let i = 0; i < 60 * 90 && !event; i += 1) event = passPotatoTime(game, SECOND);
     expect(event).toEqual({ type: 'burst', who: HOLDING });
@@ -745,11 +780,18 @@ describe('retos', () => {
     expect(fight.foes[0].isDown).toBe(true);
     expect(fight.hits).toBeLessThan(HITS_TO_WIN);
 
-    Object.assign(fight, { treat: { x: 180, y: 345 }, mine: [], untilThrow: 1 });
-    expect(passCrumbTime(fight, 180, SECOND)).toEqual([{ type: 'treat' }]);
+    Object.assign(fight, { treat: { kind: 'chorizo', x: 180, y: 345 }, mine: [], untilThrow: 1 });
+    expect(passCrumbTime(fight, 180, SECOND)).toEqual([{ type: 'chorizo' }]);
     fight.untilThrow = 0;
     passCrumbTime(fight, 180, SECOND);
     expect(fight.mine).toHaveLength(3);
+  });
+
+  it('la morcilla quita un golpe', () => {
+    const fight = newCrumbFight(1);
+    Object.assign(fight, { untilTheirs: 99, splats: 2, treat: { kind: 'morcilla', x: 180, y: 345 } });
+    passCrumbTime(fight, 180, SECOND);
+    expect(fight.splats).toBe(1);
   });
 
   it('un ascua sin apagar agujerea la mantita, y un petardo apagado en el aire no suelta ninguna', () => {
@@ -776,6 +818,24 @@ describe('retos', () => {
 });
 
 describe('calles', () => {
+  it('el camino rodea lo que se le pide evitar', () => {
+    const streets = buildStreets(TOWN.roads);
+    const [from, to, middle] = ([[20, 20], [280, 280], [150, 150]] as [number, number][]).map((at) => nearestNode(streets, at));
+    const length = (avoid?: Set<number>) => findPath(streets, from, to, avoid).length;
+    expect(findPath(streets, from, to)).toContainEqual(streets.nodes[middle]);
+    expect(findPath(streets, from, to, new Set([middle]))).not.toContainEqual(streets.nodes[middle]);
+    expect(length(new Set([middle]))).toBeGreaterThan(length());
+  });
+
+  it('un globo pinchado se arregla con una tirita y soplando, sin perder el dibujo', () => {
+    const onDone = vi.fn();
+    const { getByRole } = render(<BalloonPop balloon={{ color: '#fff', pattern: 'dots', drawing: 'x' }} onDone={onDone} />);
+    fireEvent.click(getByRole('button', { name: 'Poner la tirita' }));
+    for (let i = 0; i < 5; i += 1) fireEvent.click(getByRole('button', { name: '¡Sopla!' }));
+    fireEvent.click(getByRole('button', { name: 'Seguir' }));
+    expect(onDone).toHaveBeenCalledWith({ color: '#fff', pattern: 'dots', drawing: 'x', patches: 1 });
+  });
+
   it('va por el camino más corto y solo por las calles', () => {
     const streets = buildStreets(TOWN.roads);
     const path = findPath(streets, nearestNode(streets, [20, 20]), nearestNode(streets, [280, 280]));
