@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { missionAt } from '../src/modes/story/services/chapter';
+import { missionAt, missionStart } from '../src/modes/story/services/chapter';
 import type { ChapterContent, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
+import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
 import { fly, landing, launch, opening, WINDOW } from '../src/modes/story/services/throwing';
@@ -196,10 +197,40 @@ describe('capítulos', () => {
     await click('Cambiar de modo');
     await click(/Modo de prueba/);
     await click('Volver a jugar');
+    await click('Jugar el capítulo entero');
     await click('Seguir');
     await click('Seguir');
     expect(isVisible('Tu globo')).toBe(true);
     expect(saved()!.step).toBe(7);
+  });
+
+  it('con el capítulo terminado se elige misión, y al acabarla se vuelve a la lista', async () => {
+    server.storyProgress.set('profile-seed', [{ chapter: 1, step: 7, state: {} }]);
+    await openStory();
+    await click('Volver a jugar');
+    await click('Tres');
+    expect(isVisible('Misión 3 de 3')).toBe(true);
+    await walkTo('Bicho', 'Excusa');
+    await click('No vale');
+    await click('Seguir');
+    await click('Terminar');
+    expect(isVisible('¿Qué misión quieres hacer?')).toBe(true);
+
+    // Una del medio no sigue con la siguiente
+    await click('Uno');
+    await click('Seguir');
+    await click('Seguir');
+    await click('Este es mi globo');
+    expect(isVisible('¿Qué misión quieres hacer?')).toBe(true);
+    await click('Volver');
+    expect(isVisible('Volver a jugar')).toBe(true);
+    expect(saved()).toEqual({ chapter: 1, step: 7, state: {} });
+  });
+
+  it('una misión suelta empieza donde acaba la anterior', () => {
+    expect(missionStart(CONTENT, 'Uno')).toEqual({ step: 0, at: [20, 20] });
+    expect(missionStart(CONTENT, 'Dos')).toEqual({ step: 2, at: [20, 20] });
+    expect(missionStart(CONTENT, 'Tres')).toEqual({ step: 5, at: [280, 280] });
   });
 
   /** Empieza parado junto a una farola, con la patrulla quieta en un punto. */
@@ -405,6 +436,30 @@ describe('minijuegos', () => {
       tug(state);
     }
     expect(state.pull).toBeLessThanOrEqual(-100);
+  });
+
+  it('la antena se monta con cada pieza en su hueco y en orden', async () => {
+    const parts = [
+      { part: 'dish', name: 'Plato', needs: ['mast'], early: 'Falta el palo', placed: 'Plato puesto' },
+      { part: 'mast', name: 'Palo', placed: 'Palo puesto' },
+    ] as const;
+    const step = {
+      type: 'antenna' as const, title: 'Oriéntala', text: 'Gira', zones: ['Norte'],
+      build: { title: 'Móntala', text: 'Arrastra', misfits: ['Ahí no'], parts: parts.map((part) => ({ ...part, needs: 'needs' in part ? [...part.needs] : undefined })) },
+    };
+    render(<Antenna step={step} onWin={() => {}} />);
+    await click('Plato');
+    await click('Hueco 2');
+    expect(isVisible('Falta el palo')).toBe(true);
+    await click('Hueco 1');
+    expect(isVisible('Ahí no')).toBe(true);
+    await click('Palo');
+    await click('Hueco 1');
+    expect(isVisible('Palo puesto')).toBe(true);
+    await click('Plato');
+    await click('Hueco 1');
+    await click('Seguir');
+    expect(isVisible('Oriéntala')).toBe(true);
   });
 
   it('el coche solo sigue si se dice la frase entera en orden y a tiempo', async () => {

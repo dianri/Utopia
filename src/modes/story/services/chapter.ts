@@ -65,6 +65,8 @@ export interface Stop {
   at: Point;
   who?: string;
   label: string;
+  /** Si es una pieza de la antena, se dibuja junto al nombre. */
+  part?: AntennaPart;
   lines: Line[];
   /** Hay que acertar con una para seguir. */
   choices?: Choice[];
@@ -118,14 +120,12 @@ export type Step = StepBase &
         rounds: { line: string; choices: Choice[] }[];
       }
     | {
-        /** Orientar una antena hacia cada zona sin que la vean. */
+        /** Montar una antena pieza a pieza y orientarla hacia cada zona. */
         type: 'antenna';
+        build: AntennaBuild;
         title: string;
         text: string;
         zones: string[];
-        warning: string;
-        looking: string;
-        caught: string[];
       }
     | {
         /** Colar bolas de humo por una ventana que se abre y se cierra. */
@@ -152,6 +152,23 @@ export type Step = StepBase &
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
+
+export type AntennaPart = 'mast' | 'dish' | 'cable' | 'router';
+
+export interface AntennaBuild {
+  title: string;
+  text: string;
+  parts: {
+    part: AntennaPart;
+    name: string;
+    /** Lo que tiene que estar puesto antes, y lo que se dice si aún no lo está. */
+    needs?: AntennaPart[];
+    early?: string;
+    placed: string;
+  }[];
+  /** Lo que se dice al ponerlas donde no van. */
+  misfits: string[];
+}
 
 export interface Fine {
   reason: string;
@@ -246,9 +263,21 @@ export const wonStones = (story: StoryData) =>
     .flatMap(({ chapter, content }) => content.steps.slice(0, progressOf(story, chapter).step))
     .filter((step): step is StepOf<'stone'> => step.type === 'stone');
 
+export const missionNames = (steps: Step[]) => [...new Set(steps.flatMap(({ mission }) => mission ?? []))];
+
+/** Por dónde se empieza al jugar una misión suelta: su primer paso y dónde habría acabado la anterior. */
+export function missionStart({ steps, start }: ChapterContent, mission: string): { step: number; at: Point } {
+  const first = steps.findIndex((step) => step.mission === mission);
+  const at = steps.slice(0, first).reduce<Point>((last, step) => {
+    if (step.type === 'visit') return step.stops[step.stops.length - 1].at;
+    return ('start' in step ? step.start : step.at) ?? last;
+  }, start);
+  return { step: first, at: steps[first].at ?? at };
+}
+
 /** Misión del paso actual y cuántas hay. Null si el paso no es de ninguna. */
 export function missionAt(steps: Step[], index: number) {
-  const names = [...new Set(steps.flatMap(({ mission }) => mission ?? []))];
+  const names = missionNames(steps);
   const name = steps[index]?.mission;
   return name ? { name, number: names.indexOf(name) + 1, total: names.length } : null;
 }

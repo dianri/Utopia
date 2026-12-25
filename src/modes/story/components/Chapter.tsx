@@ -7,6 +7,7 @@ import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, TownData } from '../services/chapter';
 import { Antenna } from './Antenna';
+import { PartIcon } from './AntennaParts';
 import { BalloonMaker } from './BalloonMaker';
 import { BalloonShape } from './BalloonShape';
 import { CastFigure, Character } from './Character';
@@ -36,6 +37,8 @@ interface ChapterProps {
   profile: Profile;
   saved: Progress;
   isReplay: boolean;
+  /** Si solo se juega una misión, al terminarla se sale. */
+  only?: string;
   onProgress: (progress: Progress) => void;
   onExit: () => void;
 }
@@ -48,7 +51,7 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, onProgress, onExit }) => {
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, only, onProgress, onExit }) => {
   const { cast, steps, start } = chapter.content;
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
@@ -72,6 +75,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     onProgress({ chapter: chapter.chapter, step, state: next });
   };
   const nextStep = (changes: ChapterState = {}) => {
+    if (only && steps[index + 1]?.mission !== only) return onExit();
     const jump = steps[index + 1]?.at;
     if (jump) setWarp({ to: jump });
     update(index + 1, { ...state, done: undefined, ...changes, ...(jump && { at: jump }) });
@@ -95,7 +99,14 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           at: stop.at,
           label: stop.label,
           reach: STOP_REACH,
-          figure: stop.who ? <CastFigure member={cast[stop.who]} /> : <span className="story-flag">{stop.label}</span>,
+          figure: stop.who ? (
+            <CastFigure member={cast[stop.who]} />
+          ) : (
+            <span className="story-flag">
+              {stop.part && <PartIcon part={stop.part} />}
+              {stop.label}
+            </span>
+          ),
         }));
     }
     if (step?.type === 'lamps') {
@@ -299,7 +310,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             title="¿Salir del capítulo?"
             text={
               isReplay
-                ? 'Lo estás repitiendo, así que la próxima vez empezará desde el principio.'
+                ? 'Lo estás repitiendo, así que no se guarda por dónde vas.'
                 : 'Se guarda por qué misión vas. Si estás en mitad de un juego, ese juego empezará de nuevo.'
             }
             stay="Quedarme"
