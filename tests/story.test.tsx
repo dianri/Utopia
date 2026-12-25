@@ -83,6 +83,8 @@ describe('capítulos', () => {
     expect(isVisible('Misión 1 de 3')).toBe(true);
     await click('Seguir');
     await click('Seguir');
+    expect(screen.getByRole('button', { name: 'Pintar' }).getAttribute('aria-pressed')).toBe('true');
+    await click('Globo');
     await click('Verde');
     await click('Lunares');
     const canvas = screen.getByRole('img', { name: /Tu globo/ });

@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.16.1 · El globo se abre directamente para pintar (`BalloonMaker.tsx`).**
 - **v1.16.0 · Botón para compartir una captura de la pantalla, en el modo en desarrollo (`ShareButton.tsx`):** usa `modern-screenshot`, que solo se descarga al pulsarlo. El juego se para mientras tanto.
 - **v1.15.0 · Lista de quién juega y por dónde va, en el modo en desarrollo (`Players.tsx`):** migración `add_story_players` (en `public`, `add_story_players_public`).
 - **v1.14.0 · El botón de atrás del móvil también funciona en «Caza del tesoro»:** cierra la ventana abierta y, en la sala de espera o en plena partida, pregunta antes de salir.

@@ -16,7 +16,7 @@ const VIEW = { x: -16, y: -16, width: 112, height: 156 };
 /** Decorar el globo: color, estampado y, encima, lo que se pinte con el dedo. */
 export const BalloonMaker: React.FC<BalloonMakerProps> = ({ title, text, initial, onDone }) => {
   const [balloon, setBalloon] = useState<Balloon>(initial ?? { color: BALLOON_COLORS[0].id, pattern: BALLOON_PATTERNS[0].id });
-  const [isPainting, setIsPainting] = useState(initial !== undefined);
+  const [isPainting, setIsPainting] = useState(true);
   const [ink, setInk] = useState(0);
   const [brush, setBrush] = useState(1);
   /** Solo pinta un dedo a la vez. */
@@ -70,11 +70,11 @@ export const BalloonMaker: React.FC<BalloonMakerProps> = ({ title, text, initial
         <BalloonShape {...balloon} />
       </svg>
       <div className="story-tabs">
-        <button type="button" aria-pressed={!isPainting} onClick={() => setIsPainting(false)}>
-          Globo
-        </button>
         <button type="button" aria-pressed={isPainting} onClick={() => setIsPainting(true)}>
           Pintar
+        </button>
+        <button type="button" aria-pressed={!isPainting} onClick={() => setIsPainting(false)}>
+          Globo
         </button>
       </div>
       {isPainting ? (
