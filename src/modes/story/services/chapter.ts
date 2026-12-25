@@ -82,7 +82,18 @@ export type Step = StepBase &
     | { type: 'talk'; lines: Line[] }
     | { type: 'balloon'; title: string; text: string }
     | { type: 'visit'; goal: string; stops: Stop[] }
-    | { type: 'lamps'; goal: string; start: Point; lamps: Point[]; patrols: Point[][]; caught: Line[][] }
+    | {
+        type: 'lamps';
+        goal: string;
+        start: Point;
+        lamps: Point[];
+        patrols: Point[][];
+        /** Lo que se habla cada vez que pillan a quien juega, y la multa que le cae. */
+        caught: Line[][];
+        fines: Fine[];
+        /** Con tantas encendidas sin que le hayan pillado, la siguiente es una encerrona. */
+        ambushAt?: number;
+      }
     | {
         /** Duelo de cuerda al mejor de tres. */
         type: 'tug';
@@ -142,6 +153,14 @@ export type Step = StepBase &
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
 
+export interface Fine {
+  reason: string;
+  price: string;
+  stamp: string;
+  /** Texto del botón. */
+  pay: string;
+}
+
 export type Purchase = 'cola' | 'snacks' | 'umbrella' | 'ice' | 'torch' | 'plant' | 'mop' | 'melon';
 
 export interface Detour {
@@ -178,6 +197,8 @@ export interface ChapterState {
   /** Lo ya hecho dentro del paso actual. */
   done?: string[];
   at?: Point;
+  /** La patrulla ya le ha pillado alguna vez. */
+  fined?: boolean;
 }
 
 export interface Progress {

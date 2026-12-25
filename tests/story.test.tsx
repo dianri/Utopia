@@ -37,7 +37,7 @@ const CONTENT: ChapterContent = {
         { id: 'b', at: [280, 280], label: 'Sitio B', lines: [{ text: 'Has llegado' }] },
       ],
     },
-    { type: 'lamps', mission: 'Dos', goal: 'Luces', start: [280, 280], lamps: [[20, 280]], patrols: [[[280, 20], [270, 20]]], caught: [[{ text: 'Te han visto' }]] },
+    { type: 'lamps', mission: 'Dos', goal: 'Luces', start: [280, 280], lamps: [[20, 280]], patrols: [[[280, 20], [270, 20]]], caught: [[{ text: 'Te han visto' }]], fines: [{ reason: 'Motivo de prueba', price: 'Una pipa', stamp: 'Sello', pay: 'Pagar' }] },
     { type: 'stone', mission: 'Dos', name: 'piedra de prueba', color: '#888', title: 'Recuerdo de prueba', text: 'Pasó esto' },
     { type: 'chase', mission: 'Tres', goal: 'Corre', who: 'bicho', start: [20, 20], rounds: [
       { line: 'Excusa', choices: [{ text: 'Vale', reply: 'Gano yo' }, { text: 'No vale', reply: 'Vaya', ok: true }] },
@@ -185,9 +185,9 @@ describe('capítulos', () => {
   });
 
   /** Empieza parado junto a una farola, con la patrulla quieta en un punto. */
-  const playLamps = async (patrol: [number, number]) => {
+  const playLamps = async (patrol: [number, number], ambushAt?: number) => {
     const lamps = CONTENT.steps[3] as Extract<ChapterContent['steps'][number], { type: 'lamps' }>;
-    const steps = [{ ...lamps, lamps: [[20, 280], [280, 20]] as [number, number][], patrols: [[patrol]] }, ...CONTENT.steps.slice(4)];
+    const steps = [{ ...lamps, lamps: [[20, 280], [280, 20]] as [number, number][], patrols: [[patrol]], ambushAt }, ...CONTENT.steps.slice(4)];
     server.chapters = [{ chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: { ...CONTENT, steps } }];
     // La farola 7 ya no existe: no puede contar como encendida
     server.storyProgress.set('profile-seed', [{ chapter: 1, step: 0, state: { at: [20, 280], done: ['7'] } }]);
@@ -196,9 +196,30 @@ describe('capítulos', () => {
     expect(isVisible(/0 de 2/)).toBe(true);
   };
 
+  let elapsedTaps = 0;
   it('la patrulla pilla a quien está tocando una farola', async () => {
     await playLamps([20, 280]);
     await waitUntil('la patrulla', () => isVisible('Te han visto'));
+    await click('Seguir');
+    expect(isVisible('Motivo de prueba')).toBe(true);
+    await click('Pagar');
+    expect(isVisible('Motivo de prueba')).toBe(false);
+    expect(saved()!.state).toMatchObject({ fined: true, at: [280, 280] });
+  });
+
+  it('en la encerrona la patrulla llega aunque esté lejos, y solo pasa una vez', async () => {
+    await playLamps([280, 280], 0);
+    await waitUntil('la patrulla', () => isVisible('Te han visto'), 20_000);
+    expect(isVisible(/0 de 2/)).toBe(true);
+    await click('Seguir');
+    await click('Pagar');
+    await waitUntil('la farola', () => {
+      if (isVisible(/1 de 2/)) return true;
+      if (isVisible('Te han visto')) throw new Error('Le han vuelto a pillar');
+      const [lamp] = screen.getAllByRole('button', { name: 'Farola apagada' });
+      if (elapsedTaps++ === 0) fireEvent.click(lamp);
+      return false;
+    }, 40_000);
   });
 
   it('la patrulla no pilla a quien solo pasa a su lado', async () => {

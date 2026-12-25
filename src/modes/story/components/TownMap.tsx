@@ -12,6 +12,8 @@ const WALK_SPEED = 36;
 const FLEE_SPEED = 22;
 const DASH_SPEED = 95;
 const PATROL_SPEED = 26;
+/** Lo que tarda en llegar la patrulla de una encerrona, por mucha vuelta que dé. */
+const AMBUSH_SECONDS = 2.8;
 /** Metros alrededor de su salida por los que escapa quien huye. */
 const FLEE_RADIUS = 420;
 
@@ -29,6 +31,8 @@ export interface Actor {
   /** `patrol` recorre `route` sin parar; `flee` escapa por las calles. */
   moves?: 'patrol' | 'flee';
   route?: Point[];
+  /** En cuanto se manipula algo, el más cercano va a por quien juega, y no se puede terminar hasta que llega. */
+  ambush?: boolean;
   /** Enseña a qué distancia alcanza. */
   showReach?: boolean;
   /** Sin flecha en el borde cuando no cabe en pantalla. */
@@ -53,6 +57,8 @@ interface Walker {
   path: Point[];
   leg: number;
   dash: boolean;
+  /** Metros por segundo mientras va a por quien juega. */
+  rush?: number;
 }
 
 /** Avanza `meters` por el camino. */
@@ -133,9 +139,20 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       return walker;
     };
 
-    const moveActor = (actor: Actor, seconds: number) => {
+    const moveActor = (actor: Actor, seconds: number, isAmbushing: boolean) => {
       const walker = walkerFor(actor);
       if (!actor.moves) return walker;
+      if (isAmbushing) {
+        const { at } = playerRef.current;
+        // El camino se busca una vez: rehacerlo en cada fotograma lo dejaría dudando entre dos calles
+        if (walker.path.at(-1) !== at) {
+          walker.path = [...findPath(streets, nearestNode(streets, walker.at), nearestNode(streets, at)), at];
+          const meters = walker.path.reduce((sum, point, i) => sum + distance(i ? walker.path[i - 1] : walker.at, point), 0);
+          walker.rush = Math.max(PATROL_SPEED, meters / AMBUSH_SECONDS);
+        }
+        walk(walker, (walker.rush ?? PATROL_SPEED) * seconds);
+        return walker;
+      }
       if (walker.path.length === 0) {
         const from = nearestNode(streets, walker.at);
         if (actor.moves === 'patrol') {
@@ -178,9 +195,11 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
       const canHold = ({ at, reach, holdSeconds }: Actor) =>
         holdSeconds !== undefined && player.path.length === 0 && distance(streets.nodes[nearestNode(streets, at)], player.at) <= reach;
       const isHolding = actors.some(canHold);
+      const gapTo = (actor: Actor) => distance(walkerFor(actor).at, player.at);
+      const ambusher = isHolding ? actors.filter(({ ambush }) => ambush).sort((a, b) => gapTo(a) - gapTo(b))[0] : undefined;
 
       for (const actor of actors) {
-        const walker = paused ? walkerFor(actor) : moveActor(actor, seconds);
+        const walker = paused ? walkerFor(actor) : moveActor(actor, seconds, actor === ambusher);
         const gap = distance(walker.at, player.at);
         const pin = actorRefs.current.get(actor.id);
         place(pin, walker.at);
@@ -204,7 +223,8 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
         if (actor.holdSeconds && !paused) {
           isReached = canHold(actor);
           const before = heldRef.current.get(actor.id) ?? 0;
-          const held = Math.max(0, before + (isReached ? seconds : -seconds));
+          const most = ambusher ? actor.holdSeconds * 0.9 : Infinity;
+          const held = Math.min(most, Math.max(0, before + (isReached ? seconds : -seconds)));
           heldRef.current.set(actor.id, held);
           pin?.classList.toggle('is-held', isReached);
           pin?.style.setProperty('--held', String(Math.min(1, held / actor.holdSeconds)));
