@@ -125,6 +125,26 @@ describe('capítulos', () => {
     expect(isVisible('Pasó esto')).toBe(true);
   });
 
+  it('el botón de atrás cierra lo último que se abrió, y al final sale del modo', async () => {
+    server.storyProgress.set('profile-seed', [{ chapter: 1, step: 2, state: { balloon: { color: '#4f9a4a', pattern: 'dots' } } }]);
+    const back = async (what: string, condition: () => boolean) => {
+      await advance();
+      window.history.back();
+      await waitUntil(what, condition);
+    };
+    const canPaint = () => screen.queryByRole('button', { name: 'Pintar mi globo' }) !== null;
+    await openStory();
+    await click('Seguir');
+    await click('Pintar mi globo');
+    await back('volver al mapa', () => canPaint() && !isVisible('Tu globo'));
+    await back('volver al inicio', () => isVisible(/Hola/));
+    await click('Ver mi código');
+    await click('Listo');
+    await click('Cambiar mi personaje');
+    await back('volver al inicio', () => isVisible(/Hola/));
+    await back('volver a elegir modo', () => isVisible(/Modo de prueba/) && !isVisible(/Hola/));
+  });
+
   it('sigue donde lo dejó, y repetir un capítulo terminado no borra lo guardado', async () => {
     server.storyProgress.set('profile-seed', [{ chapter: 1, step: 4, state: {} }]);
     await openStory();

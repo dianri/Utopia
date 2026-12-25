@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBackButton } from '../../hooks/useBackButton';
 import { useProfile } from '../../hooks/useProfile';
 import type { ModeScreenProps } from '../types';
 import { AVATARS } from './services/avatars';
@@ -15,6 +16,8 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
   const { state, retry, save, claim, renewCode, startOver } = useProfile();
   const [view, setView] = useState<View>('home');
   const goHome = () => setView('home');
+  useBackButton(onExit !== undefined, () => onExit?.());
+  useBackButton(view !== 'home', goHome);
 
   const exitButton = onExit && (
     <button type="button" className="story-link" onClick={onExit}>

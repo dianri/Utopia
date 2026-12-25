@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
 import { toAvatarId } from '../services/avatars';
@@ -49,6 +50,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [isPainting, setIsPainting] = useState(false);
+  useBackButton(isPainting, () => setIsPainting(false));
   const [timesCaught, setTimesCaught] = useState(0);
   const [warp, setWarp] = useState<{ to: Point }>();
 

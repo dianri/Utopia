@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useBackButton } from '../../../hooks/useBackButton';
 import { NICKNAME_MAX, NICKNAME_MIN } from '../../../services/profile';
 import type { Profile, ProfileDraft } from '../../../services/profile';
 import { AVATARS } from '../services/avatars';
@@ -19,6 +20,7 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
   const [avatar, setAvatar] = useState<string>(profile?.avatar ?? AVATARS[0].id);
   const [portrait, setPortrait] = useState(profile?.portrait ?? null);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  useBackButton(isCameraOpen, () => setIsCameraOpen(false));
   const [isDrawing, setIsDrawing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
