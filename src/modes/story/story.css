@@ -2317,12 +2317,60 @@
   height: 5cqw;
   margin-top: 1.4cqw;
 }
+.story-duel > svg,
+.story-crag > svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+}
+.story-duel.is-climbing {
+  overflow: hidden;
+}
+.story-crag {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.28s ease-out;
+}
+.story-hold {
+  position: absolute;
+  width: 21.7cqw;
+  padding: 0;
+  opacity: 0.55;
+}
+.story-hold.is-next {
+  opacity: 1;
+}
+/* Zona de toque más alta que el dibujo */
+.story-hold.is-next::after {
+  content: '';
+  position: absolute;
+  inset: -5cqw 0;
+}
+.story-hold svg {
+  display: block;
+  width: 100%;
+}
+.story-hold.is-loose svg {
+  animation: story-shake 0.3s linear infinite;
+}
+.story-grip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.story-grip > div {
+  flex: 1;
+}
+.story-jeans {
+  width: 46px;
+  flex: none;
+}
 .story-climber {
   position: absolute;
-  left: 0;
-  bottom: 11%;
+  z-index: 1;
   width: 22cqw;
-  transition: transform 0.35s ease-out;
+  pointer-events: none;
+  transition: left 0.25s ease-out, top 0.25s ease-out;
 }
 .story-climber svg {
   display: block;

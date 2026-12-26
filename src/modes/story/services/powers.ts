@@ -46,7 +46,7 @@ export const POWERS: Record<AvatarId, Power[]> = {
   ],
   bandit: [
     { text: 'Empiezas las colas de zorro con dos colas.', in: 'tails' },
-    { text: 'Trepas mejor: es más fácil acertar con el salto.', in: 'wall' },
+    { text: 'Trepas mejor: aguantas más tiempo agarrado al muro.', in: 'wall' },
     { text: 'En el voleibol corres más.', in: 'volley' },
   ],
 };

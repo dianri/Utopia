@@ -73,8 +73,8 @@ interface TownMapProps {
   warp?: { to: Point };
   /** Otras personas que andan por el mapa. */
   company?: Company;
-  /** Dibujo de la cara de cada persona, por su nombre. */
-  faceOf?: (name: string) => string | null;
+  /** Dibujo de la cara de cada persona, por su personaje del reparto. */
+  faceOf?: (role?: string) => string | null;
   /** Las flechas dicen a qué llevan y a cuántos metros. */
   hasLongSight?: boolean;
 }
@@ -375,7 +375,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
           </button>
         </div>
       ))}
-      {company?.people.map(({ id, name, avatar, balloon }) => (
+      {company?.people.map(({ id, name, avatar, balloon, role }) => (
         <div key={id} ref={keepRef(peopleRefs, id)} className="story-pin">
           <button
             type="button"
@@ -385,7 +385,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             onClick={() => company.greet(id)}
           >
             {company.waving.has(id) && <b>¡Hola!</b>}
-            <Character avatar={avatar} portrait={faceOf?.(name) ?? null} balloon={balloon} />
+            <Character avatar={avatar} portrait={faceOf?.(role) ?? null} balloon={balloon} />
             <small>{name}</small>
           </button>
         </div>

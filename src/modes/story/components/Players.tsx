@@ -11,7 +11,9 @@ import { Character } from './Character';
 /** Sin el nombre de la misión, para no contar lo que viene a quien va por detrás. */
 const whereabouts = ({ chapter, step }: StoryPlayer, story: StoryData) => {
   if (chapter === null || step === null) return 'Todavía no ha empezado';
-  const steps = story.chapters.filter(isOpen).find((info) => info.chapter === chapter)?.content.steps ?? [];
+  const steps = story.chapters.filter(isOpen).find((info) => info.chapter === chapter)?.content.steps;
+  // Va por delante: de ese capítulo aún no se sabe nada
+  if (!steps) return `Capítulo ${chapter}`;
   if (step >= steps.length) return `Ha terminado el capítulo ${chapter}`;
   const mission = missionAt(steps, step);
   return `Capítulo ${chapter}${mission ? `, misión ${mission.number} de ${mission.total}` : ''}`;
@@ -32,7 +34,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
   const [attempt, setAttempt] = useState(0);
   const [hasFailed, setHasFailed] = useState(false);
 
-  const roleOf = ({ nickname }: StoryPlayer) => cast.roles.find((role) => role.nickname === nickname)?.name;
+  const roleOf = (player: StoryPlayer) => cast.roles.find(({ role }) => role === player.role)?.name;
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +66,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
       )}
       {players?.map((player, i) => (
         <article key={i} className="story-card">
-          <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast.roles, player.nickname)} bust />
+          <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast.roles, player.role)} bust />
           <div>
             <h2>
               {player.nickname}

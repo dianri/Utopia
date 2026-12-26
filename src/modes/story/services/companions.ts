@@ -10,6 +10,8 @@ export interface Companion {
   avatar: AvatarId;
   /** Sin el dibujo hecho a mano, que pesa demasiado para enviarlo cada poco. */
   balloon?: Balloon;
+  /** Su personaje en el reparto. */
+  role?: string;
 }
 
 export type CompanionMessage =
@@ -36,6 +38,7 @@ function readCompanion(value: any): Companion | null {
     id: value.id,
     name: value.name.trim().slice(0, NAME_MAX),
     avatar: toAvatarId(String(value.avatar)),
+    role: typeof value.role === 'string' ? value.role : undefined,
     balloon: hasBalloon ? { color, pattern } : undefined,
   };
 }

@@ -1,46 +1,78 @@
-import { between } from './chance';
+import { between, oneOf } from './chance';
 
-/** Pelea contra un muro: se salta cuando la fuerza está en su punto. Todo va de 0 a 1 y en segundos. */
-export const HEIGHT = 5;
+/** Escalada: en cada fila solo una piedra está firme, y cambia. Todo va en segundos. */
+export const HEIGHT = 10;
 export const MOST_RIPS = 4;
-/** Ancho del punto bueno y lo que tarda la fuerza en ir y volver, según lo que se ha subido. */
-const ZONES = [0.3, 0.27, 0.24, 0.21, 0.18];
-const SWINGS = [2.1, 1.9, 1.7, 1.5, 1.35];
-const NIMBLE = 0.07;
+/** Lo que se aguanta agarrado y cada cuánto cambia la piedra firme, al principio y al final. */
+const GRIP = [3.6, 2.1];
+const TURN = [2, 0.98];
+/** Hasta esta fila la piedra firme no cambia. */
+const CALM_ROWS = 3;
+const NIMBLE = 1.4;
+/** Quien ya iba a por una piedra cuando ha cambiado llega a tiempo. */
+const GRACE = 0.2;
 
 export interface Climb {
-  /** Lo que se le ha ganado al muro, de 0 a `HEIGHT`. */
+  /** Filas subidas, de 0 a `HEIGHT`. */
   height: number;
   /** Rotos del pantalón. */
   rips: number;
-  clock: number;
-  zone: number;
+  /** La piedra firme de la fila siguiente y la que lo era antes. */
+  firm: number;
+  before: number | null;
+  sinceTurn: number;
+  /** Fuerza que queda, de 1 a 0. */
+  grip: number;
   /** Trepa mejor de lo normal. */
   isNimble: boolean;
 }
 
-const newZone = (width: number) => between(0.3, 0.98 - width);
+/** Piedras a las que se puede agarrar en una fila: más arriba hay una más. */
+export const holdsIn = (row: number) => (row < 5 ? 3 : 4);
 
-export const widthOf = ({ height, isNimble }: Climb) => ZONES[Math.min(height, ZONES.length - 1)] + (isNimble ? NIMBLE : 0);
+const ramp = ([from, to]: number[], height: number) => from + (to - from) * Math.min(1, height / (HEIGHT - 1));
 
-export const newClimb = (isNimble = false): Climb => ({ height: 0, rips: 0, clock: 0, zone: newZone(ZONES[0]), isNimble });
+const another = (row: number, not: number | null) => oneOf([...Array(holdsIn(row)).keys()].filter((hold) => hold !== not));
 
-/** La fuerza de ahora mismo: sube y baja a ritmo constante. */
-export function forceOf({ clock, height }: Climb) {
-  const t = (clock / SWINGS[Math.min(height, SWINGS.length - 1)]) % 1;
-  return t < 0.5 ? t * 2 : 2 - t * 2;
+function settle(climb: Climb, height: number) {
+  climb.height = height;
+  climb.firm = another(height, null);
+  climb.before = null;
+  climb.sinceTurn = between(0, 0.3);
+  climb.grip = 1;
 }
 
-/** Salta. Si se queda corto o se pasa, baja un trozo y se rompe el pantalón. */
-export function leap(climb: Climb): 'up' | 'short' | 'far' {
-  const force = forceOf(climb);
-  const result = force < climb.zone ? 'short' : force > climb.zone + widthOf(climb) ? 'far' : 'up';
-  if (result === 'up') climb.height += 1;
-  else {
-    climb.rips += 1;
-    climb.height = Math.max(0, climb.height - 1);
+export function newClimb(isNimble = false): Climb {
+  const climb: Climb = { height: 0, rips: 0, firm: 0, before: null, sinceTurn: 0, grip: 1, isNimble };
+  settle(climb, 0);
+  return climb;
+}
+
+/** Se cae una fila y se rompe el pantalón. */
+function fall(climb: Climb) {
+  climb.rips += 1;
+  settle(climb, Math.max(0, climb.height - 1));
+}
+
+/** Pasa el tiempo: puede cambiar la piedra firme o acabarse la fuerza. */
+export function passClimbTime(climb: Climb, seconds: number): 'turn' | 'slip' | null {
+  climb.grip -= seconds / (ramp(GRIP, climb.height) * (climb.isNimble ? NIMBLE : 1));
+  if (climb.grip <= 0) {
+    fall(climb);
+    return 'slip';
   }
-  climb.clock = 0;
-  climb.zone = newZone(widthOf(climb));
-  return result;
+  climb.sinceTurn += seconds;
+  if (climb.height < CALM_ROWS || climb.sinceTurn < ramp(TURN, climb.height)) return null;
+  climb.before = climb.firm;
+  climb.firm = another(climb.height, climb.firm);
+  climb.sinceTurn = 0;
+  return 'turn';
+}
+
+/** Se agarra a una piedra. Si no es la firme, se suelta. */
+export function grab(climb: Climb, hold: number): 'up' | 'loose' {
+  const isFirm = hold === climb.firm || (hold === climb.before && climb.sinceTurn < GRACE);
+  if (isFirm) settle(climb, climb.height + 1);
+  else fall(climb);
+  return isFirm ? 'up' : 'loose';
 }
