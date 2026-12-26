@@ -1,15 +1,31 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { balloonFor, missionAt, missionStart } from '../src/modes/story/services/chapter';
-import type { ChapterContent, OpenChapter, TownData } from '../src/modes/story/services/chapter';
+import { balloonFor, earnedTitles, missionAt, missionStart } from '../src/modes/story/services/chapter';
+import type { ChapterContent, OpenChapter, StepOf, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
 import { HITS_TO_WIN, newCrumbFight, passCrumbTime } from '../src/modes/story/services/crumbFight';
-import { catchCracker, isSafe, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
-import { ME as FOX, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
+import { catchCracker, CRACKERS, isSafe, MOST_HOLES, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
+import { isInMud, ME as FOX, MUD, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
+import { isCaught, isOut, isUnderLow, newCaveRun, passCaveTime } from '../src/modes/story/services/cave';
+import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke } from '../src/modes/story/services/hideout';
+import { CAR_Y, heightOf, isHome, MOST_JOLTS, newDrive, passDriveTime } from '../src/modes/story/services/drive';
+import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
+import { newGrill, passGrillTime, stageOf, TO_SERVE, touchPiece } from '../src/modes/story/services/grill';
+import { castPeople, faceOf, notCast } from '../src/modes/story/services/roles';
+import { cover, isAllPaired, newPairs, turnUp } from '../src/modes/story/services/pairs';
+import { FEW_HURTS, isBeaten, newShowdown, passShowdownTime, spotOf } from '../src/modes/story/services/showdown';
+import { isVolleyOver, newVolley, passVolleyTime, POINTS } from '../src/modes/story/services/volley';
+import { crossed, isCrossing, isUntangled, newTangle, passTangleTime } from '../src/modes/story/services/tangle';
+import { FIELD, isAllFound, newTorchHunt, passTorchTime } from '../src/modes/story/services/torch';
+import { grab, HEIGHT, newClimb, passClimbTime } from '../src/modes/story/services/wall';
+import { Password } from '../src/modes/story/components/Password';
+import { pauseFor, readMessage } from '../src/modes/story/services/companions';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
+import { Comfort } from '../src/modes/story/components/Comfort';
+import { BalloonPop } from '../src/modes/story/components/BalloonPop';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
 import { extendStroke, INKS, isFull, readDrawing, startStroke, undoStroke } from '../src/modes/story/services/balloonArt';
@@ -63,7 +79,7 @@ const walkTo = async (label: string, text: string) => {
 
 beforeEach(() => {
   server.openModes = [{ mode_id: 'story', name: 'Modo de prueba', tagline: '' }];
-  server.profiles.push({ id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: null, active_user_id: server.userId });
+  server.profiles.push({ id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: 'data:image/webp;base64,AAAA', shares_portrait: true, active_user_id: server.userId });
   server.storyMap = TOWN;
   server.chapters = [
     { chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: CONTENT },
@@ -81,6 +97,27 @@ describe('capítulos', () => {
     await openStory();
     expect(isVisible(/Capítulo 2: se abre el 28 de febrero/)).toBe(true);
     expect(isVisible(/Título secreto/)).toBe(false);
+  });
+
+  it('un capítulo se abre al terminar el anterior, salvo que ya estuviera empezado', async () => {
+    server.chapters = [1, 2, 3].map((chapter) => ({ chapter, title: `Título ${chapter}`, opens_at: '2026-01-01T00:00:00Z', content: CONTENT }));
+    server.storyProgress.set('profile-seed', [
+      { chapter: 1, step: CONTENT.steps.length - 1, state: {} },
+    ]);
+    await openStory();
+    expect(isVisible('Capítulo 2: se abre al terminar el 1')).toBe(true);
+    expect(isVisible('Título 2')).toBe(false);
+    await click('Seguir');
+    await click('Terminar');
+    await waitUntil('abrir el segundo', () => isVisible('Título 2'));
+    expect(isVisible('Capítulo 3: se abre al terminar el 2')).toBe(true);
+  });
+
+  it('quien ya había empezado un capítulo lo sigue aunque no terminara el anterior', async () => {
+    server.chapters = [1, 2].map((chapter) => ({ chapter, title: `Título ${chapter}`, opens_at: '2026-01-01T00:00:00Z', content: CONTENT }));
+    server.storyProgress.set('profile-seed', [{ chapter: 2, step: 3, state: {} }]);
+    await openStory();
+    expect(isVisible('Título 2')).toBe(true);
   });
 
   it('se juega de principio a fin, guarda cada paso y deja el recuerdo en el álbum', async () => {
@@ -161,6 +198,54 @@ describe('capítulos', () => {
       'Ha acabadoHa terminado el capítulo 1',
       'Ni casoTodavía no ha empezado',
     ]);
+  });
+
+  it('cada persona recibe un personaje libre y las demás la ven en él', async () => {
+    server.storyRoles = [
+      { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: null },
+      { role: 'ana', name: 'Personaje', profile_id: 'p2' },
+      { role: 'luis', name: 'Otro', profile_id: null },
+    ];
+    server.profiles.push({ id: 'p2', nickname: 'Otra persona', avatar: 'bandit' });
+    server.storyProgress.set('profile-seed', [{ chapter: 1, step: 2, state: { at: [270, 20] } }]);
+    await openStory();
+    await click('Quién juega');
+    await waitUntil('tener personaje', () => isVisible('Hace de Otro'));
+    await click('Volver');
+    await click('Seguir');
+    await waitUntil('verla en el mapa', () => screen.queryAllByRole('img', { name: 'Personaje, Otra persona' }).length > 0);
+  });
+
+  it('con la clave se dan y se quitan personajes, y a quien se lo quita no se le da otro al entrar', async () => {
+    server.storyRoles = [
+      { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: 'profile-seed' },
+      { role: 'ana', name: 'Personaje', profile_id: 'p2' },
+      { role: 'luis', name: 'Otro', profile_id: 'p3' },
+    ];
+    server.profiles.push({ id: 'p2', nickname: 'Marta', avatar: 'bandit' }, { id: 'p3', nickname: 'Pablo', avatar: 'mage' });
+    server.castingKey = 'clave-buena';
+    const holders = () => server.storyRoles.map(({ profile_id }) => profile_id);
+    await openStory();
+    await click('Quién juega');
+    await click('Cambiar el reparto');
+    const enter = async (key: string) => {
+      fireEvent.change(screen.getByLabelText('Escribe la clave para cambiarlo'), { target: { value: key } });
+      await click('Entrar');
+    };
+    await enter('clave-mala');
+    expect(isVisible('Esa no es la clave.')).toBe(true);
+    await enter('clave-buena');
+    await waitUntil('entrar', () => isVisible(/Toca uno para cambiar/));
+    await click(/Personaje/);
+    await click(/Pablo/);
+    await waitUntil('cambiarlos', () => isVisible('Pablo hace de Personaje. Marta pasa a ser Otro.'));
+    expect(holders()).toEqual(['profile-seed', 'p3', 'p2']);
+
+    await click(/Personaje/);
+    await click('Dejar a Pablo sin personaje');
+    await waitUntil('quitárselo', () => isVisible('Sin personaje: Pablo'));
+    expect(holders()).toEqual(['profile-seed', null, 'p2']);
+    expect(server.storyUncast.has('p3')).toBe(true);
   });
 
   it('el botón de atrás cierra lo último que se abrió, y al final sale del modo', async () => {
@@ -605,41 +690,54 @@ describe('minijuegos', () => {
 describe('retos', () => {
   const SECOND = 1 / 60;
 
-  /** Dos rivales quietos y sin tregua, lejos de quien juega. */
-  const newDuel = (cheats: boolean[]) => {
-    const hunt = newTailHunt(cheats);
+  /** Rivales quietos y sin tregua, lejos de quien juega y del barro. */
+  const newDuel = (rivals: number) => {
+    const hunt = newTailHunt(rivals);
     hunt.runners.forEach((runner, i) =>
       Object.assign(runner, { at: [60 + i * 110, 60 + i * 110], heading: -Math.PI / 2, truce: 0, isAlert: false, untilMood: 99 })
     );
     return hunt;
   };
 
-  it('las colas se roban por la espalda, y a quien va sin aliento se le quitan hasta tres', () => {
-    const hunt = newDuel([false, false]);
+  it('las colas se roban por la espalda y de una en una, aunque vaya sin aliento', () => {
+    const hunt = newDuel(2);
     const [me, rival] = hunt.runners;
-    rival.tails = 5;
+    Object.assign(rival, { tails: 2, isTired: true, stamina: 0 });
     expect(passTailTime(hunt, null, 0)).toBeNull();
     me.at = tailTip(rival);
-    expect(passTailTime(hunt, null, 0)).toEqual({ thief: FOX, victim: 1, taken: 1, hadSpare: false, isOut: false });
+    expect(passTailTime(hunt, null, 0)).toEqual({ thief: FOX, victim: 1, isOut: false });
+    expect([me.tails, rival.tails]).toEqual([2, 1]);
     expect(passTailTime(hunt, null, 0)).toBeNull();
-    Object.assign(rival, { truce: 0, isTired: true, stamina: 0 });
-    me.pause = 0;
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ taken: 3, isOut: false });
-    expect([me.tails, rival.tails]).toEqual([5, 1]);
-  });
-
-  it('quien hace trampas saca otra cola, pero solo una vez', () => {
-    const hunt = newDuel([true, false]);
-    const [me, cheat] = hunt.runners;
-    me.at = tailTip(cheat);
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: true, isOut: false });
-    cheat.truce = me.pause = 0;
-    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, hadSpare: false, isOut: true });
+    rival.truce = me.pause = 0;
+    expect(passTailTime(hunt, null, 0)).toMatchObject({ victim: 1, isOut: true });
     expect(rivalsLeft(hunt)).toBe(1);
   });
 
+  it('a por quien juega va como mucho un rival a la vez', () => {
+    const hunt = newTailHunt(7);
+    let most = 0;
+    for (let i = 0; i < 60 * 30; i += 1) {
+      passTailTime(hunt, null, SECOND);
+      hunt.runners.forEach((runner) => (runner.tails = 3));
+      most = Math.max(most, hunt.runners.filter(({ victim }) => victim === FOX).length);
+    }
+    expect(most).toBe(1);
+  });
+
+  it('el barro frena a todo el mundo', () => {
+    const stepFrom = (at: [number, number]) => {
+      const hunt = newDuel(0);
+      hunt.runners[FOX].at = at;
+      passTailTime(hunt, [at[0] + 100, at[1]], SECOND);
+      return hunt.runners[FOX].at[0] - at[0];
+    };
+    const [{ at }] = MUD;
+    expect(isInMud(at)).toBe(true);
+    expect(stepFrom(at)).toBeLessThan(stepFrom([180, 400]) / 2);
+  });
+
   it('los rivales también se roban entre ellos, y quien juega pierde con su última cola', () => {
-    const hunt = newDuel([false, false]);
+    const hunt = newDuel(2);
     const [me, one, two] = hunt.runners;
     Object.assign(one, { at: tailTip(two), isAlert: true });
     expect(passTailTime(hunt, null, 0)).toMatchObject({ thief: 1, victim: 2, isOut: true });
@@ -648,7 +746,7 @@ describe('retos', () => {
   });
 
   it('correr gasta el aliento: sin él se va lento, y parando se recupera', () => {
-    const hunt = newDuel([]);
+    const hunt = newDuel(0);
     const [me] = hunt.runners;
     const run = (seconds: number) => {
       const from = me.at[0];
@@ -694,9 +792,30 @@ describe('retos', () => {
     expect(game.lives).toBe(3);
   });
 
+  it('las preguntas empiezan fáciles y suben con cada persona eliminada', () => {
+    const questions = [1, 2, 3].map((level) => ({ text: `Nivel ${level}`, number: 5, level }));
+    const game = newHotPotato([false, false, false, false, false], questions);
+    expect(game.question.level).toBe(1);
+    game.friends[0].isOut = true;
+    Object.assign(game, { holder: HOLDING, flight: 0 });
+    expect(sayNumber(game, 5)).toBe('right');
+    expect(game.question.level).toBe(2);
+  });
+
+  it('a quien juega siempre le queda tiempo para contestar cuando le llega el globo', () => {
+    for (let round = 0; round < 20; round += 1) {
+      const game = newHotPotato([false, false, false, false, false], [{ text: '¿Colón?', number: 1492 }]);
+      while (game.holder !== HOLDING && !isPotatoWon(game)) passPotatoTime(game, SECOND);
+      if (isPotatoWon(game)) continue;
+      const before = game.lives;
+      for (let i = 0; i < 60 * 23; i += 1) passPotatoTime(game, SECOND);
+      expect(game.lives).toBe(before);
+    }
+  });
+
   it('a quien se queda el globo le acaba reventando', () => {
     const game = newHotPotato([false, false, false], [{ text: '¿Colón?', number: 1492 }]);
-    Object.assign(game, { holder: HOLDING, flight: 0, air: 0 });
+    Object.assign(game, { holder: HOLDING, flight: 0, air: 0, limit: 0.1 });
     let event: ReturnType<typeof passPotatoTime> = null;
     for (let i = 0; i < 60 * 90 && !event; i += 1) event = passPotatoTime(game, SECOND);
     expect(event).toEqual({ type: 'burst', who: HOLDING });
@@ -745,26 +864,25 @@ describe('retos', () => {
     expect(fight.foes[0].isDown).toBe(true);
     expect(fight.hits).toBeLessThan(HITS_TO_WIN);
 
-    Object.assign(fight, { treat: { x: 180, y: 345 }, mine: [], untilThrow: 1 });
-    expect(passCrumbTime(fight, 180, SECOND)).toEqual([{ type: 'treat' }]);
+    Object.assign(fight, { treat: { kind: 'chorizo', x: 180, y: 345 }, mine: [], untilThrow: 1 });
+    expect(passCrumbTime(fight, 180, SECOND)).toEqual([{ type: 'chorizo' }]);
     fight.untilThrow = 0;
     passCrumbTime(fight, 180, SECOND);
     expect(fight.mine).toHaveLength(3);
   });
 
-  it('un ascua sin apagar agujerea la mantita, y un petardo apagado en el aire no suelta ninguna', () => {
-    const watch = newEmberWatch();
-    const play = (react: () => void) => {
-      for (let i = 0; i < 60 * 90 && !isSafe(watch); i += 1) {
-        passEmberTime(watch, SECOND);
-        react();
-      }
-    };
-    while (!watch.holes.length) passEmberTime(watch, SECOND);
-    const burnt = watch.holes.length;
-    watch.embers = [];
-    play(() => void catchCracker(watch));
-    expect(watch.holes).toHaveLength(burnt);
+  it('la morcilla quita un golpe', () => {
+    const fight = newCrumbFight(1);
+    Object.assign(fight, { untilTheirs: 99, splats: 2, treat: { kind: 'morcilla', x: 180, y: 345 } });
+    passCrumbTime(fight, 180, SECOND);
+    expect(fight.splats).toBe(1);
+  });
+
+  it('un ascua sin apagar agujerea la mantita; apagándolas todas se salva', () => {
+    const careless = newEmberWatch();
+    while (!isSafe(careless)) passEmberTime(careless, SECOND);
+    expect(careless.thrown).toBe(CRACKERS);
+    expect(careless.holes.length).toBeGreaterThan(MOST_HOLES);
 
     const careful = newEmberWatch();
     while (!isSafe(careful)) {
@@ -773,9 +891,385 @@ describe('retos', () => {
     }
     expect(careful.holes).toEqual([]);
   });
+
+  it('los petardos llegan varios a la vez, y siempre explota alguno aunque se apaguen los demás', () => {
+    const watch = newEmberWatch();
+    let booms = 0;
+    let most = 0;
+    while (!isSafe(watch)) {
+      booms += passEmberTime(watch, SECOND).filter((event) => event === 'boom').length;
+      most = Math.max(most, watch.crackers.length);
+      watch.crackers.forEach(({ id, isBig }) => expect(catchCracker(watch, id)).toBe(isBig ? 'big' : 'caught'));
+    }
+    expect(most).toBe(4);
+    expect(booms).toBe(5);
+  });
+
+  it('si se quema la mantita hay que animar a quien llora antes de repetir', () => {
+    const member = { name: 'Alguien', look: {} };
+    const onDone = vi.fn();
+    const step = { cheers: [{ who: 'ana', text: '¡Ánimo!' }, { who: 'me', text: '¡Venga!' }], child: 'ana', calm: 'Ya está', lost: 'Quemada' };
+    render(<Comfort step={step as StepOf<'embers'>} cast={{ ana: member }} me={null} onDone={onDone} />);
+    expect(screen.queryByRole('button', { name: 'Otra vez' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '¡Animar!' }));
+    expect(screen.getByRole('status').textContent).toBe('¡Ánimo!');
+    fireEvent.click(screen.getByRole('button', { name: '¡Animar!' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Otra vez' }));
+    expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe('juegos de noche', () => {
+  const SECOND = 1 / 60;
+
+  it('una sombra se descubre dejándole la luz encima, y el monstruo se va si se le alumbra', () => {
+    const hunt = newTorchHunt(3);
+    hunt.shades.forEach((shade) => (shade.at = [60, 380]));
+    for (let i = 0; i < 120; i++) passTorchTime(hunt, [60, 380], SECOND);
+    expect(isAllFound(hunt)).toBe(true);
+    hunt.monster = [180, 250];
+    expect(passTorchTime(hunt, [180, 250], SECOND)).toEqual({ type: 'repelled' });
+    expect(hunt.monster[1]).toBeLessThan(250);
+  });
+
+  it('si llega el monstruo hay susto y se vuelve a dudar de una sombra', () => {
+    const hunt = newTorchHunt(2);
+    hunt.shades.forEach((shade) => (shade.seen = 1));
+    hunt.monster = [180, FIELD.height - 40];
+    expect(passTorchTime(hunt, null, SECOND)).toEqual({ type: 'scare' });
+    expect(isAllFound(hunt)).toBe(false);
+  });
+
+  it('las notas se aciertan en su momento; tocar por tocar deja muda esa cuerda', () => {
+    const song = newSong(6);
+    expect(song.notes.map(({ word }) => word).slice(0, 7)).toEqual([0, 1, 2, 3, 4, 5, 0]);
+    song.clock = song.notes[0].at - 1;
+    expect(pluck(song, song.notes[0].string)).toBeNull();
+    song.clock = song.notes[0].at - 0.7;
+    expect(pluck(song, song.notes[0].string)).toBeNull();
+    song.clock = 0;
+    song.muted.fill(0);
+    const early = newSong(6);
+    early.clock = early.notes[0].at - 0.7;
+    expect(pluck(early, early.notes[0].string)).toBe(early.notes[0]);
+    while (!isOver(song)) {
+      passSongTime(song, SECOND);
+      song.notes.filter((note) => !note.result && note.at <= song.clock).forEach(({ string }) => expect(pluck(song, string)).not.toBeNull());
+    }
+    expect(song.misses).toBe(0);
+  });
+
+  it('el muro se sube por la piedra firme; soltarse o cansarse rompe el pantalón', () => {
+    const climb = newClimb();
+    expect(grab(climb, (climb.firm + 1) % 3)).toBe('loose');
+    expect(climb).toMatchObject({ height: 0, rips: 1 });
+    for (let row = 1; row <= HEIGHT; row++) {
+      expect(grab(climb, climb.firm)).toBe('up');
+      expect(climb.height).toBe(row);
+    }
+
+    const tired = newClimb();
+    grab(tired, tired.firm);
+    while (passClimbTime(tired, SECOND) !== 'slip');
+    expect(tired).toMatchObject({ height: 0, rips: 1, grip: 1 });
+  });
+
+  it('en el muro, quien ya iba a por la piedra que acaba de cambiar llega a tiempo', () => {
+    const climb = newClimb();
+    while (climb.height < 5) grab(climb, climb.firm);
+    const { firm } = climb;
+    while (passClimbTime(climb, SECOND) !== 'turn');
+    expect(climb.firm).not.toBe(firm);
+    expect(grab(climb, firm)).toBe('up');
+  });
+
+  it('siempre hay hueco para llegar a la casa sin un bote, y seguir recto despierta a quien duerme', () => {
+    for (let i = 0; i < 20; i++) {
+      const drive = newDrive();
+      while (!isHome(drive)) {
+        const next = drive.hazards.filter((hazard) => heightOf(drive, hazard) < CAR_Y + 45 && heightOf(drive, hazard) > CAR_Y - 190);
+        const reach = (x: number) => Math.min(...next.map((hazard) => Math.abs(hazard.x + hazard.drift * 24 - x)), 99) - Math.abs(x - drive.x) / 20;
+        const goal = [80, 100, 140, 180, 220, 260, 280].reduce((best, x) => (reach(x) > reach(best) ? x : best));
+        passDriveTime(drive, goal, SECOND);
+      }
+      expect(drive.jolts).toBeLessThan(MOST_JOLTS);
+    }
+    let asleep = 0;
+    for (let i = 0; i < 20; i++) {
+      const drive = newDrive();
+      while (!isHome(drive)) passDriveTime(drive, null, SECOND);
+      if (drive.jolts < MOST_JOLTS) asleep++;
+    }
+    expect(asleep).toBeLessThan(5);
+  });
+
+  it('en la cueva se sale agachándose donde baja el techo; a gatas todo el rato, te alcanzan', () => {
+    const play = (isHolding: (run: ReturnType<typeof newCaveRun>) => boolean) => {
+      const run = newCaveRun();
+      while (!isOut(run) && !isCaught(run)) passCaveTime(run, isHolding(run), SECOND);
+      return run;
+    };
+    const good = play((run) => isUnderLow({ ...run, x: run.x + 20 }) || isUnderLow(run));
+    expect(isOut(good)).toBe(true);
+    expect(good.bumps).toBe(0);
+    expect(isCaught(play(() => true))).toBe(true);
+    expect(play(() => false).bumps).toBeGreaterThan(2);
+  });
+
+  it('la bengala aleja al monstruo pero se gasta, y el perro ladra si no se le calma', () => {
+    const hide = newHideout();
+    let isLit = false;
+    while (!isDawn(hide)) {
+      isLit = hide.gap < 0.35 || (isLit && hide.gap < 0.9);
+      if (hide.nerves > 0.6) stroke(hide);
+      expect(passHideoutTime(hide, isLit, SECOND)).not.toBe('bark');
+    }
+    expect(hide.scares).toBe(0);
+    expect(hide.fuel).toBeLessThan(0.7);
+
+    const careless = newHideout();
+    const events = new Set<string | null>();
+    while (careless.scares < MOST_BOOS) events.add(passHideoutTime(careless, false, SECOND));
+    expect(events).toContain('bark');
+  });
+
+  it('los nudos empiezan cruzados, siempre tienen solución y el monstruo vuelve a enredar', () => {
+    expect(isCrossing([[0, 0], [10, 10], [0, 10], [10, 0]], [0, 1], [2, 3])).toBe(true);
+    expect(isCrossing([[0, 0], [10, 10], [0, 10]], [0, 1], [1, 2])).toBe(false);
+    for (const round of [0, 1, 2]) {
+      const tangle = newTangle(round);
+      expect(crossed(tangle)).toContain(true);
+      expect(isUntangled(tangle)).toBe(false);
+    }
+    const tangle = newTangle(1);
+    const before = tangle.knots.map(String);
+    let hasMeddled = false;
+    while (!hasMeddled) hasMeddled = passTangleTime(tangle, 0, SECOND);
+    const after = tangle.knots.map(String);
+    expect(after[0]).toBe(before[0]);
+    expect(after).not.toEqual(before);
+    expect([...after].sort()).toEqual([...before].sort());
+  });
+
+  it('la palabra vale con o sin acentos y mayúsculas, y se puede seguir sin saberla', () => {
+    const onDone = vi.fn();
+    const step = { title: 'Puerta', text: '¿Palabra?', word: 'árbol', clue: 'da sombra', wrong: ['No es esa'], right: 'Pasa', skip: 'No la sé' };
+    render(<Password step={step as StepOf<'password'>} asker={{ name: 'Alguien', look: {} }} onDone={onDone} />);
+    const say = (word: string) => {
+      fireEvent.change(screen.getByLabelText('La palabra'), { target: { value: word } });
+      fireEvent.click(screen.getByRole('button', { name: 'Decir la palabra' }));
+    };
+    expect(isVisible('Pista: da sombra')).toBe(true);
+    say('mesa');
+    expect(isVisible('No es esa')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir intentándolo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir sin decirla' }));
+    expect(onDone).toHaveBeenLastCalledWith(false);
+    say(' ARBOL ');
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir' }));
+    expect(onDone).toHaveBeenLastCalledWith(true);
+  });
+
+  it('en los cambios nadie da nada hasta que se le lleva lo que pide', async () => {
+    const swap: ChapterContent = {
+      ...CONTENT,
+      steps: [
+        { type: 'visit', goal: 'Cambia', bag: ['whistle'], stops: [
+          { id: 'b', at: [280, 280], who: 'ana', label: 'Quiere manta', needs: 'blanket', gives: 'keyStem', early: [{ text: 'Tengo frío' }], lines: [{ text: 'Gracias por la manta' }] },
+          { id: 'a', at: [280, 20], who: 'bicho', label: 'Quiere silbato', needs: 'whistle', gives: 'blanket', lines: [{ text: 'Toma la manta' }] },
+        ] },
+        { type: 'end', title: 'Fin de prueba', text: 'Ya está', crowd: ['ana'] },
+      ],
+    };
+    server.chapters = [{ chapter: 1, title: 'Cambios', opens_at: '2026-01-01T00:00:00Z', content: swap }];
+    await openStory();
+    await click('Empezar');
+    await walkTo('Quiere manta', 'Tengo frío');
+    await click('Seguir');
+    expect(saved()).toBeUndefined();
+    await walkTo('Quiere silbato', 'Toma la manta');
+    await click('Seguir');
+    await walkTo('Quiere manta', 'Gracias por la manta');
+    await click('Seguir');
+    expect(isVisible('Fin de prueba')).toBe(true);
+  });
+});
+
+describe('reparto', () => {
+  it('no cambia el personaje de quien juega, ni los monstruos, ni los que están libres', () => {
+    const role = { name: '', nickname: 'Alguien', avatar: 'mage', portrait: null, is_me: false };
+    const cast = castPeople(CONTENT.cast, [{ ...role, role: 'ana' }, { ...role, role: 'bicho' }]);
+    expect(cast.ana.person).toEqual({ role: 'ana', nickname: 'Alguien', avatar: 'mage', portrait: null });
+    expect(cast.bicho.person).toBeUndefined();
+    expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', is_me: true }]).ana.person).toBeUndefined();
+    expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', nickname: null, avatar: null }]).ana.person).toBeUndefined();
+    expect(notCast([{ role: 'ana' }, { role: 'luis' }, { role: null }], [cast.ana])).toEqual([{ role: 'luis' }, { role: null }]);
+    const face = { ...role, role: 'ana', portrait: 'cara' };
+    expect(faceOf([{ ...role, role: 'luis' }, face], 'ana')).toBe('cara');
+    expect(faceOf([{ ...role, role: 'luis' }, face], 'luis')).toBeNull();
+    expect(faceOf([face], undefined)).toBeNull();
+  });
+});
+
+describe('juegos del último capítulo', () => {
+  const SECOND = 1 / 60;
+
+  it('en el voleibol se gana llegando a la pelota y se pierde sin moverse', () => {
+    const play = (follow: boolean) => {
+      const game = newVolley();
+      while (!isVolleyOver(game)) passVolleyTime(game, follow && game.ball.isMine ? game.ball.to : null, SECOND);
+      return game;
+    };
+    expect(play(true).mine).toBe(POINTS);
+    expect(play(false).theirs).toBe(POINTS);
+  });
+
+  it('la carne se sirve tras hacerse por los dos lados, y sin tocarla se quema', () => {
+    const grill = newGrill();
+    passGrillTime(grill, 0.3);
+    const slot = grill.slots.findIndex(Boolean);
+    expect(touchPiece(grill, slot)).toBe('raw');
+    grill.slots[slot]!.heat = 0.6;
+    expect(touchPiece(grill, slot)).toBe('turned');
+    grill.slots[slot]!.heat = 0.9;
+    expect(stageOf(grill.slots[slot]!)).toBe('smoking');
+    expect(touchPiece(grill, slot)).toBe('served');
+
+    const forgotten = newGrill();
+    for (let i = 0; i < 60 * 30; i++) passGrillTime(forgotten, SECOND);
+    expect(forgotten.burnt).toBeGreaterThan(5);
+
+    const good = newGrill();
+    while (good.served < TO_SERVE) {
+      passGrillTime(good, SECOND);
+      good.slots.forEach((piece, i) => piece && stageOf(piece) === 'done' && touchPiece(good, i));
+    }
+    expect(good.burnt).toBe(0);
+  });
+
+  it('cada tres fallos cambian dos cartas de sitio, y nunca se pierde ninguna', () => {
+    let pairs = newPairs(8);
+    const other = () => pairs.cards.find(({ picture }) => picture !== pairs.cards[0].picture)!.id;
+    for (let i = 0; i < 3; i++) {
+      const before = pairs.cards.map(({ id }) => id);
+      [pairs] = turnUp(pairs, before[0]);
+      expect(turnUp(pairs, before[0])[1]).toBeNull();
+      const [next, result] = turnUp(pairs, other());
+      expect(result).toBe('miss');
+      pairs = cover(next);
+      const after = pairs.cards.map(({ id }) => id);
+      expect(after.filter((id, place) => id !== before[place])).toHaveLength(i === 2 ? 2 : 0);
+      expect([...after].sort()).toEqual([...before].sort());
+    }
+    for (let picture = 0; picture < 8; picture++) {
+      const [a, b] = pairs.cards.filter((card) => card.picture === picture);
+      [pairs] = turnUp(pairs, a.id);
+      [pairs] = turnUp(pairs, b.id);
+    }
+    expect(isAllPaired(pairs)).toBe(true);
+  });
+
+  it('en la última pelea se gana cogiendo piedras, y con más piedras hacen falta menos golpes', () => {
+    expect(newShowdown(5, 13).hitsPerRound).toBeLessThan(newShowdown(5, 0).hitsPerRound);
+    const fight = newShowdown(5, 13);
+    let rounds = 0;
+    while (!isBeaten(fight)) {
+      // Solo caen piedras: se va a por la más cercana
+      fight.drops.forEach((drop) => (drop.isFog = false));
+      const next = fight.drops.reduce<(typeof fight.drops)[0] | null>((low, drop) => (!low || drop.fallen > low.fallen ? drop : low), null);
+      const events = passShowdownTime(fight, next && spotOf(next)[0], SECOND, { helpers: 3 });
+      rounds += events.filter(({ type }) => type === 'round').length;
+    }
+    expect(rounds).toBe(5);
+    expect(fight.hurts).toBeLessThan(FEW_HURTS);
+  });
+
+  it('se ganan los títulos de lo que ha salido bien, y siempre hay al menos uno', () => {
+    const titles = (['balloon', 'volley', 'charm', 'always'] as const).map((from) => ({ id: from, from, name: from, text: '' }));
+    const step = { titles } as unknown as StepOf<'awards'>;
+    const earned = (...args: [Parameters<typeof earnedTitles>[1], boolean]) => earnedTitles(step, ...args).map(({ id }) => id);
+    expect(earned({}, false)).toEqual(['always']);
+    expect(earned({ balloon: { color: '#fff', pattern: 'plain', patches: 1 }, merits: ['volley'] }, true)).toEqual(['volley', 'charm', 'always']);
+    expect(earned({ balloon: { color: '#fff', pattern: 'plain' } }, false)).toEqual(['balloon', 'always']);
+  });
+});
+
+describe('poderes de los disfraces', () => {
+  it('el bandolero empieza con dos colas y el monstruo da miedo de lejos', () => {
+    expect(newTailHunt(3, { tails: 2 }).runners.map(({ tails }) => tails)).toEqual([2, 1, 1, 1]);
+    const chasers = (isScary: boolean) => {
+      const hunt = newTailHunt(1, { isScary });
+      const [me, rival] = hunt.runners;
+      Object.assign(me, { at: [180, 200], truce: 0, heading: 0 });
+      Object.assign(rival, { at: [180, 260], truce: 0, isAlert: true, untilMood: 99, heading: 0 });
+      passTailTime(hunt, null, 1 / 60);
+      return rival.victim;
+    };
+    expect(chasers(false)).toBe(FOX);
+    expect(chasers(true)).toBeNull();
+  });
+
+  it('el mago sabe entre qué números está la respuesta y el juglar tiene una vida más', () => {
+    const game = newHotPotato([false, false, false, false], [{ text: '¿Colón?', number: 1492 }], { lives: 4, hasHints: true });
+    expect(game.lives).toBe(4);
+    while (game.holder !== HOLDING && !isPotatoWon(game)) passPotatoTime(game, 1 / 60);
+    if (isPotatoWon(game)) return;
+    expect(game.low).toBeLessThan(1492);
+    expect(game.high).toBeGreaterThan(1492);
+    expect(game.high! - game.low!).toBeLessThan(260);
+  });
+
+  it('el asesino empieza tirando de tres en tres', () => {
+    const fight = newCrumbFight(1, 10);
+    fight.untilThrow = 0;
+    passCrumbTime(fight, 180, 1 / 60);
+    expect(fight.mine).toHaveLength(3);
+  });
+});
+
+describe('compañía en el mapa', () => {
+  const from = { id: 'b', name: 'Ana', avatar: 'mage' };
+
+  it('solo deja pasar mensajes con la forma esperada', () => {
+    expect(readMessage({ type: 'here', from, at: [1, 2] })).toMatchObject({ type: 'here', from, at: [1, 2] });
+    expect(readMessage({ type: 'here', from: { ...from, name: 'x'.repeat(500), avatar: 'otro' }, at: [1, 2] })).toMatchObject({
+      from: { name: 'x'.repeat(20), avatar: 'merchant' },
+    });
+    for (const bad of [null, {}, { type: 'here', from }, { type: 'here', from, at: ['1', 2] }, { type: 'hello', from: {}, to: 'a' }]) {
+      expect(readMessage(bad)).toBeNull();
+    }
+  });
+
+  it('con mucha gente avisa menos, sin pasar de los mensajes que admite el plan', () => {
+    for (const people of [2, 10, 17, 40, 200]) {
+      expect(pauseFor(people)).toBeGreaterThanOrEqual(3);
+      expect(people ** 2 / pauseFor(people)).toBeLessThanOrEqual(100);
+    }
+  });
 });
 
 describe('calles', () => {
+  it('un globo pinchado se arregla llevando la tirita al agujero y soplando, sin perder el dibujo', () => {
+    const onDone = vi.fn();
+    render(<BalloonPop balloon={{ color: '#fff', pattern: 'dots', drawing: 'x' }} onDone={onDone} />);
+    const drag = (clientX: number, clientY: number) => {
+      const art = screen.getByRole('img');
+      art.setPointerCapture = () => {};
+      fireEvent.pointerDown(art, { clientX: 90, clientY: 204 });
+      fireEvent.pointerUp(art, { clientX, clientY });
+    };
+    drag(20, 20);
+    expect(screen.queryByRole('button')).toBeNull();
+    // El agujero de la primera tirita
+    drag(90 - 44 + 58 * 1.1, 100 - 76 + 66 * 1.1);
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByRole('button', { name: '¡Sopla!' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir' }));
+    expect(onDone).toHaveBeenCalledWith({ color: '#fff', pattern: 'dots', drawing: 'x', patches: 1 });
+  });
+
   it('va por el camino más corto y solo por las calles', () => {
     const streets = buildStreets(TOWN.roads);
     const path = findPath(streets, nearestNode(streets, [20, 20]), nearestNode(streets, [280, 280]));

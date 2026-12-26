@@ -28,13 +28,15 @@ export interface Crumb {
   vy: number;
 }
 
+export type Treat = 'chorizo' | 'morcilla';
+
 export interface CrumbFight {
   x: number;
   foes: Foe[];
   mine: Crumb[];
   theirs: Crumb[];
-  /** Trozo de chorizo que cae: quien lo coge tira de tres en tres. */
-  treat: { x: number; y: number } | null;
+  /** Comida buena que cae: con el chorizo se tira de tres en tres, y la morcilla quita un golpe. */
+  treat: { x: number; y: number; kind: Treat } | null;
   untilTreat: number;
   boost: number;
   untilThrow: number;
@@ -43,14 +45,14 @@ export interface CrumbFight {
   splats: number;
 }
 
-export type CrumbEvent = { type: 'hit'; foe: number } | { type: 'splat' | 'treat' | 'thrown' };
+export type CrumbEvent = { type: 'hit'; foe: number } | { type: 'splat' | 'thrown' | Treat };
 
-export const newCrumbFight = (foes: number): CrumbFight => ({
+export const newCrumbFight = (foes: number, boost = 0): CrumbFight => ({
   x: TABLE.width / 2,
   foes: Array.from({ length: foes }, (_, i) => ({
     x: ((i + 0.5) / foes) * TABLE.width, speed: (i % 2 ? -1 : 1) * between(38, 62), isDown: false, untilMove: between(1.2, 2.6),
   })),
-  mine: [], theirs: [], treat: null, untilTreat: 6, boost: 0, untilThrow: 0.3, untilTheirs: 1.2, hits: 0, splats: 0,
+  mine: [], theirs: [], treat: null, untilTreat: 3, boost, untilThrow: 0.3, untilTheirs: 1.2, hits: 0, splats: 0,
 });
 
 /** Pasa el tiempo. Quien juega va hacia `goal` y tira sin parar; la partida acaba al llegar a los topes. */
@@ -93,17 +95,22 @@ export function passCrumbTime(fight: CrumbFight, goal: number | null, seconds: n
     fight.theirs.push({ x: foe.x, y: FOES_Y + 20, vx: (fight.x + between(-45, 45) - foe.x) / flight, vy: THEIR_CRUMB });
   }
   fight.untilTreat -= seconds;
-  if (!fight.treat && fight.untilTreat <= 0) fight.treat = { x: between(EDGE, width - EDGE), y: 120 };
+  if (!fight.treat && fight.untilTreat <= 0) {
+    // La morcilla solo sirve si ya le han dado
+    const kind = fight.splats > 0 && Math.random() < 0.5 ? 'morcilla' : 'chorizo';
+    fight.treat = { x: between(EDGE + 20, width - EDGE - 20), y: 120, kind };
+  }
   if (fight.treat) {
-    fight.treat.y += 95 * seconds;
-    const isTaken = fight.treat.y > MY_Y - 30 && Math.abs(fight.treat.x - fight.x) < 36;
+    fight.treat.y += 80 * seconds;
+    const isTaken = fight.treat.y > MY_Y - 30 && Math.abs(fight.treat.x - fight.x) < 42;
     if (isTaken) {
-      fight.boost = BOOST_SECONDS;
-      events.push({ type: 'treat' });
+      if (fight.treat.kind === 'chorizo') fight.boost = BOOST_SECONDS;
+      else fight.splats = Math.max(0, fight.splats - 1);
+      events.push({ type: fight.treat.kind });
     }
     if (isTaken || fight.treat.y > height) {
       fight.treat = null;
-      fight.untilTreat = between(8, 11);
+      fight.untilTreat = between(5, 7);
     }
   }
 

@@ -4,13 +4,16 @@ import type { Question } from './chapter';
 /** Pasarse un globo que no para de inflarse: quien lo tiene acierta un número para soltarlo. Los tiempos, en segundos. */
 export const ME = -1;
 export const FLIGHT = 0.45;
+/** Lo que se queda quieto antes de volar, para leer lo que acaba de pasar. */
+const CHEER = 1;
+const BREAK = 1.5;
 export const LIVES = 3;
 export const MOST_DIGITS = 4;
-/** Lo que se infla por segundo. En manos de quien juega va más despacio, porque hay que leer y escribir. */
+/** Lo que se infla por segundo en manos del corro. */
 const GROWTH = 0.042;
-const MY_GROWTH = 0.013;
-/** Lo que se acelera con cada persona eliminada. */
-const FASTER = 0.12;
+/** Lo mismo en las de quien juega, que tiene que leer y escribir, y los segundos que tiene como poco: según los eliminados. */
+const MY_GROWTH = [0.006, 0.009, 0.013];
+const MY_SECONDS = [45, 32, 24];
 /** Probabilidad de que el corro se lo dé a quien juega. */
 const TO_ME = 0.4;
 const READING = 1.6;
@@ -31,7 +34,11 @@ export interface HotPotato {
   air: number;
   limit: number;
   lives: number;
+  /** Quien juega empieza cada pregunta sabiendo entre qué números está. */
+  hasHints: boolean;
   question: Question;
+  /** La anterior: se sigue viendo hasta que el globo llega. */
+  previous: Question;
   /** Preguntas que aún no han salido. */
   deck: Question[];
   questions: Question[];
@@ -49,9 +56,17 @@ export interface HotPotato {
 const alive = ({ friends }: HotPotato) => friends.flatMap(({ isOut }, i) => (isOut ? [] : [i]));
 export const isPotatoWon = (game: HotPotato) => alive(game).length <= 2;
 
+const countOut = ({ friends }: HotPotato) => friends.filter(({ isOut }) => isOut).length;
+
+/** Cada eliminado sube un nivel las preguntas. */
 function ask(game: HotPotato) {
-  if (game.deck.length === 0) game.deck = [...game.questions];
-  game.question = game.deck.splice(Math.floor(Math.random() * game.deck.length), 1)[0];
+  const level = 1 + countOut(game);
+  const ofLevel = (questions: Question[]) => questions.filter((question) => (question.level ?? level) === level);
+  if (ofLevel(game.deck).length === 0) game.deck = [...game.questions];
+  const options = ofLevel(game.deck);
+  game.previous = game.question;
+  game.question = oneOf(options.length > 0 ? options : game.deck);
+  game.deck = game.deck.filter((question) => question !== game.question);
   Object.assign(game, { guess: null, answer: null, low: null, high: null });
 }
 
@@ -62,7 +77,17 @@ function give(game: HotPotato, to: number) {
   game.flight = FLIGHT;
   game.untilGuess = READING;
   game.misses = isCheat ? oneOf([0, 1]) : oneOf([1, 2, 3]);
+  if (to === ME) {
+    const out = countOut(game);
+    game.limit = Math.max(game.limit, game.air + MY_SECONDS[out] * MY_GROWTH[out]);
+  }
   ask(game);
+  if (to === ME && game.hasHints) {
+    const { number } = game.question;
+    const margin = Math.max(3, Math.round(number * 0.08));
+    game.low = Math.max(0, number - Math.ceil(between(0, margin)));
+    game.high = number + Math.ceil(between(0, margin));
+  }
 }
 
 function newBalloon(game: HotPotato) {
@@ -70,15 +95,17 @@ function newBalloon(game: HotPotato) {
   game.limit = between(0.8, 1);
   game.holder = oneOf(alive(game));
   give(game, game.holder);
+  game.flight += BREAK;
 }
 
-export function newHotPotato(cheats: boolean[], questions: Question[]): HotPotato {
+export function newHotPotato(cheats: boolean[], questions: Question[], { lives = LIVES, hasHints = false } = {}): HotPotato {
   const game: HotPotato = {
     friends: cheats.map((isCheat) => ({ isOut: false, isCheat })),
-    holder: ME, from: ME, flight: 0, air: 0, limit: 1, lives: LIVES,
-    question: questions[0], deck: [], questions, guess: null, answer: null, low: null, high: null, untilGuess: 0, misses: 0,
+    holder: ME, from: ME, flight: 0, air: 0, limit: 1, lives, hasHints,
+    question: questions[0], previous: questions[0], deck: [], questions, guess: null, answer: null, low: null, high: null, untilGuess: 0, misses: 0,
   };
   newBalloon(game);
+  game.previous = game.question;
   return game;
 }
 
@@ -104,7 +131,10 @@ function wrongGuess({ question: { number }, low, high, misses }: HotPotato): num
 export function sayNumber(game: HotPotato, guess: number): Answer | null {
   if (game.holder !== ME || game.flight > 0) return null;
   const answer = hear(game, guess);
-  if (answer === 'right') give(game, oneOf(alive(game)));
+  if (answer === 'right') {
+    give(game, oneOf(alive(game)));
+    game.flight += CHEER;
+  }
   return answer;
 }
 
@@ -117,8 +147,7 @@ export function passPotatoTime(game: HotPotato, seconds: number): PotatoEvent | 
     return null;
   }
   const { holder } = game;
-  const out = game.friends.filter(({ isOut }) => isOut).length;
-  game.air += (holder === ME ? MY_GROWTH : GROWTH) * (1 + out * FASTER) * seconds;
+  game.air += (holder === ME ? MY_GROWTH[countOut(game)] : GROWTH) * seconds;
   if (game.air >= game.limit) {
     if (holder === ME) game.lives -= 1;
     else game.friends[holder].isOut = true;

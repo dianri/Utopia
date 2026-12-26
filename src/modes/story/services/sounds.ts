@@ -76,6 +76,43 @@ export const sounds = {
     playNoise({ from: 2400, to: 250, seconds: 0.45, volume: 0.6 });
   },
   fizz: () => playNoise({ from: 5200, to: 2200, seconds: 0.25, volume: 0.25 }),
+  /** Un susto. */
+  boo() {
+    playSweep({ from: 190, to: 90, seconds: 0.5, type: 'sawtooth', volume: 0.16 });
+    playSweep({ from: 870, to: 1240, seconds: 0.28, type: 'square', volume: 0.06, delay: 0.04 });
+  },
+  /** Una cuerda de guitarra, a tantos semitonos de la más grave. */
+  guitar(pitch: number) {
+    const from = 262 * 2 ** (pitch / 12);
+    playSweep({ from, seconds: 0.55, type: 'triangle', volume: 0.24 });
+    playSweep({ from: from * 2, seconds: 0.3, type: 'triangle', volume: 0.08 });
+    playNoise({ from: 3000, to: 900, seconds: 0.03, volume: 0.08 });
+  },
+  badString: () => playSweep({ from: 148, to: 136, seconds: 0.2, type: 'sawtooth', volume: 0.09 }),
+  gag() {
+    for (const delay of [0, 0.28]) {
+      playSweep({ from: 210, to: 95, seconds: 0.24, type: 'sawtooth', volume: 0.14, delay });
+      playNoise({ from: 700, to: 300, seconds: 0.2, volume: 0.25, delay });
+    }
+  },
+  bark() {
+    for (const delay of [0, 0.2]) {
+      playSweep({ from: 520, to: 210, seconds: 0.13, type: 'sawtooth', volume: 0.16, delay });
+      playNoise({ from: 1500, to: 600, seconds: 0.08, volume: 0.25, delay });
+    }
+  },
+  whistle() {
+    for (const delay of [0, 0.16]) playSweep({ from: 2350, to: 2450, seconds: delay ? 0.3 : 0.1, volume: 0.09, delay });
+  },
+  sizzle: () => playNoise({ from: between(4200, 5600), to: 3000, seconds: 0.35, volume: 0.07 }),
+  card: () => playNoise({ from: 2600, to: 3800, seconds: 0.06, volume: 0.2 }),
+  /** Un acorde suave y distinto para cada línea. */
+  chord(count: number) {
+    [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]][count % 4].forEach((from, i) =>
+      playSweep({ from: from * 2, seconds: 1.4, type: 'triangle', volume: 0.09, delay: i * 0.14 })
+    );
+  },
+  rip: () => playNoise({ from: 900, to: 4200, seconds: 0.26, volume: 0.4 }),
   gulp() {
     for (const delay of [0, 0.17, 0.34]) playSweep({ from: 300, to: 520, seconds: 0.09, volume: 0.22, delay });
   },

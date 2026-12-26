@@ -188,6 +188,45 @@
   width: 56px;
   flex: none;
 }
+.story-face-ways {
+  display: grid;
+  gap: 8px;
+}
+.story-face .story-scene {
+  max-height: 38dvh;
+}
+.story-casting-title {
+  /* Deja sitio al botón de compartir */
+  padding-right: 60px;
+}
+.story-role {
+  width: 100%;
+  border: 3px solid transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.story-role.is-picked {
+  border-color: var(--ink);
+  background: #ffe28a;
+}
+.story-role strong {
+  display: block;
+}
+.story-role-free {
+  flex: none;
+  width: 56px;
+  font-size: 32px;
+  font-weight: 800;
+  text-align: center;
+  opacity: 0.4;
+}
+.story-role-status {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff6e0;
+}
 .story-stage {
   position: fixed;
   inset: 0;
@@ -340,6 +379,47 @@
   height: auto;
   overflow: visible;
 }
+.story-actor > .story-cactus {
+  width: 48px;
+}
+.story-actor:has(> .story-feast) {
+  left: -88px;
+  width: 176px;
+}
+.story-pin.is-untouchable > .story-actor {
+  pointer-events: none;
+}
+.story-pop {
+  width: min(78vw, 44dvh);
+  overflow: visible;
+  touch-action: none;
+}
+.story-bang {
+  transform-origin: 0 -7px;
+  animation: story-bang 0.9s ease-out forwards;
+}
+@keyframes story-bang {
+  from {
+    transform: scale(0.3);
+  }
+  30%,
+  60% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+}
+.story-plaster {
+  animation: story-nudge 0.6s ease-in-out infinite alternate;
+}
+@keyframes story-nudge {
+  to {
+    translate: 0 -7px;
+  }
+}
 .story-actor.is-me {
   pointer-events: none;
 }
@@ -364,6 +444,7 @@
   line-height: 1.15;
   white-space: nowrap;
 }
+.story-flag > .story-clue,
 .story-flag > .story-part-icon {
   display: block;
   width: 46px;
@@ -601,6 +682,88 @@
 .story .story-arrow[hidden] {
   display: none;
 }
+/* Lo que ve el detective: va derecho aunque la flecha gire */
+.story-arrow > span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.story-arrow > span > small {
+  display: block;
+}
+.story-companion > small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.story-actor > b {
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  right: 40%;
+  padding: 2px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 14px 14px 0;
+  background: #fff;
+  font-size: 16px;
+  white-space: nowrap;
+  animation: story-pop 0.3s ease-out;
+}
+.story-greeting {
+  position: absolute;
+  z-index: 2600;
+  left: 10px;
+  right: 10px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  max-width: 420px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 rgb(43 27 47 / 0.35);
+  animation: story-rise 0.22s ease-out;
+}
+.story-greeting > svg {
+  flex: none;
+  width: 48px;
+  border-radius: 12px;
+  background: #8fd0e6;
+}
+.story-greeting > p {
+  flex: 1;
+  line-height: 1.25;
+}
+.story .story-greeting > .story-button {
+  width: auto;
+  min-height: 48px;
+  padding: 0 16px;
+}
+.story .story-power {
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: #ffe28a;
+  font-weight: 700;
+  line-height: 1.3;
+}
 .story-hint {
   position: absolute;
   z-index: 2000;
@@ -660,6 +823,17 @@
 .story-speaker > svg {
   width: 100%;
   height: 100%;
+}
+.story-clues {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--soft);
+  padding: 8px;
+}
+.story-clues > .story-clue {
+  flex: 1 0 40%;
+  height: auto;
+  min-height: 0;
 }
 .story-words p {
   line-height: 1.35;
@@ -1398,6 +1572,10 @@
 .story-runner > span > svg:nth-child(3) {
   transform: rotate(-32deg);
 }
+.story-meadow .story-runner.is-muddy > svg {
+  clip-path: inset(-60% -60% 22% -60%);
+  transform: translateY(2cqw);
+}
 .story-runner.is-safe > svg {
   opacity: 0.55;
 }
@@ -1528,9 +1706,44 @@
   font-size: max(12px, 3.6cqw);
   font-weight: 700;
 }
+.story-ring {
+  overflow: visible;
+  z-index: 1;
+}
 .story-referee {
-  min-height: 2.6em;
-  line-height: 1.3;
+  min-height: 1.35em;
+  font-size: 19px;
+  line-height: 1.35;
+}
+/* En mitad del corro, que es el único hueco grande que se está mirando */
+.story-call {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  color: #2f7d4f;
+  font-size: 14cqw;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  -webkit-text-stroke: 2.4cqw var(--paper);
+  paint-order: stroke fill;
+  pointer-events: none;
+  animation: story-shouted 0.25s ease-out;
+}
+.story-call.is-more {
+  color: #b3341c;
+}
+.story-call.is-less {
+  color: #2563a8;
+}
+@keyframes story-shouted {
+  from {
+    transform: scale(1.6);
+  }
 }
 .story-pad {
   display: grid;
@@ -1580,6 +1793,48 @@
   transition: none;
 }
 
+.story-hands {
+  position: absolute;
+  z-index: 1;
+  left: -11cqw;
+  bottom: -1cqw;
+  width: 22cqw;
+}
+.story-hands > svg {
+  display: block;
+  overflow: visible;
+}
+.story-smoke {
+  animation: story-smoke 1.1s ease-in-out infinite alternate;
+}
+@keyframes story-smoke {
+  to {
+    transform: translate(-3px, -5px);
+    opacity: 0.4;
+  }
+}
+.story .story-shout {
+  position: absolute;
+  z-index: 4;
+  left: 3cqw;
+  top: 3cqw;
+  max-width: 74cqw;
+  padding: 1cqw 3cqw;
+  border: 3px solid var(--ink);
+  border-radius: 4cqw 4cqw 4cqw 0;
+  background: #fff;
+  font-size: max(14px, 4.2cqw);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+.story .story-shout.is-rival {
+  left: auto;
+  right: 3cqw;
+  border-radius: 4cqw 4cqw 0;
+  background: #ffe28a;
+}
+
 .story-crumbs {
   background: linear-gradient(#a9c7a0 0 22%, #b9ca72 22%);
 }
@@ -1604,11 +1859,42 @@
   border-radius: 40% 55% 45% 60%;
   background: #f0c95a;
 }
+/* Lo bueno se distingue de lejos: con halo y diciéndolo */
 .story-treat {
   position: absolute;
-  left: -6cqw;
-  top: -4cqw;
-  width: 12cqw;
+  z-index: 3;
+  left: -9cqw;
+  top: -9cqw;
+  width: 18cqw;
+  text-align: center;
+}
+.story-treat > b {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 0.6cqw;
+  padding: 0 1.8cqw;
+  border-radius: 2cqw;
+  background: #2f7d4f;
+  color: #fff;
+  font-size: max(13px, 4cqw);
+  line-height: 1.4;
+}
+.story-treat > svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.4cqw #fff) drop-shadow(0 0 2.6cqw #fff27a);
+  animation: story-tempt 0.45s ease-in-out infinite alternate;
+}
+.story-sausage {
+  fill: #c0303c;
+}
+.story-treat.is-dark .story-sausage {
+  fill: #4a2733;
+}
+@keyframes story-tempt {
+  to {
+    transform: scale(1.14);
+  }
 }
 
 .story-camp {
@@ -1644,6 +1930,56 @@
 }
 .story-cracker > svg {
   width: 100%;
+}
+.story-cracker.is-big > svg {
+  transform: scale(1.4);
+}
+.story-runner.story-kid > svg {
+  left: -6cqw;
+  width: 12cqw;
+}
+.story-tears {
+  animation: story-tears 0.5s linear infinite;
+}
+@keyframes story-tears {
+  to {
+    transform: translateY(46px);
+    opacity: 0.3;
+  }
+}
+.story-comfort {
+  align-items: end;
+  gap: 14px 10px;
+  padding-top: 24px;
+}
+.story-comfort > div {
+  width: 54px;
+}
+.story-comfort svg {
+  display: block;
+  overflow: visible;
+}
+.story-comfort > .story-kid {
+  flex: 0 0 100%;
+}
+.story-comfort > .story-kid > svg {
+  width: 96px;
+  margin: auto;
+}
+.story-comfort > .is-cheering {
+  animation: story-hop 0.32s ease-in-out infinite alternate;
+}
+.story-cheer {
+  min-height: 3em;
+}
+.story-cheer > span {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fff;
+  font-weight: 700;
+  line-height: 1.25;
 }
 .story-ember > i {
   display: block;
@@ -1726,8 +2062,1191 @@
 .story-tiles button:disabled {
   opacity: 0.25;
 }
+/* ---------- De noche ---------- */
+.story-shade {
+  display: block;
+  overflow: visible;
+  filter: brightness(0);
+}
+.story-shade.is-known {
+  filter: none;
+}
+.story-actor > .story-shade {
+  width: 62px;
+}
+.story-actor > .story-shade:not(.is-known) {
+  filter: brightness(0) drop-shadow(0 0 5px #b7b2ff);
+}
+.story-want {
+  display: block;
+  width: 44px;
+  margin: 0 auto -4px;
+  padding: 4px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+}
+.story-want > .story-clue {
+  display: block;
+  width: 100%;
+}
+.story-hud > div > span {
+  text-wrap: balance;
+}
+.story-hud > div b {
+  white-space: nowrap;
+}
+.story-hud .story-bag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-weight: 700;
+}
+.story-bag > .story-clue {
+  width: 38px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+/* Sitio ya pintado en el mapa: solo hace falta poder tocarlo */
+.story-spot {
+  display: block;
+  width: 110px;
+  height: 90px;
+}
+
+.story-dark {
+  background: radial-gradient(circle at 50% 0, #6e6aa8, transparent 70%), #56694a;
+}
+.story-lurker {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.story-lurker > .story-shade {
+  position: absolute;
+  left: -9cqw;
+  top: -9cqw;
+  width: 18cqw;
+}
+/* Aro que se llena mientras se alumbra */
+.story-lurker::before {
+  content: '';
+  position: absolute;
+  left: -11cqw;
+  top: -11cqw;
+  width: 22cqw;
+  height: 22cqw;
+  border-radius: 50%;
+  background: #ffe28a;
+  transform: scale(var(--seen, 0));
+}
+.story-gloom {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(circle var(--light) at var(--x, 50%) var(--y, 58%), rgb(255 226 138 / 0.22) 0 72%, rgb(16 12 40 / 0.93) 100%);
+}
+.story-eyes {
+  position: absolute;
+  z-index: 2;
+  width: 3cqw;
+  height: 3cqw;
+  margin-left: -4cqw;
+  border-radius: 50%;
+  background: #fff6e0;
+  box-shadow: 5cqw 0 0 #fff6e0;
+  animation: story-blink 4s infinite;
+}
+@keyframes story-blink {
+  0%, 92%, 100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+.story-beast {
+  z-index: 3;
+}
+.story-beast > svg {
+  left: -10cqw;
+  width: 20cqw;
+  opacity: 0.55;
+}
+.story-beast.is-lit > svg {
+  opacity: 1;
+  transform: rotate(-9deg) scale(0.9);
+}
+.story-dark > .is-me {
+  z-index: 4;
+}
+
+.story-song {
+  background: linear-gradient(#1d1a3c, #3c2f55 45%);
+}
+.story .story-panel > .story-lyrics {
+  width: 100%;
+  text-wrap: balance;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fff;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.story .story-song {
+  width: min(100%, 51dvh * var(--ratio));
+}
+.story-finale {
+  position: absolute;
+  z-index: 2;
+  inset: 27% 2.5% 3%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  border: 1cqw solid var(--ink);
+  border-radius: 7cqw;
+  background: #fff;
+  color: var(--hot);
+  font-size: 13.5cqw;
+  font-weight: 800;
+  line-height: 1.1;
+}
+/* La punta del bocadillo, hacia quien canta */
+.story-finale::before {
+  content: '';
+  position: absolute;
+  left: 32%;
+  top: -3.6cqw;
+  width: 6cqw;
+  height: 6cqw;
+  border: solid var(--ink);
+  border-width: 1cqw 0 0 1cqw;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.story-finale > span {
+  animation: story-splat 0.35s ease-out both;
+}
+.story-lyrics > span {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 9px;
+}
+.story-lyrics > .is-sung {
+  background: var(--hot);
+  color: #fff;
+  transform: scale(1.12);
+}
+.story-note {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  left: -9cqw;
+  top: -9cqw;
+  width: 18cqw;
+  height: 18cqw;
+  border: 1cqw solid var(--ink);
+  border-radius: 50%;
+}
+.story-note.is-missed {
+  opacity: 0.3;
+}
+.story .story-string {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  width: 33.33%;
+  height: 72%;
+  touch-action: none;
+}
+.story-string > i {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4cqw;
+  width: 29cqw;
+  height: 29cqw;
+  margin-left: -14.5cqw;
+  border: 2.2cqw solid var(--color);
+  border-radius: 50%;
+  background: #fff6e0;
+  box-shadow: 0 0 0 1cqw var(--ink), inset 0 0 0 0.8cqw var(--ink);
+}
+.story-string > .is-right {
+  animation: story-pluck 0.3s ease-out;
+}
+.story-string > .is-wrong {
+  animation: story-shake 0.25s linear;
+}
+@keyframes story-pluck {
+  from {
+    transform: scale(1.5);
+    background: #fff;
+  }
+}
+@keyframes story-shake {
+  25%, 75% {
+    transform: translateX(-1.6cqw);
+  }
+  50% {
+    transform: translateX(1.6cqw);
+  }
+}
+
+.story-duel {
+  background: linear-gradient(#1d1a3c, #5a4a7a);
+}
+.story-foe-card {
+  position: absolute;
+  z-index: 1;
+  left: 4%;
+  top: 4%;
+  width: 62%;
+  padding: 2cqw 3cqw 3cqw;
+  border: 0.9cqw solid var(--ink);
+  border-radius: 4cqw;
+  background: var(--paper);
+  text-align: left;
+  line-height: 1.2;
+}
+.story-foe-card > .story-meter {
+  height: 5cqw;
+  margin-top: 1.4cqw;
+}
+.story-duel > svg,
+.story-crag > svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+}
+.story-duel.is-climbing {
+  overflow: hidden;
+}
+.story-crag {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.28s ease-out;
+}
+.story-hold {
+  position: absolute;
+  width: 21.7cqw;
+  padding: 0;
+  opacity: 0.55;
+}
+.story-hold.is-next {
+  opacity: 1;
+}
+/* Zona de toque más alta que el dibujo */
+.story-hold.is-next::after {
+  content: '';
+  position: absolute;
+  inset: -5cqw 0;
+}
+.story-hold svg {
+  display: block;
+  width: 100%;
+}
+.story-hold.is-loose svg {
+  animation: story-shake 0.3s linear infinite;
+}
+.story-grip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.story-grip > div {
+  flex: 1;
+}
+.story-jeans {
+  width: 46px;
+  flex: none;
+}
+.story-climber {
+  position: absolute;
+  z-index: 1;
+  width: 22cqw;
+  pointer-events: none;
+  transition: left 0.25s ease-out, top 0.25s ease-out;
+}
+.story-climber svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.story-climber > .is-up {
+  animation: story-leap 0.4s ease-out;
+}
+.story-climber > .is-down {
+  animation: story-tumble 0.9s ease-out;
+}
+@keyframes story-leap {
+  50% {
+    transform: translateY(-7cqw);
+  }
+}
+@keyframes story-tumble {
+  25% {
+    transform: translate(-6cqw, -12cqw) rotate(-60deg);
+  }
+  60%, 85% {
+    transform: translate(-10cqw, 3cqw) rotate(-90deg);
+  }
+}
+
+.story-road {
+  background: #56694a;
+}
+.story-hazard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.story-hazard > svg {
+  position: absolute;
+  left: -9.5cqw;
+  top: -9.5cqw;
+  width: 19cqw;
+  overflow: visible;
+}
+.story-night-car {
+  z-index: 1;
+}
+.story-night-car > svg {
+  left: -9cqw;
+  top: -14cqw;
+  width: 18cqw;
+}
+.story-night-car > .is-jolting {
+  animation: story-shake 0.14s linear 4;
+}
+.story-sleeper {
+  position: absolute;
+  z-index: 2;
+  left: 2%;
+  top: 2%;
+  width: 27%;
+  padding: 1cqw 1cqw 0;
+  border: 1cqw solid var(--ink);
+  border-radius: 5cqw;
+  background: #8f86c9;
+}
+.story-sleeper.is-stirring {
+  background: #f2b632;
+}
+.story-sleeper > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.story-sleeper > b {
+  display: block;
+  margin: 0 -1cqw;
+  border-radius: 0 0 4cqw 4cqw;
+  background: #fff;
+  font-size: 5cqw;
+  line-height: 1.3;
+}
+/* Tapa los ojos abiertos */
+.story .story-lids {
+  position: absolute;
+  left: 34%;
+  top: 44%;
+  width: 32%;
+  border-radius: 30%;
+  background: var(--skin, #e3b48f);
+}
+.story-arrival {
+  container-type: inline-size;
+  background: #5c6270;
+}
+.story-arrival > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.story-arrival-me,
+.story-arrival-friend {
+  position: absolute;
+  bottom: 14%;
+  left: 12%;
+  width: 32%;
+}
+.story-arrival-friend {
+  left: 56%;
+  transform: rotate(-12deg);
+}
+.story-arrival > b {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  padding: 0 4cqw;
+  border: 1cqw solid var(--ink);
+  border-radius: 6cqw;
+  background: #fff;
+  font-size: 9cqw;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
+}
+.story-arrival-friend > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.story .story-arrival-friend > .story-lids {
+  top: 54%;
+}
+.story-splat {
+  position: absolute;
+  width: 20%;
+  margin: -10% 0 0 -10%;
+  animation: story-splat 0.3s ease-out both;
+}
+@keyframes story-splat {
+  from {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.25);
+  }
+}
+
+.story-cave {
+  background: #a79fbd;
+}
+.story-runner > .story-rock {
+  left: 0;
+  top: 0;
+  bottom: auto;
+}
+.story-caver {
+  position: absolute;
+  left: -10cqw;
+  bottom: 0;
+  width: 20cqw;
+  transform-origin: 50% 100%;
+}
+.story-caver > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transform-origin: 50% 100%;
+  transition: transform 0.08s;
+}
+.story-caver.is-running {
+  animation: story-hop 0.16s ease-in-out infinite alternate;
+}
+.story-caver.is-crouched > svg {
+  transform: scale(0.95, 0.62);
+}
+.story-caver.is-stunned {
+  animation: none;
+}
+.story-caver.is-stunned::after {
+  content: '¡Ay!';
+  position: absolute;
+  left: 78%;
+  top: 6%;
+  padding: 0 1.8cqw;
+  border-radius: 3cqw;
+  background: var(--hot);
+  color: #fff;
+  font-size: 4.6cqw;
+  font-weight: 800;
+}
+.story-dangler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.story-dangler > svg {
+  position: absolute;
+  left: -6.67cqw;
+  bottom: -5cqw;
+  width: 13.33cqw;
+}
+.story-swarm {
+  position: absolute;
+  z-index: 2;
+  right: 100%;
+  top: 0;
+  width: 72.2cqw;
+  height: 100%;
+}
+.story-swarm > svg {
+  display: block;
+  width: 100%;
+}
+.story-swarm.is-running > svg {
+  animation: story-hop 0.12s linear infinite alternate;
+}
+
+.story .story-yarn-frame {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.story-yarn {
+  background: radial-gradient(circle, #5a4a7a, #1d1a3c);
+}
+.story-yarn-beast {
+  position: absolute;
+  left: 25%;
+  top: 14%;
+  width: 50%;
+  opacity: 0.6;
+}
+/* Desenredado solo queda un ovillo */
+.story-yarn-beast.is-tiny {
+  opacity: 1;
+  transform: translateY(24cqw) scale(0.4);
+  transition: transform 0.8s ease-in;
+}
+.story-yarn-free {
+  position: absolute;
+  inset: auto 0 4%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4%;
+}
+.story-yarn-free > svg {
+  overflow: visible;
+  width: 28%;
+}
+.story-asker {
+  width: 150px;
+}
+.story-slots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+.story-slots > b {
+  flex: 0 1 32px;
+  padding: 4px 0;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 20px;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.story-guess {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.story-hole {
+  background: linear-gradient(#15122f, #3c2f55 45%);
+}
+.story-hole.is-lit {
+  background: linear-gradient(#3a2f5a, #8a6a6a 45%);
+}
+.story-prowler {
+  position: absolute;
+  left: 25%;
+  top: 2%;
+  width: 50%;
+  transform-origin: 50% 70%;
+  transform: scale(0.35);
+}
+.story-hidden {
+  position: absolute;
+  left: 28%;
+  top: 60%;
+  width: 28%;
+}
+.story-hidden > svg {
+  display: block;
+  overflow: visible;
+}
+.story .story-dog {
+  position: absolute;
+  left: 55%;
+  top: 68%;
+  width: 26%;
+  touch-action: none;
+}
+.story-dog > svg {
+  display: block;
+  width: 100%;
+}
+.story-dog.is-edgy > svg {
+  animation: story-shake 0.16s linear infinite;
+}
+.story-dog.is-edgy::after {
+  content: 'Grrr…';
+  position: absolute;
+  right: -6%;
+  top: -16%;
+  padding: 0 2cqw;
+  border-radius: 3cqw;
+  background: var(--hot);
+  color: #fff;
+  font-size: 4.4cqw;
+  font-weight: 800;
+}
+.story-dog > b {
+  position: absolute;
+  left: 40%;
+  top: -10%;
+  color: #ff7a8a;
+  font-size: 9cqw;
+  animation: story-heart 0.7s ease-out both;
+}
+@keyframes story-heart {
+  to {
+    transform: translateY(-9cqw);
+    opacity: 0;
+  }
+}
+.story-dog-tail {
+  transform-origin: 18% 76%;
+}
+.story-sparks {
+  transform-origin: 122px 196px;
+  animation: story-flicker 0.12s linear infinite alternate;
+}
+.story-pads > button {
+  display: grid;
+  align-content: center;
+}
+.story-gauge {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.story-gauge > i {
+  display: block;
+  height: 100%;
+  background: #f2b632;
+}
+.story-gauge.is-bad > i {
+  background: var(--hot);
+}
+.story .story-pads > .is-edgy {
+  background: #ffb3a0;
+}
+
+.story-mouth {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(#1d1a3c, #3c2f55);
+}
+.story-mouth > svg {
+  display: block;
+  width: 100%;
+}
+.story .story-mouth > .story-smoke {
+  position: absolute;
+  inset: 0;
+}
+.story-smoke > circle {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  opacity: 0;
+  animation: story-smoke 3.6s ease-out both;
+}
+@keyframes story-smoke {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  55% {
+    transform: scale(1.35) translateY(-8%);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.7) translateY(-34%);
+    opacity: 0.12;
+  }
+}
+.story-emerging {
+  position: absolute;
+  left: 23%;
+  bottom: 1%;
+  width: 54%;
+  transform-origin: 50% 100%;
+  animation: story-emerge 3.4s ease-out both;
+}
+@keyframes story-emerge {
+  0%, 40% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.story-emergence > * {
+  transition: opacity 0.3s;
+}
+.story .story-emergence > .is-waiting {
+  opacity: 0;
+}
+
+/* ---------- El último capítulo ---------- */
+.story-court {
+  background: linear-gradient(#8fd0e6, #f6e3b4 80%);
+}
+.story-court .story-runner > svg {
+  left: -8cqw;
+  width: 16cqw;
+}
+.story-tally {
+  position: absolute;
+  left: 50%;
+  top: 2cqw;
+  padding: 0 5cqw;
+  border: 1cqw solid var(--ink);
+  border-radius: 5cqw;
+  background: #fff;
+  font-size: 10cqw;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.story-tally > small {
+  font-size: 5cqw;
+}
+.story-landing {
+  position: absolute;
+  left: -8.5cqw;
+  top: -2.4cqw;
+  width: 17cqw;
+  height: 5cqw;
+  border: 0.9cqw solid var(--ink);
+  border-radius: 50%;
+  background: #ffe28a;
+}
+.story-ball,
+.story-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.story-ball > svg {
+  position: absolute;
+  left: -5cqw;
+  top: -5cqw;
+  width: 10cqw;
+}
+
+.story-barbecue {
+  container-type: inline-size;
+  background: linear-gradient(#8fd0e6, #b9ca72 34%);
+}
+.story-guests {
+  display: flex;
+  justify-content: center;
+  gap: 6cqw;
+  height: 27cqw;
+  overflow: hidden;
+}
+.story-guests > svg {
+  width: 20cqw;
+  overflow: visible;
+}
+.story-grill {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2cqw;
+  margin: 0 2cqw 2cqw;
+  padding: 2.4cqw;
+  border: 1.2cqw solid var(--ink);
+  border-radius: 6cqw;
+  background: repeating-linear-gradient(90deg, #6b6880 0 1cqw, transparent 1cqw 5cqw), radial-gradient(#ff9d3b, #b8321c);
+}
+.story .story-grill > button {
+  position: relative;
+  aspect-ratio: 1.08;
+  padding: 0;
+  border: none;
+  border-radius: 4cqw;
+  background: transparent;
+  touch-action: manipulation;
+}
+.story-grill > button > svg {
+  width: 88%;
+  animation: story-splat 0.25s ease-out;
+}
+.story-meat {
+  fill: #f0a095;
+  transition: fill 0.6s;
+}
+.is-done .story-meat {
+  fill: #b5622c;
+}
+.is-smoking .story-meat {
+  fill: #7d3f20;
+}
+.is-burnt .story-meat {
+  fill: #2f2a30;
+}
+.story-sear {
+  stroke: #5b2c16;
+  stroke-opacity: 0.6;
+}
+.story .story-grill > .is-done {
+  background: rgb(255 226 138 / 0.6);
+}
+.story .story-grill > .is-smoking {
+  background: rgb(217 72 43 / 0.75);
+}
+.story-grill b {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  padding: 0 2.4cqw;
+  border: 0.7cqw solid var(--ink);
+  border-radius: 4cqw;
+  background: #fff;
+  font-size: 5cqw;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.story-cards {
+  container-type: inline-size;
+  aspect-ratio: 4 / var(--rows);
+  overflow: visible;
+}
+@media (max-height: 680px) {
+  .story .story-panel > .story-cards {
+    width: 92%;
+  }
+}
+.story .story-cards > button {
+  position: absolute;
+  width: 25%;
+  height: calc(100% / var(--rows));
+  padding: 1cqw;
+  border: none;
+  background: transparent;
+  transition: left 0.5s, top 0.5s;
+}
+.story-cards > button > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 0.8cqw solid var(--ink);
+  border-radius: 3.4cqw;
+  background: #4a4470;
+}
+.story-cards > button > span > svg {
+  width: 74%;
+  opacity: 0.75;
+}
+.story-cards > .is-up > span {
+  background: #fff;
+  animation: story-turn 0.22s ease-out;
+}
+.story-cards > .is-found > span {
+  background: #ffe9a8;
+}
+.story-picture {
+  display: grid;
+  place-items: center;
+  width: 78%;
+  height: 78%;
+}
+.story-cards .story-picture > svg {
+  width: 100%;
+  filter: none;
+  height: 100%;
+}
+@keyframes story-turn {
+  from {
+    transform: scaleX(0.1);
+  }
+}
+
+.story-laststand {
+  background: linear-gradient(#2b2560, #6a4a78 60%, #c9785a);
+}
+.story-dark {
+  transition: fill-opacity 1s;
+}
+.story-ally {
+  opacity: 0.9;
+}
+.story-ally > svg {
+  left: -6cqw;
+  width: 12cqw;
+}
+.story-nemesis > svg {
+  left: -17cqw;
+  bottom: -4cqw;
+  width: 34cqw;
+}
+.story-laststand > .is-me {
+  z-index: 1;
+}
+.story-laststand > .is-hurt > svg {
+  opacity: 0.5;
+}
+.story-drop > svg {
+  position: absolute;
+  left: -5.5cqw;
+  top: -4.6cqw;
+  width: 11cqw;
+  overflow: visible;
+}
+.story-drop.is-fog > svg {
+  left: -9cqw;
+  top: -8cqw;
+  width: 18cqw;
+}
+.story-shot {
+  animation: story-shot 0.35s ease-in both;
+}
+@keyframes story-shot {
+  from {
+    transform: translate(var(--from), 98cqw);
+  }
+  to {
+    transform: translate(var(--to), 26cqw);
+  }
+}
+.story-aid {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  padding: 0 3cqw;
+  border: 0.8cqw solid var(--ink);
+  border-radius: 5cqw;
+  background: #ffe28a;
+  font-size: 5.6cqw;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: story-aid 1.6s ease-out both;
+}
+@keyframes story-aid {
+  0% {
+    transform: translate(-50%, 40%) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -60%);
+    opacity: 0;
+  }
+}
+.story-meter-fill.is-foe {
+  width: 100%;
+  background: #a99fd0;
+  transition: width 0.3s;
+}
+.story-flashback {
+  position: absolute;
+  z-index: 2;
+  inset: 24% 3% auto;
+  display: grid;
+  gap: 2.4cqw;
+  padding: 4cqw;
+  border: 1cqw solid var(--ink);
+  border-radius: 6cqw;
+  background: #fff3cf;
+  animation: story-splat 0.35s ease-out;
+}
+.story-flashback > h2 {
+  font-size: 7cqw;
+  line-height: 1.15;
+}
+.story-flashback > p {
+  font-size: 5cqw;
+  line-height: 1.35;
+}
+
+.story-supper {
+  container-type: inline-size;
+  aspect-ratio: 360 / 330;
+  background: linear-gradient(#5b4a8a, #e8926a 48%, #ffd49a 62%);
+  overflow: visible;
+}
+.story-supper > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.story-seats {
+  position: absolute;
+  inset: auto 21% 17% 1%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+}
+.story-seats > span {
+  position: relative;
+  width: 13.6cqw;
+  margin: -2.4cqw -0.9cqw 0;
+}
+.story-seats svg {
+  display: block;
+  width: 100%;
+}
+.story-supper > .is-me {
+  position: absolute;
+  right: 1%;
+  bottom: 16%;
+  width: 24cqw;
+}
+.story-supper > .is-me > svg {
+  display: block;
+  width: 100%;
+}
+.story-seats small {
+  position: absolute;
+  left: 50%;
+  bottom: -0.6cqw;
+  z-index: 1;
+  max-width: 100%;
+  padding: 0 1.2cqw;
+  overflow: hidden;
+  border-radius: 2cqw;
+  background: #fff;
+  font-size: 3cqw;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.story-supper-table {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+}
+.story-released {
+  position: absolute;
+  z-index: 2;
+  right: 3%;
+  bottom: 42%;
+  width: 18cqw;
+}
+.story-released.is-rising {
+  animation: story-rise 7s ease-in both;
+}
+@keyframes story-rise {
+  30% {
+    transform: translate(-14cqw, -34cqw) rotate(-6deg);
+  }
+  60% {
+    transform: translate(-26cqw, -78cqw) rotate(6deg);
+  }
+  100% {
+    transform: translate(-32cqw, -190cqw) scale(0.5);
+  }
+}
+.story .story-farewell {
+  overflow-x: hidden;
+}
+.story .story-telling {
+  min-height: 6.4em;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+  animation: story-telling 1s ease-out;
+}
+@keyframes story-telling {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.story-figurine {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.story-figurine > svg {
+  width: 132px;
+  margin-bottom: -12px;
+  overflow: visible;
+}
+.story-figurine > strong {
+  position: relative;
+  min-width: 210px;
+  padding: 8px 18px;
+  border: 4px solid var(--ink);
+  border-radius: 10px 10px 18px 18px;
+  background: linear-gradient(#ffe28a, #e0a63a);
+  font-size: 21px;
+  line-height: 1.2;
+}
+.story-titles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.story .story-titles > button {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: var(--soft);
+  font-weight: 700;
+}
+.story .story-titles > button[aria-pressed='true'] {
+  border-color: var(--hot);
+}
+.story-honours {
+  width: 100%;
+}
+.story-honours > p {
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .story-runner.is-walking > svg,
+  .story-caver.is-running,
+  .story-swarm.is-running > svg,
+  .story-eyes,
+  .story-dog.is-edgy > svg,
+  .story-sparks,
   .story-flames,
   .story-flames.is-bursting,
   .is-walking .story-actor,
@@ -1744,7 +3263,9 @@
   .story-dialogue,
   .story-wiring,
   .story-speaker > svg,
-  .story-lamp.is-lit {
+  .story-lamp.is-lit,
+  .story-telling,
+  .story-cards > .is-up > span {
     animation: none;
   }
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
+import { useCast } from '../hooks/useCast';
 import { useStory } from '../hooks/useStory';
 import { balloonFor, fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
@@ -32,7 +33,8 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day:
 
 /** Inicio del modo: el personaje, los capítulos y los recuerdos ganados. */
 export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowCode }) => {
-  const { story, hasFailed, load, advance } = useStory(profile.id);
+  const { story, hasFailed, load, refresh: refreshStory, advance } = useStory(profile.id);
+  const { cast, refresh } = useCast(profile.id);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
@@ -53,16 +55,23 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
     const { chapter, town, from, isReplay, only } = playing;
     return (
       <Chapter
+        past={{ stones: wonStones(story!).length, hasCharm: story!.progress.some(({ state }) => state.hasCharm) }}
         {...{ chapter, town, profile, only }}
+        roles={cast.roles}
         saved={from}
         isReplay={isReplay}
         onProgress={isReplay ? () => {} : advance}
-        onExit={() => setPlaying(null)}
+        onExit={() => {
+          setPlaying(null);
+          // Por si mientras tanto ha entrado más gente
+          void refresh();
+          if (!isReplay) void refreshStory();
+        }}
       />
     );
   }
 
-  if (isListOpen && story) return <Players story={story} onBack={() => setIsListOpen(false)} />;
+  if (isListOpen && story) return <Players story={story} cast={cast} onCastChange={refresh} onBack={() => setIsListOpen(false)} />;
 
   const stones = story ? wonStones(story) : [];
   if (isAlbumOpen) {
@@ -97,7 +106,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       let from: Progress = { ...saved, state: { ...saved.state, balloon } };
       if (only) {
         const { step, at } = missionStart(chapter.content, only);
-        from = { ...saved, step, state: { balloon, at } };
+        from = { ...saved, step, state: { balloon, at, merits: saved.state.merits } };
       } else if (isReplay) {
         // Si el globo se hace en este capítulo, al repetirlo se estrena otro
         const isMadeHere = chapter.content.steps.some(({ type }) => type === 'balloon');
@@ -143,7 +152,9 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
         if (!isOpen(info)) {
           return (
             <p key={info.chapter} className="story-card is-closed">
-              Capítulo {info.chapter}: se abre el {dateOf(info.opens_at)}
+              {info.is_waiting
+                ? `Capítulo ${info.chapter}: se abre al terminar el ${info.chapter - 1}`
+                : `Capítulo ${info.chapter}: se abre el ${dateOf(info.opens_at)}`}
             </p>
           );
         }

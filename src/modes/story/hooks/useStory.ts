@@ -3,6 +3,7 @@ import { fetchStory, saveProgress } from '../services/chapter';
 import type { Progress, StoryData } from '../services/chapter';
 
 const RETRY_MS = 5000;
+const SAVE_TRIES = 8;
 
 /** Capítulos y progreso de este perfil. Lo que no se ha podido guardar se reintenta solo. */
 export function useStory(profileId: string | null) {
@@ -59,5 +60,22 @@ export function useStory(profileId: string | null) {
     [flush]
   );
 
-  return { story, hasFailed, load, advance };
+  /** Al terminar un capítulo se abre el siguiente: su contenido hay que pedirlo cuando ya consta. */
+  const refresh = useCallback(async () => {
+    // Si ya se estaba guardando, se espera a que acabe
+    for (let tries = 0; ; tries++) {
+      await flush();
+      if (pendingRef.current.size === 0) break;
+      if (tries === SAVE_TRIES) return;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    try {
+      const latest = await fetchStory();
+      if (pendingRef.current.size === 0) setStory(latest);
+    } catch (err) {
+      console.warn('No se ha podido comprobar si hay otro capítulo abierto:', err);
+    }
+  }, [flush]);
+
+  return { story, hasFailed, load, refresh, advance };
 }

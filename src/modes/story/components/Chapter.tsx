@@ -2,34 +2,59 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { BACK_LEVEL, useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
+import { useCompanions } from '../hooks/useCompanions';
 import { FrozenContext } from '../hooks/useFrames';
+import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
-import { missionAt } from '../services/chapter';
-import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
+import { bagOf, earnedTitles, missionAt } from '../services/chapter';
+import type { ChapterState, Choice, Fine, Line, Merit, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
+import { castPeople, faceOf } from '../services/roles';
+import type { Role } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
+import { Awards } from './Awards';
 import { BalloonMaker } from './BalloonMaker';
+import { BalloonPop } from './BalloonPop';
 import { BalloonShape } from './BalloonShape';
+import { Barbecue } from './Barbecue';
+import { Cactus } from './Cactus';
+import { CaveEscape } from './CaveEscape';
+import { Clue } from './Clue';
 import { CastFigure, Character } from './Character';
 import { Confetti } from './Confetti';
 import { CrumbFight } from './CrumbFight';
 import { Dialogue } from './Dialogue';
+import { Emergence } from './Emergence';
 import { EmberWatch } from './EmberWatch';
+import { Farewell } from './Farewell';
+import { FeastTable } from './Feast';
 import { FineTicket } from './FineTicket';
 import { FoxTails } from './FoxTails';
+import { Greeting } from './Greeting';
+import { Hideout } from './Hideout';
 import { HillClimb } from './HillClimb';
 import { HotPotato } from './HotPotato';
 import { Lamp } from './Lamp';
+import { LastStand } from './LastStand';
 import { LeavePrompt } from './LeavePrompt';
+import { NightDrive } from './NightDrive';
+import { PairCards } from './PairCards';
+import { Password } from './Password';
 import { PatrolCar } from './PatrolCar';
 import { Ride } from './Ride';
+import { Serenade } from './Serenade';
+import { Shade } from './Shade';
 import { SmokeThrow } from './SmokeThrow';
 import { Stone } from './Stone';
+import { TorchHunt } from './TorchHunt';
 import { TownMap } from './TownMap';
 import type { Actor } from './TownMap';
 import { TugOfWar } from './TugOfWar';
+import { Volleyball } from './Volleyball';
+import { WallDuel } from './WallDuel';
 import { MOST_CABLES, Wiring } from './Wiring';
+import { YarnKnots } from './YarnKnots';
 
 /** En metros. Lo justo para quedarse al lado sin taparse. */
 const STOP_REACH = 20;
@@ -38,13 +63,19 @@ const LAMP_REACH = 9;
 const FEWEST_CABLES = 4;
 const CHASE_REACH = 20;
 const PATROL_REACH = 34;
+const CACTUS_REACH = 7;
+const CACTUS = 'cactus-';
 
 interface ChapterProps {
   chapter: OpenChapter;
   town: TownData;
   profile: Profile;
+  /** Quién hace de cada personaje. */
+  roles: Role[];
   saved: Progress;
   isReplay: boolean;
+  /** Lo conseguido en toda la historia. */
+  past: { stones: number; hasCharm: boolean };
   /** Si solo se juega una misión, al terminarla se sale. */
   only?: string;
   onProgress: (progress: Progress) => void;
@@ -59,25 +90,35 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, only, onProgress, onExit }) => {
-  const { cast, steps, start } = chapter.content;
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles, saved, isReplay, past, only, onProgress, onExit }) => {
+  const { steps, start } = chapter.content;
+  const cast = useMemo(() => castPeople(chapter.content.cast, roles), [chapter, roles]);
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [fine, setFine] = useState<Fine | null>(null);
   const [isPainting, setIsPainting] = useState(false);
+  const [hasPopped, setHasPopped] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const avatar = toAvatarId(profile.avatar);
+  const { company, greeting, dismiss } = useCompanions(chapter.chapter, {
+    name: profile.nickname, avatar, balloon: state.balloon, role: roles.find(({ is_me }) => is_me)?.role,
+  });
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
   /** Farola que se está arreglando y si su caja está abierta. */
   const [wiring, setWiring] = useState<{ id: string; isOpen: boolean } | null>(null);
   const [timesCaught, setTimesCaught] = useState(0);
+  /** Con quién se ha hablado ya sin llevarle lo que pide. */
+  const [asked, setAsked] = useState<string[]>([]);
   const [warp, setWarp] = useState<{ to: Point }>();
 
   const step = steps[index];
   const mission = missionAt(steps, index);
   // Si se han quitado farolas con el paso a medias, las que ya no existen no cuentan
   const done = (state.done ?? []).filter((id) => step?.type !== 'lamps' || Number(id) < step.lamps.length);
+
+  const bag = step?.type === 'visit' ? bagOf(step, done) : [];
 
   const missionName = mission?.name;
   useEffect(() => {
@@ -100,6 +141,10 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     update(index + 1, { ...state, done: undefined, ...changes, ...(jump && { at: jump }) });
   };
 
+  /** Gana un juego; si ha quedado especialmente bien, cuenta para los títulos. */
+  const win = (merit: Merit) => (isGreat: boolean) =>
+    nextStep(isGreat ? { merits: [...new Set([...(state.merits ?? []), merit])] } : {});
+
   /** Apunta algo hecho dentro del paso; con lo último se pasa al siguiente. */
   const complete = (id: string, total: number, at?: Point) => {
     const all = [...done, id];
@@ -117,6 +162,11 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       : step?.type === 'tug' ? (step.team ?? [step.rival])
       : step?.type === 'tails' ? step.rivals
       : step?.type === 'potato' ? step.ring
+      : step?.type === 'song' ? step.band
+      : step?.type === 'volley' ? step.rivals
+      : step?.type === 'grill' ? step.guests
+      : step?.type === 'showdown' ? step.helpers
+      : step?.type === 'farewell' ? step.crowd
       : [];
     return names.map((who) => cast[who]);
   }, [step, cast]);
@@ -124,23 +174,47 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const actors = useMemo<Actor[]>(() => {
     const id = (name: string | number) => `${index}:${name}`;
     const done = state.done ?? [];
+    const scenery: Actor[] = step?.table
+      ? [{
+          id: id('table'), at: step.table.at, reach: 0, isScenery: true, quiet: true,
+          label: 'Mesa', figure: <FeastTable isEmpty={step.table.isEmpty} />,
+        }]
+      : [];
     if (step?.type === 'visit') {
-      return step.stops
+      // Sin globo no pinchan nada
+      const cacti = state.balloon ? (town.cacti ?? []) : [];
+      const hazards = cacti.map((at, i): Actor => ({
+        id: id(`${CACTUS}${i}`), at, reach: CACTUS_REACH, isUntouchable: true, quiet: true, label: 'Cactus', figure: <Cactus />,
+      }));
+      const stops = step.stops
         .filter((stop) => !done.includes(stop.id))
         .map((stop) => ({
           id: id(stop.id),
           at: stop.at,
           label: stop.label,
           reach: STOP_REACH,
-          figure: stop.who ? (
-            <CastFigure member={cast[stop.who]} />
+          figure: stop.shade ? (
+            <Shade kind={stop.shade} isKnown={stop.isKnown} />
+          ) : stop.who ? (
+            <>
+              {stop.needs && (avatar === 'merchant' || asked.includes(stop.id)) && (
+                <span className="story-want">
+                  <Clue icon={stop.needs} />
+                </span>
+              )}
+              <CastFigure member={cast[stop.who]} />
+            </>
+          ) : stop.isPainted ? (
+            <span className="story-spot" />
           ) : (
             <span className="story-flag">
               {stop.part && <PartIcon part={stop.part} />}
+              {stop.icon && <Clue icon={stop.icon} />}
               {stop.label}
             </span>
           ),
         }));
+      return [...scenery, ...hazards, ...stops];
     }
     if (step?.type === 'lamps') {
       return [
@@ -166,26 +240,42 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         figure: <CastFigure member={cast[step.who]} />,
       }];
     }
-    return [];
-  }, [step, index, state.done, isAmbush, cast]);
+    return scenery;
+  }, [step, index, state.done, state.balloon, isAmbush, cast, town.cacti, avatar, asked]);
 
   const handleReach = (actorId: string, at: Point) => {
     const id = actorId.slice(actorId.indexOf(':') + 1);
-    if (step.type === 'visit') {
+    if (id.startsWith(CACTUS)) {
+      setHasPopped(true);
+    } else if (step.type === 'visit') {
       const stop = step.stops.find((candidate) => candidate.id === id)!;
       soundEffects.playTone(660, 0.12, 'triangle');
+      if (stop.needs && !bag.includes(stop.needs)) {
+        setAsked([...asked, id]);
+        setTalk({ lines: stop.early ?? stop.lines, onDone: () => setTalk(null) });
+        return;
+      }
       setTalk({
         lines: stop.lines,
         choices: stop.choices,
         canRetry: true,
         onDone: () => {
           setTalk(null);
+          if (stop.gives) sounds.sparkle();
           complete(id, step.stops.length, at);
         },
       });
     } else if (step.type === 'lamps' && id.startsWith('patrol')) {
       soundEffects.playAlarm();
       setWiring(null);
+      if (avatar === 'captive' && !state.escaped) {
+        update(index, { ...state, escaped: true, at });
+        setTalk({
+          lines: [{ who: 'me', text: 'De cuerdas y nudos sé un rato. ¡Hasta luego!' }, { text: 'Te escurres antes de que saquen la libreta. Eso solo funciona una vez.' }],
+          onDone: () => setTalk(null),
+        });
+        return;
+      }
       setTimesCaught(timesCaught + 1);
       setTalk({
         lines: step.caught[timesCaught % step.caught.length],
@@ -213,10 +303,11 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     }
   };
 
-  const avatar = toAvatarId(profile.avatar);
+  /** Ya ha soltado el globo. Lo conserva para los demás capítulos. */
+  const hasLetGo = steps.slice(0, index).some(({ type }) => type === 'farewell');
   const figure = useCallback(
-    (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={state.balloon} bust={bust} />,
-    [avatar, profile.portrait, state.balloon]
+    (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={hasLetGo ? undefined : state.balloon} bust={bust} />,
+    [avatar, profile.portrait, state.balloon, hasLetGo]
   );
   const isOnMap = step?.type === 'visit' || step?.type === 'lamps' || step?.type === 'chase';
   const total = step?.type === 'visit' ? step.stops.length : step?.type === 'lamps' ? step.lamps.length : step?.type === 'chase' ? step.rounds.length : 0;
@@ -248,11 +339,51 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'potato':
         return <HotPotato key={index} step={step} ring={team} me={figure()} onWin={() => nextStep()} />;
       case 'hill':
-        return <HillClimb key={index} step={step} rival={cast[step.rival]} me={figure()} onWin={() => nextStep()} />;
+        return <HillClimb key={index} step={step} rival={cast[step.rival]} watcher={step.watcher ? cast[step.watcher] : undefined} me={figure()} onWin={() => nextStep()} />;
       case 'crumbs':
         return <CrumbFight key={index} step={step} team={team} me={figure()} onWin={() => nextStep()} />;
       case 'embers':
-        return <EmberWatch key={index} step={step} thrower={cast[step.thrower]} me={figure()} onWin={() => nextStep()} />;
+        return <EmberWatch key={index} step={step} cast={cast} me={figure()} onWin={() => nextStep()} />;
+      case 'torch':
+        return <TorchHunt key={index} step={step} monster={cast[step.monster]} me={figure()} onWin={() => nextStep()} />;
+      case 'password':
+        return <Password key={index} step={step} asker={cast[step.who]} onDone={(hasCharm) => nextStep({ hasCharm })} />;
+      case 'song':
+        return <Serenade key={index} step={step} band={team} onWin={() => nextStep()} />;
+      case 'wall':
+        return <WallDuel key={index} step={step} me={figure()} onWin={() => nextStep()} />;
+      case 'drive':
+        return <NightDrive key={index} step={step} sleeper={cast[step.sleeper]} me={figure(true)} onWin={() => nextStep()} />;
+      case 'cave':
+        return <CaveEscape key={index} step={step} me={figure()} onWin={() => nextStep()} />;
+      case 'hideout':
+        return <Hideout key={index} step={step} monster={cast[step.monster]} me={figure()} onWin={() => nextStep()} />;
+      case 'entrance':
+        return <Emergence key={index} step={step} member={cast[step.who]} onDone={() => nextStep()} />;
+      case 'tangle':
+        return (
+          <YarnKnots
+            key={index}
+            step={step}
+            monster={cast[step.monster]}
+            captive={cast[step.captive]}
+            hasCharm={state.hasCharm === true}
+            me={figure()}
+            onWin={() => nextStep()}
+          />
+        );
+      case 'volley':
+        return <Volleyball key={index} step={step} rivals={team} me={figure()} onWin={win('volley')} />;
+      case 'grill':
+        return <Barbecue key={index} step={step} guests={team} onWin={win('grill')} />;
+      case 'pairs':
+        return <PairCards key={index} step={step} foe={cast[step.foe]} onWin={win('pairs')} />;
+      case 'showdown':
+        return <LastStand key={index} step={step} foe={cast[step.foe]} helpers={team} stones={past.stones} me={figure()} onWin={win('showdown')} />;
+      case 'farewell':
+        return <Farewell key={index} step={step} crowd={team} me={figure(true)} balloon={state.balloon} onDone={() => nextStep()} />;
+      case 'awards':
+        return <Awards key={index} step={step} earned={earnedTitles(step, state, past.hasCharm)} me={figure()} onDone={(title) => nextStep({ title })} />;
       case 'stone':
         return (
           <main className="story-panel">
@@ -306,10 +437,16 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           actors={actors}
           night={step.type === 'lamps' || step.night}
           isBusy={wiring?.isOpen}
-          paused={!isOnMap || talk !== null || fine !== null || isPainting}
+          paused={!isOnMap || talk !== null || fine !== null || isPainting || hasPopped}
           onReach={handleReach}
           warp={warp}
+          company={company}
+          faceOf={(role) => faceOf(roles, role)}
+          hasLongSight={avatar === 'detective'}
         />
+        {greeting && company.people.some(({ id }) => id === greeting.from.id) && isOnMap && !talk && !wiring?.isOpen && !isPainting && !hasPopped && !fine && (
+          <Greeting hello={greeting} onReply={() => company.greet(greeting.from.id, true)} onClose={dismiss} />
+        )}
         {(isOnMap || step.type === 'talk') && (
           <header className="story-hud">
             <button type="button" className="story-close" aria-label="Salir del capítulo" onClick={() => setIsLeaving(true)}>
@@ -324,7 +461,15 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
                 {'goal' in step && (
                   <span>
                     {step.goal}
-                    {total > 1 && ` (${done.length} de ${total})`}
+                    {total > 1 && bag.length === 0 && <b>{` (${done.length} de ${total})`}</b>}
+                  </span>
+                )}
+                {bag.length > 0 && (
+                  <span className="story-bag">
+                    Llevas
+                    {bag.map((item) => (
+                      <Clue key={item} icon={item} />
+                    ))}
                   </span>
                 )}
               </div>
@@ -338,7 +483,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             )}
           </header>
         )}
-        {renderPanel()}
+        <AvatarContext.Provider value={avatar}>{renderPanel()}</AvatarContext.Provider>
         {step.type === 'lamps' && wiring && (
           <Wiring
             key={wiring.id}
@@ -356,6 +501,15 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           />
         )}
         {fine && <FineTicket fine={fine} name={profile.nickname} onPay={() => setFine(null)} />}
+        {hasPopped && state.balloon && (
+          <BalloonPop
+            balloon={state.balloon}
+            onDone={(balloon) => {
+              setHasPopped(false);
+              update(index, { ...state, balloon });
+            }}
+          />
+        )}
         {isPainting && (
           <BalloonMaker
             title="Tu globo"

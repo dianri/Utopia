@@ -5,21 +5,26 @@ import type { CastMember, Point, StepOf } from '../services/chapter';
 import {
   BLANKET, CAMP, catchCracker, charOf, CRACKERS, crackerAt, emberAt, FIRE, isSafe, MOST_HOLES, newEmberWatch, passEmberTime, putOut,
 } from '../services/embers';
+import type { Cracker } from '../services/embers';
 import { sounds } from '../services/sounds';
 import { Arena, keep, moveTo } from './Arena';
 import { CastFigure } from './Character';
+import { Comfort } from './Comfort';
 import { Contest } from './Contest';
 import type { Phase } from './Contest';
 
+/** Lo que dura el llanto por cada agujero, en segundos. */
+const SOB = 2.5;
+
 interface EmberWatchProps {
   step: StepOf<'embers'>;
-  thrower: CastMember;
+  cast: Record<string, CastMember>;
   me: React.ReactNode;
   onWin: () => void;
 }
 
 /** Petardos en la hoguera: se tocan las ascuas antes de que quemen la mantita. */
-export const EmberWatch: React.FC<EmberWatchProps> = ({ step, thrower, me, onWin }) => {
+export const EmberWatch: React.FC<EmberWatchProps> = ({ step, cast, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const watch = useRef(newEmberWatch());
   const [embers, setEmbers] = useState<number[]>([]);
@@ -27,27 +32,35 @@ export const EmberWatch: React.FC<EmberWatchProps> = ({ step, thrower, me, onWin
   const [thrown, setThrown] = useState(0);
   const [verdict, setVerdict] = useState('');
   const [booms, setBooms] = useState(0);
-  const cracker = useRef<HTMLButtonElement>(null);
+  const [crackers, setCrackers] = useState<Cracker[]>([]);
+  const [isCrying, setIsCrying] = useState(false);
+  const untilCalm = useRef(0);
   const pins = useRef(new Map<number, HTMLElement>());
 
   const draw = () => {
     const state = watch.current;
-    if (cracker.current) cracker.current.hidden = !state.cracker;
-    if (state.cracker) moveTo(cracker.current, crackerAt(state.cracker));
+    for (const cracker of state.crackers) {
+      const pin = pins.current.get(cracker.id);
+      if (pin) pin.hidden = cracker.age < 0;
+      moveTo(pin, crackerAt(cracker));
+    }
     for (const ember of state.embers) {
       const pin = pins.current.get(ember.id);
       moveTo(pin, emberAt(ember));
       pin?.style.setProperty('--char', String(charOf(ember)));
     }
   };
-  const refresh = () => setEmbers(watch.current.embers.map(({ id }) => id));
+  const refresh = () => {
+    setEmbers(watch.current.embers.map(({ id }) => id));
+    setCrackers([...watch.current.crackers]);
+  };
 
   useFrames(phase === 'playing', (seconds) => {
     const state = watch.current;
     for (const event of passEmberTime(state, seconds)) {
-      if (event === 'cracker') {
+      if (event === 'round') {
         setThrown(state.thrown);
-        setVerdict(step.crackers[(state.thrown - 1) % step.crackers.length]);
+        setVerdict(step.crackers[(state.round - 1) % step.crackers.length]);
         sounds.fizz();
       } else if (event === 'boom') {
         setBooms((count) => count + 1);
@@ -56,11 +69,14 @@ export const EmberWatch: React.FC<EmberWatchProps> = ({ step, thrower, me, onWin
         soundEffects.vibrate(120);
       } else {
         setHoles([...state.holes]);
+        setIsCrying(true);
+        untilCalm.current = SOB;
         setVerdict(step.holes[(state.holes.length - 1) % step.holes.length]);
         sounds.wrong();
       }
       refresh();
     }
+    if (untilCalm.current > 0 && (untilCalm.current -= seconds) <= 0) setIsCrying(false);
     draw();
     if (state.holes.length >= MOST_HOLES) {
       setPhase('lost');
@@ -75,11 +91,15 @@ export const EmberWatch: React.FC<EmberWatchProps> = ({ step, thrower, me, onWin
     watch.current = newEmberWatch();
     refresh();
     setHoles([]);
+    setIsCrying(false);
+    untilCalm.current = 0;
     setThrown(0);
     setBooms(0);
     setVerdict('');
     setPhase('playing');
   };
+
+  if (phase === 'lost') return <Comfort {...{ step, cast, me }} onDone={start} />;
 
   const [[left, top], [right, bottom]] = BLANKET;
   return (
@@ -110,29 +130,43 @@ export const EmberWatch: React.FC<EmberWatchProps> = ({ step, thrower, me, onWin
           ))}
         </svg>
         <div className="story-runner" style={{ left: '13%', top: '46%' }}>
-          <CastFigure member={thrower} />
+          <CastFigure member={cast[step.thrower]} />
         </div>
-        <div className="story-runner is-me" style={{ left: '87%', top: '50%' }}>
+        <div className="story-runner story-kid" style={{ left: '66%', top: '61%' }}>
+          <CastFigure member={cast[step.child]} isCrying={isCrying} />
+        </div>
+        <div className="story-runner is-me" style={{ left: '88%', top: '52%' }}>
           {me}
         </div>
-        <button
-          ref={cracker}
-          type="button"
-          aria-label="Petardo"
-          className="story-cracker"
-          hidden
-          onPointerDown={() => {
-            if (phase !== 'playing' || !catchCracker(watch.current)) return;
-            setVerdict(step.caught);
-            sounds.puff();
-          }}
-        >
-          <svg viewBox="0 0 44 44" stroke="#2b1b2f" strokeWidth="3" aria-hidden="true">
-            <path fill="none" stroke="#fff6e0" d="M30 14Q36 4 42 8" />
-            <rect x="8" y="12" width="26" height="13" rx="3" fill="#d9482b" transform="rotate(-25 21 19)" />
-            <circle cx="41" cy="8" r="4" fill="#ffe28a" stroke="none" />
-          </svg>
-        </button>
+        {crackers.map(({ id, isBig }) => (
+          <button
+            key={id}
+            ref={(element) => {
+              keep(pins, id)(element);
+              if (element) draw();
+            }}
+            type="button"
+            aria-label={isBig ? 'Petardo gordo' : 'Petardo'}
+            className={`story-cracker ${isBig ? 'is-big' : ''}`}
+            onPointerDown={() => {
+              const result = phase === 'playing' && catchCracker(watch.current, id);
+              if (!result) return;
+              setVerdict(result === 'big' ? step.big : step.caught);
+              if (result === 'big') return sounds.wrong();
+              refresh();
+              sounds.puff();
+            }}
+          >
+            <svg viewBox="0 0 44 44" stroke="#2b1b2f" strokeWidth="3" aria-hidden="true">
+              <path fill="none" stroke="#fff6e0" d="M30 14Q36 4 42 8" />
+              <g transform="rotate(-25 21 19)">
+                <rect x="8" y="12" width="26" height="13" rx="3" fill={isBig ? '#f2b632' : '#d9482b'} />
+                {isBig && <path fill="#2b1b2f" stroke="none" d="M13 12H18L14 25H9ZM23 12H28L24 25H19Z" />}
+              </g>
+              <circle cx="41" cy="8" r="4" fill="#ffe28a" stroke="none" />
+            </svg>
+          </button>
+        ))}
         {embers.map((id) => (
           <button
             key={id}

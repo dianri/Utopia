@@ -8,6 +8,8 @@ export interface Profile {
   avatar: string;
   /** Tu cara en dibujo (`data:image/…`), o null si usas la del avatar. */
   portrait: string | null;
+  /** Falso mientras no haya visto el aviso de que las demás personas verán su dibujo. */
+  shares_portrait?: boolean;
 }
 
 export type ProfileDraft = Pick<Profile, 'nickname' | 'avatar' | 'portrait'>;
@@ -30,6 +32,9 @@ export const fetchMyProfile = () => call<Profile | null>('get_my_profile');
 
 export const saveProfile = (draft: ProfileDraft) =>
   call<Profile>('save_profile', { p_nickname: draft.nickname, p_avatar: draft.avatar, p_portrait: draft.portrait });
+
+/** Desde ahora las demás personas ven el dibujo. Se llama cuando ya se ha avisado. */
+export const sharePortrait = () => call<Profile>('share_portrait');
 
 export const claimProfile = (code: string) => call<ClaimResult>('claim_profile', { p_code: code });
 

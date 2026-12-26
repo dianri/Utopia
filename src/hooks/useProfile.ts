@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { claimProfile, fetchMyProfile, renewProfileCode, saveProfile } from '../services/profile';
+import { claimProfile, fetchMyProfile, renewProfileCode, saveProfile, sharePortrait } from '../services/profile';
 import type { ClaimResult, Profile, ProfileDraft } from '../services/profile';
 
 /** Recuerda que este móvil tenía perfil, para distinguir «nunca tuvo» de «se ha abierto en otro». */
@@ -92,7 +92,9 @@ export function useProfile() {
     async (draft: ProfileDraft): Promise<boolean> => {
       // `save_profile` crearía uno nuevo si este móvil ya no tiene el suyo
       if (isReady && !(await refresh())) return false;
-      accept(await saveProfile(draft));
+      const profile = await saveProfile(draft);
+      // Donde se guarda la cara se avisa de que la verán
+      accept(profile.portrait && profile.shares_portrait === false ? await sharePortrait() : profile);
       return true;
     },
     [accept, isReady, refresh]

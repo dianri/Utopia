@@ -246,6 +246,10 @@ export class FakeServer {
   chapters: Row[] = [];
   storyMap: Row | null = null;
   storyProgress = new Map<string, Row[]>();
+  storyRoles: Row[] = [];
+  storyUncast = new Set<string>();
+  castingKey = '';
+  canCast = false;
   private online = new Map<string, Row>();
   private nextId = 1;
   private wrongCodes = 0;
@@ -264,6 +268,10 @@ export class FakeServer {
     this.chapters = [];
     this.storyMap = null;
     this.storyProgress.clear();
+    this.storyRoles = [];
+    this.storyUncast.clear();
+    this.castingKey = '';
+    this.canCast = false;
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -374,6 +382,7 @@ export class FakeServer {
       }
       return { data: Object.assign(mine, { nickname: p_nickname, avatar: p_avatar, portrait: p_portrait }), error: null };
     },
+    share_portrait: () => ({ data: Object.assign(this.myProfile()!, { shares_portrait: true }), error: null }),
     claim_profile: ({ p_code }) => {
       if (this.wrongCodes >= 5) return { data: { status: 'wait' }, error: null };
       const profile = this.profiles.find(({ code }) => code === String(p_code).trim().toUpperCase());
@@ -390,9 +399,13 @@ export class FakeServer {
       const mine = this.myProfile();
       return {
         data: mine && {
-          chapters: this.chapters.map(({ title, content, ...info }) =>
-            new Date(info.opens_at).getTime() <= Date.now() ? { ...info, title, content } : info
-          ),
+          chapters: this.chapters.map(({ title, content, ...info }) => {
+            if (new Date(info.opens_at).getTime() > Date.now()) return info;
+            const stepOf = (chapter: number) => this.storyProgress.get(mine.id)?.find((saved) => saved.chapter === chapter)?.step ?? 0;
+            const previous = this.chapters.find(({ chapter }) => chapter === info.chapter - 1);
+            const canPlay = !previous || stepOf(info.chapter) > 0 || stepOf(previous.chapter) >= previous.content.steps.length;
+            return canPlay ? { ...info, title, content } : { ...info, is_waiting: true };
+          }),
           progress: this.storyProgress.get(mine.id) ?? [],
         },
         error: null,
@@ -403,11 +416,59 @@ export class FakeServer {
         const last = (this.storyProgress.get(profile.id) ?? []).filter(({ step }) => step > 0).pop();
         return {
           nickname: profile.nickname, avatar: profile.avatar, is_me: profile === this.myProfile(),
-          chapter: last?.chapter ?? null, step: last?.step ?? null,
+          chapter: last?.chapter ?? null, step: last?.step ?? null, title: null,
+          role: this.storyRoles.find(({ profile_id }) => profile_id === profile.id)?.role ?? null,
         };
       }),
       error: null,
     }),
+    join_story_cast: () => {
+      const mine = this.myProfile();
+      if (!mine) return { data: null, error: null };
+      if (!this.storyUncast.has(mine.id) && !this.storyRoles.some(({ profile_id }) => profile_id === mine.id)) {
+        const free = this.storyRoles.find(({ profile_id, is_director }) => !profile_id && !is_director);
+        if (free) free.profile_id = mine.id;
+      }
+      return {
+        data: {
+          can_cast: this.canCast,
+          roles: this.storyRoles.map(({ role, name, profile_id, is_director }) => {
+            const person = this.profiles.find(({ id }) => id === profile_id);
+            return {
+              role, name, nickname: person?.nickname ?? null, avatar: person?.avatar ?? null,
+              portrait: person?.shares_portrait ? person.portrait : null, is_me: person === mine, is_fixed: is_director === true,
+            };
+          }),
+          players: this.canCast
+            ? this.profiles
+                .filter(({ id }) => !this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === id))
+                .map(({ id, nickname, avatar }) => ({
+                  id, nickname, avatar, role: this.storyRoles.find(({ profile_id }) => profile_id === id)?.role ?? null,
+                }))
+            : [],
+        },
+        error: null,
+      };
+    },
+    unlock_story_casting: ({ p_key }) => {
+      this.canCast ||= p_key === this.castingKey;
+      return { data: this.canCast ? 'ok' : 'wrong', error: null };
+    },
+    assign_story_role: ({ p_player, p_role }) => {
+      if (!this.canCast) return { data: false, error: null };
+      const old = this.storyRoles.find(({ profile_id }) => profile_id === p_player);
+      const next = this.storyRoles.find(({ role }) => role === p_role);
+      const previous = next?.profile_id;
+      if (old) old.profile_id = null;
+      if (!next) this.storyUncast.add(p_player);
+      else {
+        this.storyUncast.delete(p_player);
+        next.profile_id = p_player;
+        if (previous && old) old.profile_id = previous;
+        else if (previous) this.storyUncast.add(previous);
+      }
+      return { data: true, error: null };
+    },
     get_story_map: () => ({ data: this.storyMap, error: null }),
     save_story_progress: ({ p_chapter, p_step, p_state }) => {
       const mine = this.myProfile();
@@ -612,6 +673,7 @@ export class FakeServer {
       this.removeChannel(channel);
       return 'ok';
     },
+    realtime: { setAuth: async () => {} },
     auth: {
       getSession: async () => ({ data: { session: { user: { id: this.userId } } }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),

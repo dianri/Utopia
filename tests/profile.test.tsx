@@ -7,7 +7,7 @@ const MODE = { mode_id: 'story', name: 'Modo de prueba', tagline: 'Texto de la b
 
 const seedProfile = (overrides: Record<string, unknown> = {}) => {
   const profile = {
-    id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: null,
+    id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: 'data:image/webp;base64,AAAA', shares_portrait: true,
     active_user_id: server.userId, ...overrides,
   };
   server.profiles.push(profile);
@@ -85,6 +85,8 @@ describe('perfil', () => {
   it('crea el personaje, enseña su código y lo recuerda al volver', async () => {
     await openMode();
     await click('Crear mi personaje');
+    expect(isVisible('Ponle tu cara')).toBe(true);
+    await click('Ahora no');
     await click('Guardar');
     expect(isVisible(/al menos 2 letras/)).toBe(true);
     expect(server.profiles).toEqual([]);
@@ -164,7 +166,27 @@ describe('perfil', () => {
     await click('Crear mi personaje');
     await click('Hacerme un selfie');
     expect(isVisible(/No puedo usar la cámara/)).toBe(true);
+    await click('Ahora no');
     fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     expect(isVisible('¿Quién vas a ser?')).toBe(true);
+  });
+
+  it('pide la cara al entrar a quien no la tiene, y se puede dejar para otro día', async () => {
+    seedProfile({ portrait: null, shares_portrait: false });
+    await openMode();
+    expect(isVisible('Ponle tu cara')).toBe(true);
+    await click('Ahora no');
+    expect(isVisible(`¡Hola, ${ME}!`)).toBe(true);
+    expect(server.profiles[0].shares_portrait).toBe(false);
+  });
+
+  it('a quien ya tenía el dibujo le avisa antes de enseñarlo', async () => {
+    const profile = seedProfile({ shares_portrait: false });
+    await openMode();
+    expect(isVisible(/Tus amigos verán este dibujo/)).toBe(true);
+    expect(profile.shares_portrait).toBe(false);
+    await click('Me gusta');
+    expect(profile.shares_portrait).toBe(true);
+    expect(isVisible(`¡Hola, ${ME}!`)).toBe(true);
   });
 });
