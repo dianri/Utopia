@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
+import { useCast } from '../hooks/useCast';
 import { useStory } from '../hooks/useStory';
 import { balloonFor, fetchTown, isOpen, missionStart, progressOf, wonStones } from '../services/chapter';
 import type { OpenChapter, Progress, TownData } from '../services/chapter';
@@ -33,6 +34,7 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day:
 /** Inicio del modo: el personaje, los capítulos y los recuerdos ganados. */
 export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowCode }) => {
   const { story, hasFailed, load, advance } = useStory(profile.id);
+  const { cast, refresh } = useCast(profile.id);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
@@ -55,15 +57,20 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       <Chapter
         past={{ stones: wonStones(story!).length, hasCharm: story!.progress.some(({ state }) => state.hasCharm) }}
         {...{ chapter, town, profile, only }}
+        roles={cast.roles}
         saved={from}
         isReplay={isReplay}
         onProgress={isReplay ? () => {} : advance}
-        onExit={() => setPlaying(null)}
+        onExit={() => {
+          setPlaying(null);
+          // Por si mientras tanto ha entrado más gente
+          void refresh();
+        }}
       />
     );
   }
 
-  if (isListOpen && story) return <Players story={story} onBack={() => setIsListOpen(false)} />;
+  if (isListOpen && story) return <Players story={story} cast={cast} onCastChange={refresh} onBack={() => setIsListOpen(false)} />;
 
   const stones = story ? wonStones(story) : [];
   if (isAlbumOpen) {

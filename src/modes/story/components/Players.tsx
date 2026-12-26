@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useBackButton } from '../../../hooks/useBackButton';
 import { toAvatarId } from '../services/avatars';
 import { fetchPlayers, isOpen, missionAt } from '../services/chapter';
 import type { StoryData, StoryPlayer } from '../services/chapter';
+import type { StoryCast } from '../services/roles';
+import { Casting } from './Casting';
 import { Character } from './Character';
 
 /** Sin el nombre de la misión, para no contar lo que viene a quien va por detrás. */
@@ -13,11 +16,22 @@ const whereabouts = ({ chapter, step }: StoryPlayer, story: StoryData) => {
   return `Capítulo ${chapter}${mission ? `, misión ${mission.number} de ${mission.total}` : ''}`;
 };
 
+interface PlayersProps {
+  story: StoryData;
+  cast: StoryCast;
+  onCastChange: () => Promise<void>;
+  onBack: () => void;
+}
+
 /** Quién juega y por dónde va cada persona. */
-export const Players: React.FC<{ story: StoryData; onBack: () => void }> = ({ story, onBack }) => {
+export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onBack }) => {
   const [players, setPlayers] = useState<StoryPlayer[] | null>(null);
+  const [isCasting, setIsCasting] = useState(false);
+  useBackButton(isCasting, () => setIsCasting(false));
   const [attempt, setAttempt] = useState(0);
   const [hasFailed, setHasFailed] = useState(false);
+
+  const roleOf = ({ nickname }: StoryPlayer) => cast.roles.find((role) => role.nickname === nickname)?.name;
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +46,8 @@ export const Players: React.FC<{ story: StoryData; onBack: () => void }> = ({ st
       cancelled = true;
     };
   }, [attempt]);
+
+  if (isCasting) return <Casting roles={cast.roles} onChange={onCastChange} onBack={() => setIsCasting(false)} />;
 
   return (
     <main>
@@ -53,10 +69,16 @@ export const Players: React.FC<{ story: StoryData; onBack: () => void }> = ({ st
               {player.nickname}
               {player.is_me && ' (tú)'}
             </h2>
+            {roleOf(player) && <p>Hace de {roleOf(player)}</p>}
             <p>{whereabouts(player, story)}</p>
           </div>
         </article>
       ))}
+      {cast.is_director && (
+        <button type="button" className="story-button main" onClick={() => setIsCasting(true)}>
+          Cambiar el reparto
+        </button>
+      )}
       <button type="button" className="story-button" onClick={onBack}>
         Volver
       </button>

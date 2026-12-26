@@ -14,6 +14,7 @@ import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke }
 import { CAR_Y, heightOf, isHome, MOST_JOLTS, newDrive, passDriveTime } from '../src/modes/story/services/drive';
 import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
 import { newGrill, passGrillTime, stageOf, TO_SERVE, touchPiece } from '../src/modes/story/services/grill';
+import { castPeople, notCast } from '../src/modes/story/services/roles';
 import { cover, isAllPaired, newPairs, turnUp } from '../src/modes/story/services/pairs';
 import { FEW_HURTS, isBeaten, newShowdown, passShowdownTime, spotOf } from '../src/modes/story/services/showdown';
 import { isVolleyOver, newVolley, passVolleyTime, POINTS } from '../src/modes/story/services/volley';
@@ -176,6 +177,39 @@ describe('capítulos', () => {
       'Ha acabadoHa terminado el capítulo 1',
       'Ni casoTodavía no ha empezado',
     ]);
+  });
+
+  it('cada persona recibe un personaje libre y las demás la ven en él', async () => {
+    server.storyRoles = [
+      { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: null },
+      { role: 'ana', name: 'Personaje', profile_id: 'p2' },
+      { role: 'luis', name: 'Otro', profile_id: null },
+    ];
+    server.profiles.push({ id: 'p2', nickname: 'Otra persona', avatar: 'bandit' });
+    server.storyProgress.set('profile-seed', [{ chapter: 1, step: 2, state: { at: [270, 20] } }]);
+    await openStory();
+    await click('Quién juega');
+    await waitUntil('tener personaje', () => isVisible('Hace de Otro'));
+    expect(screen.queryByRole('button', { name: 'Cambiar el reparto' })).toBeNull();
+    await click('Volver');
+    await click('Seguir');
+    await waitUntil('verla en el mapa', () => screen.queryAllByRole('img', { name: 'Personaje, Otra persona' }).length > 0);
+  });
+
+  it('quien dirige cambia los personajes de manos', async () => {
+    server.storyRoles = [
+      { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: 'profile-seed' },
+      { role: 'ana', name: 'Personaje', profile_id: 'p2' },
+      { role: 'luis', name: 'Otro', profile_id: null },
+    ];
+    server.profiles.push({ id: 'p2', nickname: 'Otra persona', avatar: 'bandit' });
+    await openStory();
+    await click('Quién juega');
+    await click('Cambiar el reparto');
+    await click(/Personaje/);
+    await click(/Otro/);
+    await waitUntil('cambiarlo', () => isVisible('Cambiado.'));
+    expect(server.storyRoles.map(({ profile_id }) => profile_id)).toEqual(['profile-seed', null, 'p2']);
   });
 
   it('el botón de atrás cierra lo último que se abrió, y al final sale del modo', async () => {
@@ -1014,6 +1048,18 @@ describe('juegos de noche', () => {
     await walkTo('Quiere manta', 'Gracias por la manta');
     await click('Seguir');
     expect(isVisible('Fin de prueba')).toBe(true);
+  });
+});
+
+describe('reparto', () => {
+  it('no cambia el personaje de quien juega, ni los monstruos, ni los que están libres', () => {
+    const role = { name: '', nickname: 'Alguien', avatar: 'mage', is_me: false };
+    const cast = castPeople(CONTENT.cast, [{ ...role, role: 'ana' }, { ...role, role: 'bicho' }]);
+    expect(cast.ana.person).toEqual({ nickname: 'Alguien', avatar: 'mage' });
+    expect(cast.bicho.person).toBeUndefined();
+    expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', is_me: true }]).ana.person).toBeUndefined();
+    expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', nickname: null, avatar: null }]).ana.person).toBeUndefined();
+    expect(notCast([{ nickname: 'Alguien' }, { nickname: 'Nadie' }], [cast.ana])).toEqual([{ nickname: 'Nadie' }]);
   });
 });
 

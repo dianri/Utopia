@@ -188,6 +188,39 @@
   width: 56px;
   flex: none;
 }
+.story-role {
+  width: 100%;
+  border: 3px solid transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.story-role.is-picked {
+  border-color: var(--ink);
+  background: #ffe28a;
+}
+.story-role strong {
+  display: block;
+}
+.story-role-free {
+  flex: none;
+  width: 56px;
+  font-size: 32px;
+  font-weight: 800;
+  text-align: center;
+  opacity: 0.4;
+}
+.story-role-status {
+  position: sticky;
+  bottom: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff6e0;
+}
+.story-role-status:empty {
+  display: none;
+}
 .story-stage {
   position: fixed;
   inset: 0;

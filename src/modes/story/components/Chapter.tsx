@@ -8,6 +8,8 @@ import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
 import { bagOf, earnedTitles, missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, Merit, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
+import { castPeople } from '../services/roles';
+import type { Role } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
@@ -68,6 +70,8 @@ interface ChapterProps {
   chapter: OpenChapter;
   town: TownData;
   profile: Profile;
+  /** Quién hace de cada personaje. */
+  roles: Role[];
   saved: Progress;
   isReplay: boolean;
   /** Lo conseguido en toda la historia. */
@@ -86,8 +90,9 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, past, only, onProgress, onExit }) => {
-  const { cast, steps, start } = chapter.content;
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles, saved, isReplay, past, only, onProgress, onExit }) => {
+  const { steps, start } = chapter.content;
+  const cast = useMemo(() => castPeople(chapter.content.cast, roles), [chapter, roles]);
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);

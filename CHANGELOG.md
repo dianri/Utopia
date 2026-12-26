@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.36.0 · Reparto en el modo en desarrollo:** cada persona que entra recibe un personaje libre y las demás la ven a ella en él, con su disfraz y su apodo. Quien dirige puede cambiarlos de manos en «Quién juega». Los papeles están en `story_roles` y se cargan con el contenido. Migración `add_story_roles` (en `public`, `add_story_roles_public`).
 - **v1.35.1 · Un cartel que quedaba tapado en el modo en desarrollo:** el que sale entre rondas del último juego va ahora por delante del personaje.
 - **v1.35.0 · Más juegos y un final en el modo en desarrollo:** pasos `volley`, `grill`, `pairs` y `showdown`, con sus reglas en `services/`, y dos pantallas, `farewell` y `awards`. Quedar bien en un juego se apunta en el progreso (`merits`) y da títulos; el elegido (`title`) lo ven las demás personas. Cada disfraz tiene un tercer poder. Migración `add_story_titles` (en `public`, `add_story_titles_public`); el contenido que usa los pasos nuevos se carga después de subir la web.
 - **v1.34.1 · Al terminar `song` se ve el final de la letra en grande, en el modo en desarrollo (`finale`):** sin migración; el contenido se carga antes de subir la web.

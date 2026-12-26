@@ -246,6 +246,7 @@ export class FakeServer {
   chapters: Row[] = [];
   storyMap: Row | null = null;
   storyProgress = new Map<string, Row[]>();
+  storyRoles: Row[] = [];
   private online = new Map<string, Row>();
   private nextId = 1;
   private wrongCodes = 0;
@@ -264,6 +265,7 @@ export class FakeServer {
     this.chapters = [];
     this.storyMap = null;
     this.storyProgress.clear();
+    this.storyRoles = [];
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -408,6 +410,31 @@ export class FakeServer {
       }),
       error: null,
     }),
+    join_story_cast: () => {
+      const mine = this.myProfile();
+      if (!mine) return { data: null, error: null };
+      if (!this.storyRoles.some(({ profile_id }) => profile_id === mine.id)) {
+        const free = this.storyRoles.find(({ profile_id, is_director }) => !profile_id && !is_director);
+        if (free) free.profile_id = mine.id;
+      }
+      return {
+        data: {
+          is_director: this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === mine.id),
+          roles: this.storyRoles.map(({ role, name, profile_id }) => {
+            const person = this.profiles.find(({ id }) => id === profile_id);
+            return { role, name, nickname: person?.nickname ?? null, avatar: person?.avatar ?? null, is_me: person === mine };
+          }),
+        },
+        error: null,
+      };
+    },
+    swap_story_roles: ({ p_role, p_other }) => {
+      const mine = this.myProfile();
+      if (!this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === mine?.id)) return { data: false, error: null };
+      const [a, b] = [p_role, p_other].map((name) => this.storyRoles.find(({ role }) => role === name)!);
+      [a.profile_id, b.profile_id] = [b.profile_id, a.profile_id];
+      return { data: true, error: null };
+    },
     get_story_map: () => ({ data: this.storyMap, error: null }),
     save_story_progress: ({ p_chapter, p_step, p_state }) => {
       const mine = this.myProfile();
