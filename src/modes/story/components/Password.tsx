@@ -3,6 +3,9 @@ import type { CastMember, StepOf } from '../services/chapter';
 import { sounds } from '../services/sounds';
 import { CastFigure } from './Character';
 
+/** Letras que nunca se enseñan, por muchas pistas que se pidan. */
+const SECRET = 3;
+
 const plain = (text: string) => text.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
 
 interface PasswordProps {
@@ -15,7 +18,15 @@ interface PasswordProps {
 export const Password: React.FC<PasswordProps> = ({ step, asker, onDone }) => {
   const [guess, setGuess] = useState('');
   const [fails, setFails] = useState(0);
+  /** Letras a la vista. Se empieza con la primera y la última. */
+  const [shown, setShown] = useState([0, step.word.length - 1]);
   const [isRight, setIsRight] = useState(false);
+
+  const hidden = [...step.word].map((_, i) => i).filter((i) => !shown.includes(i));
+  const reveal = () => {
+    setShown([...shown, hidden[Math.floor(Math.random() * hidden.length)]]);
+    sounds.sparkle();
+  };
 
   const say = (event: React.FormEvent) => {
     event.preventDefault();
@@ -37,6 +48,12 @@ export const Password: React.FC<PasswordProps> = ({ step, asker, onDone }) => {
       </div>
       <h1>{step.title}</h1>
       <p role="status">{isRight ? step.right : fails > 0 ? step.wrong[(fails - 1) % step.wrong.length] : step.text}</p>
+      {!isRight && <p className="story-power">Pista: {step.clue}</p>}
+      <div className="story-slots" role="img" aria-label={`${step.word.length} letras`}>
+        {[...step.word].map((letter, i) => (
+          <b key={i}>{isRight || shown.includes(i) ? letter : '\u00a0'}</b>
+        ))}
+      </div>
       {isRight ? (
         <button type="button" className="story-button main" onClick={() => onDone(true)}>
           Seguir
@@ -56,6 +73,11 @@ export const Password: React.FC<PasswordProps> = ({ step, asker, onDone }) => {
           <button type="submit" className="story-button main">
             Decir la palabra
           </button>
+          {hidden.length > SECRET && (
+            <button type="button" className="story-button" onClick={reveal}>
+              Dame otra letra
+            </button>
+          )}
           <button type="button" className="story-button" onClick={() => onDone(false)}>
             {step.skip}
           </button>

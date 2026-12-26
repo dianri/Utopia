@@ -6,7 +6,7 @@ import type { StepOf } from '../services/chapter';
 import { CAVE, isCaught, isOut, LENGTH, MY_X, newCaveRun, passCaveTime } from '../services/cave';
 import type { CaveRun } from '../services/cave';
 import { sounds } from '../services/sounds';
-import { Arena, moveTo } from './Arena';
+import { Arena, keep, moveTo } from './Arena';
 import { Contest } from './Contest';
 import type { Phase } from './Contest';
 
@@ -26,6 +26,11 @@ const Spider: React.FC<{ x: number; y: number; size?: number }> = ({ x, y, size 
   </g>
 );
 
+/** Las del techo: solo se dibujan las que caben en pantalla, y al salir por un lado vuelven por el otro. */
+const DANGLERS = 8;
+const DANGLER_GAP = 58;
+const THREAD = 230;
+
 /** La cueva entera, que se dibuja una vez y luego solo se desliza. */
 const Rock: React.FC<{ run: CaveRun }> = React.memo(({ run }) => {
   const width = LENGTH + CAVE.width;
@@ -34,12 +39,6 @@ const Rock: React.FC<{ run: CaveRun }> = React.memo(({ run }) => {
     <svg viewBox={`0 0 ${width} ${CAVE.height}`} style={{ width: `${(width / CAVE.width) * 100}cqw` }} className="story-rock" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
       <path fill="#6d6580" d={`M-9 -9V${CEILING}${ceiling}L${width} ${CEILING}V-9Z`} />
       <path fill="#6d6580" d={`M-9 ${FLOOR}H${width}V${CAVE.height + 9}H-9Z`} />
-      {/* Las manchas del techo */}
-      <g fill="#2b1b2f" stroke="none">
-        {Array.from({ length: Math.floor(LENGTH / 46) }, (_, i) => (
-          <path key={i} transform={`translate(${i * 46 + ((i * 17) % 13)} ${24 + ((i * 29) % 40)}) rotate(${(i * 47) % 180})`} d="M-12 0Q-10 -10 2 -8Q14 -10 13 2Q8 11 -3 8Q-13 9 -12 0Z" />
-        ))}
-      </g>
       <path fill="#ffe9a8" stroke="none" d={`M${LENGTH + MY_X + 60} ${CEILING + 6}H${width}V${FLOOR - 2}H${LENGTH + MY_X + 40}Z`} />
     </svg>
   );
@@ -65,8 +64,27 @@ export const CaveEscape: React.FC<CaveEscapeProps> = ({ step, me, onWin }) => {
   const swarm = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLSpanElement>(null);
+  const danglers = useRef(new Map<number, HTMLElement>());
+  const clock = useRef(0);
   const untilStep = useRef(0);
 
+  /** Suben y bajan por su hilo, cada una a su aire, sin llegar a la cabeza de quien pasa. */
+  const drawDanglers = () => {
+    const { x, lows } = state.current;
+    const first = Math.floor(x / DANGLER_GAP);
+    for (let i = 0; i < DANGLERS; i++) {
+      const spot = first + ((((i - first) % DANGLERS) + DANGLERS) % DANGLERS);
+      const at = spot * DANGLER_GAP - MY_X;
+      const isLow = lows.some(({ from, to }) => at > from - 6 && at < to + 6);
+      const swing = (1 + Math.sin(clock.current * (1.5 + (spot % 4) * 0.4) + spot * 2.1)) / 2;
+      moveTo(danglers.current.get(i), [spot * DANGLER_GAP - x, isLow ? LOW + 3 + swing * 10 : CEILING + 6 + swing * 48]);
+    }
+  };
+
+  useFrames(phase !== 'won', (seconds) => {
+    clock.current += seconds;
+    drawDanglers();
+  });
   useFrames(phase === 'playing', (seconds) => {
     const game = state.current;
     const event = passCaveTime(game, isHolding.current, seconds);
@@ -138,6 +156,14 @@ export const CaveEscape: React.FC<CaveEscapeProps> = ({ step, me, onWin }) => {
         <div ref={rock} className="story-runner">
           <Rock run={run} />
         </div>
+        {Array.from({ length: DANGLERS }, (_, i) => (
+          <div key={i} ref={keep(danglers, i)} className="story-dangler">
+            <svg viewBox={`-24 ${-THREAD} 48 ${THREAD + 18}`} aria-hidden="true" stroke="#2b1b2f">
+              <path stroke="#f2f4ff" strokeWidth="2" d={`M0 ${-THREAD}V-6`} />
+              <Spider x={0} y={0} size={1.1} />
+            </svg>
+          </div>
+        ))}
         <div className="story-runner is-me" style={{ left: `${(MY_X / CAVE.width) * 100}%`, top: `${((FLOOR + 4) / CAVE.height) * 100}%` }}>
           <div ref={body} className={`story-caver ${phase === 'playing' ? 'is-running' : ''}`}>
             {me}

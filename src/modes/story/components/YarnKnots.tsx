@@ -115,7 +115,7 @@ export const YarnKnots: React.FC<YarnKnotsProps> = ({ step, monster, captive, ha
     <Contest
       {...{ step, phase, onWin }}
       verdict={verdict || 'Arrastra los nudos hasta que no quede ningún hilo rojo'}
-      score={`Lío ${round + 1} de ${ROUNDS.length} · Hilos cruzados: ${loose.filter(Boolean).length}`}
+      score={`Enredo ${round + 1} de ${ROUNDS.length} · Hilos cruzados: ${loose.filter(Boolean).length}`}
       onStart={start}
       controls={
         <div className="story-meter">

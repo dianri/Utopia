@@ -11,8 +11,7 @@ import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
 import { isCaught, isOut, isUnderLow, newCaveRun, passCaveTime } from '../src/modes/story/services/cave';
 import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke } from '../src/modes/story/services/hideout';
-import { isClean, newScrub, passScrubTime, rub } from '../src/modes/story/services/scrub';
-import { isAcross, newSneak, passSneakTime, PUDDLE, startJump } from '../src/modes/story/services/sneak';
+import { CAR_Y, heightOf, isHome, MOST_JOLTS, newDrive, passDriveTime } from '../src/modes/story/services/drive';
 import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
 import { crossed, isCrossing, isUntangled, newTangle, passTangleTime } from '../src/modes/story/services/tangle';
 import { FIELD, isAllFound, newTorchHunt, passTorchTime } from '../src/modes/story/services/torch';
@@ -867,14 +866,20 @@ describe('juegos de noche', () => {
     expect(isAllFound(hunt)).toBe(false);
   });
 
-  it('las notas se aciertan en su momento; tocar por tocar cuenta como fallo', () => {
-    const song = newSong();
-    expect(pluck(song, 0)).toBeNull();
+  it('las notas se aciertan en su momento; tocar por tocar deja muda esa cuerda', () => {
+    const song = newSong(6);
+    expect(song.notes.map(({ word }) => word).slice(0, 7)).toEqual([0, 1, 2, 3, 4, 5, 0]);
+    song.clock = song.notes[0].at - 0.5;
+    expect(pluck(song, song.notes[0].string)).toBeNull();
+    song.clock = song.notes[0].at - 0.2;
+    expect(pluck(song, song.notes[0].string)).toBeNull();
+    song.clock = 0;
+    song.muted.fill(0);
     while (!isOver(song)) {
       passSongTime(song, SECOND);
       song.notes.filter((note) => !note.result && note.at <= song.clock).forEach(({ string }) => expect(pluck(song, string)).not.toBeNull());
     }
-    expect(song.misses).toBe(1);
+    expect(song.misses).toBe(0);
   });
 
   it('el muro se sube con la fuerza justa y fallar rompe el pantalón', () => {
@@ -890,37 +895,24 @@ describe('juegos de noche', () => {
     }
   });
 
-  it('de puntillas solo hace ruido quien anda mientras miran o pisa un charco', () => {
-    const sneak = newSneak();
-    while (!isAcross(sneak)) {
-      const isNearPuddle = sneak.puddles.some((from) => sneak.x > from - 3 && sneak.x <= from);
-      if (sneak.sleep === 'asleep' && isNearPuddle) startJump(sneak);
-      passSneakTime(sneak, sneak.sleep === 'asleep' && !isNearPuddle, SECOND);
+  it('siempre hay hueco para llegar a la casa sin un bote, y seguir recto despierta a quien duerme', () => {
+    for (let i = 0; i < 20; i++) {
+      const drive = newDrive();
+      while (!isHome(drive)) {
+        const next = drive.hazards.filter((hazard) => heightOf(drive, hazard) < CAR_Y + 45 && heightOf(drive, hazard) > CAR_Y - 190);
+        const reach = (x: number) => Math.min(...next.map((hazard) => Math.abs(hazard.x + hazard.drift * 24 - x)), 99) - Math.abs(x - drive.x) / 20;
+        const goal = [80, 100, 140, 180, 220, 260, 280].reduce((best, x) => (reach(x) > reach(best) ? x : best));
+        passDriveTime(drive, goal, SECOND);
+      }
+      expect(drive.jolts).toBeLessThan(MOST_JOLTS);
     }
-    expect(sneak.noises).toBe(0);
-
-    const clumsy = newSneak();
-    clumsy.x = clumsy.puddles[0] + PUDDLE / 2;
-    expect(passSneakTime(clumsy, false, 0)).toEqual(['splash']);
-    Object.assign(clumsy, { x: 0, truce: 0, sleep: 'looking', untilTurn: 9 });
-    expect(passSneakTime(clumsy, true, SECOND)).toEqual(['noise']);
-  });
-
-  it('limpiar sin parar a respirar acaba en arcada, y parando se limpia todo', () => {
-    const rushed = newScrub();
-    while (rushed.gags === 0) passScrubTime(rushed, true, SECOND);
-    expect(rushed.stains.length).toBeGreaterThanOrEqual(10);
-    expect(rub(rushed, [70, 92], [90, 92])).toBe(0);
-
-    const calm = newScrub();
-    for (let i = 0; i < 60 * 90 && !isClean(calm); i++) {
-      const isInside = i % 180 < 90;
-      passScrubTime(calm, isInside, SECOND);
-      const [x, y] = calm.stains[0]?.at ?? [0, 0];
-      if (isInside) rub(calm, [x - 8, y], [x + 8, y]);
+    let asleep = 0;
+    for (let i = 0; i < 20; i++) {
+      const drive = newDrive();
+      while (!isHome(drive)) passDriveTime(drive, null, SECOND);
+      if (drive.jolts < MOST_JOLTS) asleep++;
     }
-    expect(isClean(calm)).toBe(true);
-    expect(calm.gags).toBe(0);
+    expect(asleep).toBeLessThan(5);
   });
 
   it('en la cueva se sale agachándose donde baja el techo; a gatas todo el rato, te alcanzan', () => {
@@ -953,7 +945,7 @@ describe('juegos de noche', () => {
     expect(events).toContain('bark');
   });
 
-  it('los líos empiezan cruzados, siempre tienen solución y el monstruo vuelve a enredar', () => {
+  it('los nudos empiezan cruzados, siempre tienen solución y el monstruo vuelve a enredar', () => {
     expect(isCrossing([[0, 0], [10, 10], [0, 10], [10, 0]], [0, 1], [2, 3])).toBe(true);
     expect(isCrossing([[0, 0], [10, 10], [0, 10]], [0, 1], [1, 2])).toBe(false);
     for (const round of [0, 1, 2]) {
@@ -973,12 +965,13 @@ describe('juegos de noche', () => {
 
   it('la palabra vale con o sin acentos y mayúsculas, y se puede seguir sin saberla', () => {
     const onDone = vi.fn();
-    const step = { title: 'Puerta', text: '¿Palabra?', word: 'árbol', wrong: ['No es esa'], right: 'Pasa', skip: 'No la sé' };
+    const step = { title: 'Puerta', text: '¿Palabra?', word: 'árbol', clue: 'da sombra', wrong: ['No es esa'], right: 'Pasa', skip: 'No la sé' };
     render(<Password step={step as StepOf<'password'>} asker={{ name: 'Alguien', look: {} }} onDone={onDone} />);
     const say = (word: string) => {
       fireEvent.change(screen.getByLabelText('La palabra'), { target: { value: word } });
       fireEvent.click(screen.getByRole('button', { name: 'Decir la palabra' }));
     };
+    expect(isVisible('Pista: da sombra')).toBe(true);
     say('mesa');
     expect(isVisible('No es esa')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));

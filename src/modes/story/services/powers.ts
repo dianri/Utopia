@@ -19,7 +19,7 @@ export const POWERS: Record<AvatarId, Power[]> = {
   ],
   assassin: [
     { text: 'Empiezas la guerra de migas tirando de tres en tres.', in: 'crumbs' },
-    { text: 'Andas sin ruido: de puntillas te perdonan un fallo más.', in: 'sneak' },
+    { text: 'Conduces con suavidad: te perdonan un bote más en el coche.', in: 'drive' },
   ],
   detective: [
     { text: 'Ves desde lejos qué hay detrás de cada flecha y a qué distancia.', in: 'visit' },
