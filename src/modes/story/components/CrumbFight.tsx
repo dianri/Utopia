@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
+import { usePower } from '../hooks/usePower';
 import type { CastMember, StepOf } from '../services/chapter';
 import { FOES_Y, HITS_TO_WIN, MOST_SPLATS, MY_Y, newCrumbFight, passCrumbTime, TABLE } from '../services/crumbFight';
 import type { Crumb } from '../services/crumbFight';
@@ -13,6 +14,8 @@ import { TableTop } from './Feast';
 
 /** Nunca hay más en el aire a la vez. */
 const MOST_CRUMBS = 26;
+/** Segundos que el asesino empieza tirando de tres en tres. */
+const FIRST_BOOST = 10;
 
 /** Chorizo, o morcilla dentro de `.is-dark`. */
 const Sausage: React.FC = () => (
@@ -32,11 +35,13 @@ interface CrumbFightProps {
 
 /** Guerra de migas: se tira sin parar mientras se esquivan las del otro lado de la mesa. */
 export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin }) => {
+  const firstBoost = usePower('assassin') ? FIRST_BOOST : 0;
+  const mostSplats = MOST_SPLATS + (usePower('merchant') ? 2 : 0);
   const [phase, setPhase] = useState<Phase>('ready');
   const [hits, setHits] = useState(0);
   const [splats, setSplats] = useState(0);
   const [verdict, setVerdict] = useState('');
-  const fight = useRef(newCrumbFight(team.length));
+  const fight = useRef(newCrumbFight(team.length, firstBoost));
   const goal = useRef<number | null>(null);
   const myRef = useRef<HTMLDivElement>(null);
   const treat = useRef<HTMLDivElement>(null);
@@ -87,14 +92,14 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
     if (state.hits >= HITS_TO_WIN) {
       setPhase('won');
       soundEffects.playVictoryFanfare();
-    } else if (state.splats >= MOST_SPLATS) {
+    } else if (state.splats >= mostSplats) {
       setPhase('lost');
       soundEffects.playDefeat();
     }
   });
 
   const start = () => {
-    fight.current = newCrumbFight(team.length);
+    fight.current = newCrumbFight(team.length, firstBoost);
     goal.current = null;
     setHits(0);
     setSplats(0);
@@ -106,7 +111,7 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
     <Contest
       {...{ step, phase, onWin }}
       verdict={verdict || 'Arrastra el dedo a los lados: las migas salen solas'}
-      score={`Aciertos: ${Math.min(hits, HITS_TO_WIN)} de ${HITS_TO_WIN} · Te han dado: ${splats} de ${MOST_SPLATS}`}
+      score={`Aciertos: ${Math.min(hits, HITS_TO_WIN)} de ${HITS_TO_WIN} · Te han dado: ${splats} de ${mostSplats}`}
       onStart={start}
     >
       <Arena height={TABLE.height} className="story-crumbs" onPoint={(point) => (goal.current = point && point[0])}>

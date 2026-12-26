@@ -45,7 +45,14 @@ export const BALLOON_PATTERNS = [
 ];
 
 /** Dónde va cada tirita y su giro; a partir de la tercera ya no se ven más. */
-const PATCHES = [[58, 66, -38], [18, 74, 30], [54, 20, 14]];
+export const PATCHES = [[58, 66, -38], [18, 74, 30], [54, 20, 14]];
+
+export const Plaster: React.FC = () => (
+  <>
+    <rect x="-19" y="-7" width="38" height="14" rx="7" fill="#f0c4a0" strokeWidth="3" />
+    <rect x="-6" y="-7" width="12" height="14" fill="#fff6e0" stroke="none" />
+  </>
+);
 
 /** Globo de 80 × 130, para usar dentro de un SVG. */
 export const BalloonShape: React.FC<Balloon> = ({ color, pattern, drawing, patches = 0 }) => {
@@ -67,8 +74,7 @@ export const BalloonShape: React.FC<Balloon> = ({ color, pattern, drawing, patch
       </g>
       {PATCHES.slice(0, patches).map(([x, y, turn]) => (
         <g key={turn} transform={`translate(${x} ${y}) rotate(${turn})`}>
-          <rect x="-19" y="-7" width="38" height="14" rx="7" fill="#f0c4a0" strokeWidth="3" />
-          <rect x="-6" y="-7" width="12" height="14" fill="#fff6e0" stroke="none" />
+          <Plaster />
         </g>
       ))}
       <path fill="none" d={outline} />

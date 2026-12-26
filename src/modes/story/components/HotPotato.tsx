@@ -1,6 +1,7 @@
 import React, { useReducer, useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
+import { usePower } from '../hooks/usePower';
 import type { CastMember, Point, StepOf } from '../services/chapter';
 import { FLIGHT, isPotatoWon, LIVES, ME, MOST_DIGITS, newHotPotato, passPotatoTime, sayNumber } from '../services/hotPotato';
 import type { Answer, HotPotato as Game } from '../services/hotPotato';
@@ -38,7 +39,9 @@ interface HotPotatoProps {
 /** Patata caliente: el globo se suelta acertando un número, con «más» y «menos» como pistas, antes de que reviente. */
 export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
-  const newGame = () => newHotPotato(step.ring.map((who) => step.cheats.includes(who)), step.questions);
+  const allLives = LIVES + (usePower('jester') ? 1 : 0);
+  const hasHints = usePower('mage');
+  const newGame = () => newHotPotato(step.ring.map((who) => step.cheats.includes(who)), step.questions, { lives: allLives, hasHints });
   const game = useRef<Game>(null as never);
   game.current ??= newGame();
   // La partida cambia en cada fotograma; solo se vuelve a pintar cuando pasa algo
@@ -67,7 +70,7 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     );
     if (wasFlying && state.flight <= 0) {
       if (state.holder === ME) {
-        setVerdict('¡Te toca! Di un número');
+        setVerdict(hasHints ? `¡Te toca! ${hint(state)}` : '¡Te toca! Di un número');
         soundEffects.vibrate(40);
       } else setVerdict(`Responde: ${ring[state.holder].name}`);
       setShout(null);
@@ -159,7 +162,7 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
           </strong>
         )}
         <p className="story-lives">
-          Vidas: {lives} de {LIVES}
+          Vidas: {lives} de {allLives}
         </p>
         <div ref={balloon} className="story-hot-balloon" hidden={phase !== 'playing'}>
           <svg viewBox="-16 -16 112 156" stroke="#2b1b2f" strokeWidth="5" strokeLinejoin="round" aria-hidden="true">

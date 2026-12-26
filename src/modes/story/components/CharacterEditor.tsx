@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import { NICKNAME_MAX, NICKNAME_MIN } from '../../../services/profile';
 import type { Profile, ProfileDraft } from '../../../services/profile';
-import { AVATARS } from '../services/avatars';
+import { AVATARS, toAvatarId } from '../services/avatars';
+import { POWERS } from '../services/powers';
 import { NoFaceError, drawPortrait, readPhoto } from '../services/portrait';
 import { Character } from './Character';
 import { LeavePrompt } from './LeavePrompt';
@@ -99,6 +100,7 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
             </button>
           ))}
         </div>
+        <p className="story-power">Su poder: {POWERS[toAvatarId(avatar)].text}</p>
       </section>
 
       <section className="flex flex-col gap-2">

@@ -34,6 +34,8 @@ export interface HotPotato {
   air: number;
   limit: number;
   lives: number;
+  /** Quien juega empieza cada pregunta sabiendo entre qué números está. */
+  hasHints: boolean;
   question: Question;
   /** La anterior: se sigue viendo hasta que el globo llega. */
   previous: Question;
@@ -80,6 +82,12 @@ function give(game: HotPotato, to: number) {
     game.limit = Math.max(game.limit, game.air + MY_SECONDS[out] * MY_GROWTH[out]);
   }
   ask(game);
+  if (to === ME && game.hasHints) {
+    const { number } = game.question;
+    const margin = Math.max(3, Math.round(number * 0.08));
+    game.low = Math.max(0, number - Math.ceil(between(0, margin)));
+    game.high = number + Math.ceil(between(0, margin));
+  }
 }
 
 function newBalloon(game: HotPotato) {
@@ -90,10 +98,10 @@ function newBalloon(game: HotPotato) {
   game.flight += BREAK;
 }
 
-export function newHotPotato(cheats: boolean[], questions: Question[]): HotPotato {
+export function newHotPotato(cheats: boolean[], questions: Question[], { lives = LIVES, hasHints = false } = {}): HotPotato {
   const game: HotPotato = {
     friends: cheats.map((isCheat) => ({ isOut: false, isCheat })),
-    holder: ME, from: ME, flight: 0, air: 0, limit: 1, lives: LIVES,
+    holder: ME, from: ME, flight: 0, air: 0, limit: 1, lives, hasHints,
     question: questions[0], previous: questions[0], deck: [], questions, guess: null, answer: null, low: null, high: null, untilGuess: 0, misses: 0,
   };
   newBalloon(game);

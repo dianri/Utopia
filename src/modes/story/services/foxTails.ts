@@ -32,6 +32,7 @@ const RECOVERED = 0.5;
 const TURN = 3.1;
 const MY_TURN = 2;
 const SIGHT = 95;
+const SCARED_SIGHT = 45;
 /** Distancia a la que nota que van a por su cola. */
 const WARY = 62;
 const TAIL_LENGTH = 24;
@@ -62,6 +63,8 @@ export interface Runner {
 
 export interface TailHunt {
   runners: Runner[];
+  /** Quien juega da miedo: solo se atreven a ir a por él desde cerca. */
+  isScary: boolean;
 }
 
 export interface TailEvent {
@@ -76,9 +79,10 @@ const newRunner = (at: Point, heading: number): Runner => ({
   isAlert: false, untilMood: between(1, 4), goal: somewhere(), victim: null, dodge: 0,
 });
 
-export const newTailHunt = (rivals: number): TailHunt => ({
+export const newTailHunt = (rivals: number, { tails = 1, isScary = false } = {}): TailHunt => ({
+  isScary,
   runners: [
-    newRunner([MEADOW.width / 2, MEADOW.height - 40], -Math.PI / 2),
+    { ...newRunner([MEADOW.width / 2, MEADOW.height - 40], -Math.PI / 2), tails },
     ...Array.from({ length: rivals }, (_, i) =>
       newRunner([((i + 0.5) / rivals) * (MEADOW.width - 2 * EDGE) + EDGE, [70, 150, 230][i % 3]], between(0, Math.PI * 2))
     ),
@@ -135,14 +139,14 @@ function moveMe(hunt: TailHunt, goal: Point | null, seconds: number) {
 }
 
 /** La cola que más apetece: cerca, de quien está sin aliento o lleva muchas, y que no vaya ya otro a por ella. */
-function chooseVictim({ runners }: TailHunt, hunter: number, chased: Set<number>): number | null {
+function chooseVictim({ runners, isScary }: TailHunt, hunter: number, chased: Set<number>): number | null {
   const { at } = runners[hunter];
   const appeal = (i: number) => distance(at, runners[i].at) - (runners[i].isTired ? 45 : 0) - runners[i].tails * 8;
   const [best] = runners
     .map((_, i) => i)
     .filter((i) => {
       const other = runners[i];
-      return i !== hunter && isPlaying(other) && other.truce === 0 && distance(at, other.at) < SIGHT && !chased.has(i);
+      return i !== hunter && isPlaying(other) && other.truce === 0 && distance(at, other.at) < (i === ME && isScary ? SCARED_SIGHT : SIGHT) && !chased.has(i);
     })
     .sort((a, b) => appeal(a) - appeal(b));
   return best ?? null;

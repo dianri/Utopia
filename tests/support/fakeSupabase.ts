@@ -612,6 +612,7 @@ export class FakeServer {
       this.removeChannel(channel);
       return 'ok';
     },
+    realtime: { setAuth: async () => {} },
     auth: {
       getSession: async () => ({ data: { session: { user: { id: this.userId } } }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),

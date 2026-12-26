@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
+import { usePower } from '../hooks/usePower';
 import type { CastMember, Point, StepOf } from '../services/chapter';
 import { isInMud, isPlaying, ME, MEADOW, MOST_SHOWN, MUD, newTailHunt, passTailTime, rivalsLeft } from '../services/foxTails';
 import type { Runner, TailEvent, TailHunt } from '../services/foxTails';
@@ -28,7 +29,9 @@ interface FoxTailsProps {
 export const FoxTails: React.FC<FoxTailsProps> = ({ step, rivals, me, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [verdict, setVerdict] = useState('');
-  const newGame = () => newTailHunt(step.rivals.length);
+  const isBandit = usePower('bandit');
+  const isScary = usePower('monster');
+  const newGame = () => newTailHunt(step.rivals.length, { tails: isBandit ? 2 : 1, isScary });
   const hunt = useRef<TailHunt>(null as never);
   hunt.current ??= newGame();
   const [counts, setCounts] = useState(hunt.current.runners.map(({ tails }) => tails));

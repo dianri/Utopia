@@ -47,12 +47,12 @@ export interface CrumbFight {
 
 export type CrumbEvent = { type: 'hit'; foe: number } | { type: 'splat' | 'thrown' | Treat };
 
-export const newCrumbFight = (foes: number): CrumbFight => ({
+export const newCrumbFight = (foes: number, boost = 0): CrumbFight => ({
   x: TABLE.width / 2,
   foes: Array.from({ length: foes }, (_, i) => ({
     x: ((i + 0.5) / foes) * TABLE.width, speed: (i % 2 ? -1 : 1) * between(38, 62), isDown: false, untilMove: between(1.2, 2.6),
   })),
-  mine: [], theirs: [], treat: null, untilTreat: 3, boost: 0, untilThrow: 0.3, untilTheirs: 1.2, hits: 0, splats: 0,
+  mine: [], theirs: [], treat: null, untilTreat: 3, boost, untilThrow: 0.3, untilTheirs: 1.2, hits: 0, splats: 0,
 });
 
 /** Pasa el tiempo. Quien juega va hacia `goal` y tira sin parar; la partida acaba al llegar a los topes. */

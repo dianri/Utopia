@@ -2,7 +2,9 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { BACK_LEVEL, useBackButton } from '../../../hooks/useBackButton';
 import type { Profile } from '../../../services/profile';
 import { soundEffects } from '../../../services/soundEffects';
+import { useCompanions } from '../hooks/useCompanions';
 import { FrozenContext } from '../hooks/useFrames';
+import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
 import { missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
@@ -22,6 +24,7 @@ import { EmberWatch } from './EmberWatch';
 import { FeastTable } from './Feast';
 import { FineTicket } from './FineTicket';
 import { FoxTails } from './FoxTails';
+import { Greeting } from './Greeting';
 import { HillClimb } from './HillClimb';
 import { HotPotato } from './HotPotato';
 import { Lamp } from './Lamp';
@@ -74,6 +77,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const [isPainting, setIsPainting] = useState(false);
   const [hasPopped, setHasPopped] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const avatar = toAvatarId(profile.avatar);
+  const { company, greeting, dismiss } = useCompanions(chapter.chapter, { name: profile.nickname, avatar, balloon: state.balloon });
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
   /** Farola que se está arreglando y si su caja está abierta. */
@@ -141,7 +146,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       // Sin globo no pinchan nada
       const cacti = state.balloon ? (town.cacti ?? []) : [];
       const hazards = cacti.map((at, i): Actor => ({
-        id: id(`${CACTUS}${i}`), at, reach: CACTUS_REACH, isHazard: true, quiet: true, label: 'Cactus', figure: <Cactus />,
+        id: id(`${CACTUS}${i}`), at, reach: CACTUS_REACH, isUntouchable: true, quiet: true, label: 'Cactus', figure: <Cactus />,
       }));
       const stops = step.stops
         .filter((stop) => !done.includes(stop.id))
@@ -208,6 +213,14 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     } else if (step.type === 'lamps' && id.startsWith('patrol')) {
       soundEffects.playAlarm();
       setWiring(null);
+      if (avatar === 'captive' && !state.escaped) {
+        update(index, { ...state, escaped: true, at });
+        setTalk({
+          lines: [{ who: 'me', text: 'De cuerdas y nudos sé un rato. ¡Hasta luego!' }, { text: 'Te escurres antes de que saquen la libreta. Eso solo funciona una vez.' }],
+          onDone: () => setTalk(null),
+        });
+        return;
+      }
       setTimesCaught(timesCaught + 1);
       setTalk({
         lines: step.caught[timesCaught % step.caught.length],
@@ -235,7 +248,6 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     }
   };
 
-  const avatar = toAvatarId(profile.avatar);
   const figure = useCallback(
     (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={state.balloon} bust={bust} />,
     [avatar, profile.portrait, state.balloon]
@@ -331,7 +343,12 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           paused={!isOnMap || talk !== null || fine !== null || isPainting || hasPopped}
           onReach={handleReach}
           warp={warp}
+          company={company}
+          hasLongSight={avatar === 'detective'}
         />
+        {greeting && company.people.some(({ id }) => id === greeting.from.id) && isOnMap && !talk && !wiring?.isOpen && !isPainting && !hasPopped && !fine && (
+          <Greeting hello={greeting} onReply={() => company.greet(greeting.from.id, true)} onClose={dismiss} />
+        )}
         {(isOnMap || step.type === 'talk') && (
           <header className="story-hud">
             <button type="button" className="story-close" aria-label="Salir del capítulo" onClick={() => setIsLeaving(true)}>
@@ -360,7 +377,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             )}
           </header>
         )}
-        {renderPanel()}
+        <AvatarContext.Provider value={avatar}>{renderPanel()}</AvatarContext.Provider>
         {step.type === 'lamps' && wiring && (
           <Wiring
             key={wiring.id}
