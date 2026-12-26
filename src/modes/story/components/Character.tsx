@@ -183,15 +183,25 @@ const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean
   </>
 );
 
-/** Monstruo blando y perezoso, del color que diga el capítulo. */
-const Creature: React.FC<{ color: string }> = ({ color }) => (
+/** Monstruo blando y perezoso, del color que diga el capítulo; con `tangled`, un ovillo con hilos sueltos. */
+const Creature: React.FC<{ color: string; tangled?: boolean }> = ({ color, tangled }) => (
   <>
     <ellipse cx="360" cy="788" rx="200" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
     <path
       fill={color}
       d="M360 250Q500 240 540 420Q600 560 570 720Q560 790 480 780Q440 760 410 782Q360 800 315 782Q280 760 240 782Q160 790 150 720Q120 560 180 420Q220 240 360 250Z"
     />
-    <path fill="none" strokeLinecap="round" d="M150 560Q90 600 120 670M570 560Q630 590 606 660" />
+    {tangled ? (
+      <>
+        <g fill="none" strokeLinecap="round" strokeWidth="13" stroke={INK} strokeOpacity=".32">
+          <path d="M190 470Q330 320 540 470M168 580Q360 700 560 540M210 740Q300 640 470 770M250 300Q420 330 520 420M160 690Q260 560 180 500M560 700Q450 640 560 600" />
+        </g>
+        <path fill="none" strokeLinecap="round" stroke={INK} strokeWidth="24" d="M160 560Q60 540 80 640T30 740Q10 790 90 780M566 560Q660 540 636 640T690 720M330 254Q290 170 350 160T370 90M400 254Q440 190 400 170" />
+        <path fill="none" strokeLinecap="round" stroke={color} strokeWidth="12" d="M160 560Q60 540 80 640T30 740Q10 790 90 780M566 560Q660 540 636 640T690 720M330 254Q290 170 350 160T370 90M400 254Q440 190 400 170" />
+      </>
+    ) : (
+      <path fill="none" strokeLinecap="round" d="M150 560Q90 600 120 670M570 560Q630 590 606 660" />
+    )}
     <circle cx="296" cy="420" r="52" fill="#fff" />
     <circle cx="430" cy="420" r="52" fill="#fff" />
     <g fill={INK} stroke="none">
@@ -294,7 +304,7 @@ export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?:
   <Figure label={name} bustBox={look.creature && '100 220 520 520'} {...figure}>
     {balloon && !figure.bust && <HeldBalloon {...balloon} />}
     {look.creature ? (
-      <Creature color={look.creature} />
+      <Creature color={look.creature} tangled={look.tangled} />
     ) : (
       <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} isCrying={isCrying} />
     )}

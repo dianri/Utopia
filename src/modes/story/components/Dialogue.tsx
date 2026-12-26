@@ -26,7 +26,7 @@ export const Dialogue: React.FC<DialogueProps> = ({ lines, choices, cast, me, ca
   const line = useMemo<Line>(() => (picked ? { who: other, text: picked.reply } : lines[index]), [picked, other, lines, index]);
 
   useEffect(() => {
-    nextRef.current?.focus();
+    nextRef.current?.focus({ preventScroll: true });
     if (line.who) sounds.voice(line.who, line.text);
     else sounds.page();
   }, [line]);

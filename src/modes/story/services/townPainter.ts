@@ -51,7 +51,7 @@ export function createTownPainter(canvas: HTMLCanvasElement, town: TownData) {
     };
   };
 
-  /** Torre en ruinas, ermita, iglesia, casa, bar, toldo con mesas, hoguera o fuente, con la base en el punto. */
+  /** Torre en ruinas, ermita, iglesia, casa, bar, toldo con mesas, hoguera, fuente, tractor, cueva o muro, con la base en el punto. */
   const drawLandmark = (context: CanvasRenderingContext2D, [x, y, kind]: NonNullable<TownData['landmarks']>[number]) => {
     const shape = (fill: string, points: Point[]) => {
       const path = new Path2D();
@@ -90,6 +90,36 @@ export function createTownPainter(canvas: HTMLCanvasElement, town: TownData) {
       shape('#6b4630', [[-8, 0], [-6, -4], [8, -1], [6, 2]]);
       shape('#d9482b', [[-6, -2], [-8, -9], [-3, -7], [0, -17], [4, -8], [8, -10], [6, -2]]);
       shape('#f2b632', [[-3, -2], [-3, -6], [0, -10], [3, -6], [3, -2]]);
+      return;
+    }
+    if (kind === 'tractor') {
+      shape('#c8432b', [[-16, -5], [-16, -13], [2, -13], [2, -5]]);
+      shape('#a9553c', [[2, -4], [2, -14], [16, -14], [16, -4]]);
+      shape(WALLS, [[3, -14], [4, -24], [14, -24], [15, -14]]);
+      shape(INK, [[-12, -13], [-12, -21], [-10, -21], [-10, -13]]);
+      for (const [dx, radius] of [[9, 8], [-11, 5]]) {
+        for (const [size, color] of [[1, INK], [0.5, '#f2b632']] as const) {
+          context.beginPath();
+          context.arc(x + dx, y - radius + 2, radius * size, 0, Math.PI * 2);
+          context.fillStyle = color;
+          context.fill();
+        }
+      }
+      return;
+    }
+    if (kind === 'cave') {
+      shape('#8d8f98', [[-26, 2], [-24, -14], [-14, -27], [2, -31], [17, -24], [25, -10], [27, 2]]);
+      shape(INK, [[-13, 2], [-12, -10], [-5, -18], [5, -18], [12, -10], [13, 2]]);
+      return;
+    }
+    if (kind === 'wall') {
+      shape('#b9a184', [[-26, 2], [-26, -9], [-18, -11], [-6, -9], [6, -12], [18, -9], [26, -10], [26, 2]]);
+      const joints = new Path2D();
+      trace(joints, [[x - 26, y - 4], [x + 26, y - 4]]);
+      [-16, 0, 15].forEach((dx) => trace(joints, [[x + dx, y - 4], [x + dx, y + 2]]));
+      [-9, 8].forEach((dx) => trace(joints, [[x + dx, y - 9], [x + dx, y - 4]]));
+      context.lineWidth = 0.7;
+      context.stroke(joints);
       return;
     }
     if (kind === 'fountain') {

@@ -9,6 +9,15 @@ import { catchCracker, CRACKERS, isSafe, MOST_HOLES, newEmberWatch, passEmberTim
 import { isInMud, ME as FOX, MUD, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
+import { isCaught, isOut, isUnderLow, newCaveRun, passCaveTime } from '../src/modes/story/services/cave';
+import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke } from '../src/modes/story/services/hideout';
+import { isClean, newScrub, passScrubTime, rub } from '../src/modes/story/services/scrub';
+import { isAcross, newSneak, passSneakTime, PUDDLE, startJump } from '../src/modes/story/services/sneak';
+import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
+import { crossed, isCrossing, isUntangled, newTangle, passTangleTime } from '../src/modes/story/services/tangle';
+import { FIELD, isAllFound, newTorchHunt, passTorchTime } from '../src/modes/story/services/torch';
+import { HEIGHT, leap, newClimb, widthOf } from '../src/modes/story/services/wall';
+import { Password } from '../src/modes/story/components/Password';
 import { pauseFor, readMessage } from '../src/modes/story/services/companions';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Comfort } from '../src/modes/story/components/Comfort';
@@ -834,6 +843,173 @@ describe('retos', () => {
     fireEvent.click(screen.getByRole('button', { name: '¡Animar!' }));
     fireEvent.click(screen.getByRole('button', { name: 'Otra vez' }));
     expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe('juegos de noche', () => {
+  const SECOND = 1 / 60;
+
+  it('una sombra se descubre dejándole la luz encima, y el monstruo se va si se le alumbra', () => {
+    const hunt = newTorchHunt(3);
+    hunt.shades.forEach((shade) => (shade.at = [60, 380]));
+    for (let i = 0; i < 120; i++) passTorchTime(hunt, [60, 380], SECOND);
+    expect(isAllFound(hunt)).toBe(true);
+    hunt.monster = [180, 250];
+    expect(passTorchTime(hunt, [180, 250], SECOND)).toEqual({ type: 'repelled' });
+    expect(hunt.monster[1]).toBeLessThan(250);
+  });
+
+  it('si llega el monstruo hay susto y se vuelve a dudar de una sombra', () => {
+    const hunt = newTorchHunt(2);
+    hunt.shades.forEach((shade) => (shade.seen = 1));
+    hunt.monster = [180, FIELD.height - 40];
+    expect(passTorchTime(hunt, null, SECOND)).toEqual({ type: 'scare' });
+    expect(isAllFound(hunt)).toBe(false);
+  });
+
+  it('las notas se aciertan en su momento; tocar por tocar cuenta como fallo', () => {
+    const song = newSong();
+    expect(pluck(song, 0)).toBeNull();
+    while (!isOver(song)) {
+      passSongTime(song, SECOND);
+      song.notes.filter((note) => !note.result && note.at <= song.clock).forEach(({ string }) => expect(pluck(song, string)).not.toBeNull());
+    }
+    expect(song.misses).toBe(1);
+  });
+
+  it('el muro se sube con la fuerza justa y fallar rompe el pantalón', () => {
+    const climb = newClimb();
+    expect(leap(climb)).toBe('short');
+    expect(climb).toMatchObject({ height: 0, rips: 1 });
+    while (climb.height < HEIGHT) {
+      climb.clock = 0;
+      const middle = climb.zone + widthOf(climb) / 2;
+      const swing = [2.1, 1.9, 1.7, 1.5, 1.35][climb.height];
+      climb.clock = (middle / 2) * swing;
+      expect(leap(climb)).toBe('up');
+    }
+  });
+
+  it('de puntillas solo hace ruido quien anda mientras miran o pisa un charco', () => {
+    const sneak = newSneak();
+    while (!isAcross(sneak)) {
+      const isNearPuddle = sneak.puddles.some((from) => sneak.x > from - 3 && sneak.x <= from);
+      if (sneak.sleep === 'asleep' && isNearPuddle) startJump(sneak);
+      passSneakTime(sneak, sneak.sleep === 'asleep' && !isNearPuddle, SECOND);
+    }
+    expect(sneak.noises).toBe(0);
+
+    const clumsy = newSneak();
+    clumsy.x = clumsy.puddles[0] + PUDDLE / 2;
+    expect(passSneakTime(clumsy, false, 0)).toEqual(['splash']);
+    Object.assign(clumsy, { x: 0, truce: 0, sleep: 'looking', untilTurn: 9 });
+    expect(passSneakTime(clumsy, true, SECOND)).toEqual(['noise']);
+  });
+
+  it('limpiar sin parar a respirar acaba en arcada, y parando se limpia todo', () => {
+    const rushed = newScrub();
+    while (rushed.gags === 0) passScrubTime(rushed, true, SECOND);
+    expect(rushed.stains.length).toBeGreaterThanOrEqual(10);
+    expect(rub(rushed, [70, 92], [90, 92])).toBe(0);
+
+    const calm = newScrub();
+    for (let i = 0; i < 60 * 90 && !isClean(calm); i++) {
+      const isInside = i % 180 < 90;
+      passScrubTime(calm, isInside, SECOND);
+      const [x, y] = calm.stains[0]?.at ?? [0, 0];
+      if (isInside) rub(calm, [x - 8, y], [x + 8, y]);
+    }
+    expect(isClean(calm)).toBe(true);
+    expect(calm.gags).toBe(0);
+  });
+
+  it('en la cueva se sale agachándose donde baja el techo; a gatas todo el rato, te alcanzan', () => {
+    const play = (isHolding: (run: ReturnType<typeof newCaveRun>) => boolean) => {
+      const run = newCaveRun();
+      while (!isOut(run) && !isCaught(run)) passCaveTime(run, isHolding(run), SECOND);
+      return run;
+    };
+    const good = play((run) => isUnderLow({ ...run, x: run.x + 20 }) || isUnderLow(run));
+    expect(isOut(good)).toBe(true);
+    expect(good.bumps).toBe(0);
+    expect(isCaught(play(() => true))).toBe(true);
+    expect(play(() => false).bumps).toBeGreaterThan(2);
+  });
+
+  it('la bengala aleja al monstruo pero se gasta, y el perro ladra si no se le calma', () => {
+    const hide = newHideout();
+    let isLit = false;
+    while (!isDawn(hide)) {
+      isLit = hide.gap < 0.35 || (isLit && hide.gap < 0.9);
+      if (hide.nerves > 0.6) stroke(hide);
+      expect(passHideoutTime(hide, isLit, SECOND)).not.toBe('bark');
+    }
+    expect(hide.scares).toBe(0);
+    expect(hide.fuel).toBeLessThan(0.7);
+
+    const careless = newHideout();
+    const events = new Set<string | null>();
+    while (careless.scares < MOST_BOOS) events.add(passHideoutTime(careless, false, SECOND));
+    expect(events).toContain('bark');
+  });
+
+  it('los líos empiezan cruzados, siempre tienen solución y el monstruo vuelve a enredar', () => {
+    expect(isCrossing([[0, 0], [10, 10], [0, 10], [10, 0]], [0, 1], [2, 3])).toBe(true);
+    expect(isCrossing([[0, 0], [10, 10], [0, 10]], [0, 1], [1, 2])).toBe(false);
+    for (const round of [0, 1, 2]) {
+      const tangle = newTangle(round);
+      expect(crossed(tangle)).toContain(true);
+      expect(isUntangled(tangle)).toBe(false);
+    }
+    const tangle = newTangle(1);
+    const before = tangle.knots.map(String);
+    let hasMeddled = false;
+    while (!hasMeddled) hasMeddled = passTangleTime(tangle, 0, SECOND);
+    const after = tangle.knots.map(String);
+    expect(after[0]).toBe(before[0]);
+    expect(after).not.toEqual(before);
+    expect([...after].sort()).toEqual([...before].sort());
+  });
+
+  it('la palabra vale con o sin acentos y mayúsculas, y se puede seguir sin saberla', () => {
+    const onDone = vi.fn();
+    const step = { title: 'Puerta', text: '¿Palabra?', word: 'árbol', wrong: ['No es esa'], right: 'Pasa', skip: 'No la sé' };
+    render(<Password step={step as StepOf<'password'>} asker={{ name: 'Alguien', look: {} }} onDone={onDone} />);
+    const say = (word: string) => {
+      fireEvent.change(screen.getByLabelText('La palabra'), { target: { value: word } });
+      fireEvent.click(screen.getByRole('button', { name: 'Decir la palabra' }));
+    };
+    say('mesa');
+    expect(isVisible('No es esa')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));
+    expect(onDone).toHaveBeenLastCalledWith(false);
+    say(' ARBOL ');
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir' }));
+    expect(onDone).toHaveBeenLastCalledWith(true);
+  });
+
+  it('en los cambios nadie da nada hasta que se le lleva lo que pide', async () => {
+    const swap: ChapterContent = {
+      ...CONTENT,
+      steps: [
+        { type: 'visit', goal: 'Cambia', bag: ['whistle'], stops: [
+          { id: 'b', at: [280, 280], who: 'ana', label: 'Quiere manta', needs: 'blanket', gives: 'keyStem', early: [{ text: 'Tengo frío' }], lines: [{ text: 'Gracias por la manta' }] },
+          { id: 'a', at: [280, 20], who: 'bicho', label: 'Quiere silbato', needs: 'whistle', gives: 'blanket', lines: [{ text: 'Toma la manta' }] },
+        ] },
+        { type: 'end', title: 'Fin de prueba', text: 'Ya está', crowd: ['ana'] },
+      ],
+    };
+    server.chapters = [{ chapter: 1, title: 'Cambios', opens_at: '2026-01-01T00:00:00Z', content: swap }];
+    await openStory();
+    await click('Empezar');
+    await walkTo('Quiere manta', 'Tengo frío');
+    await click('Seguir');
+    expect(saved()).toBeUndefined();
+    await walkTo('Quiere silbato', 'Toma la manta');
+    await click('Seguir');
+    await walkTo('Quiere manta', 'Gracias por la manta');
+    await click('Seguir');
+    expect(isVisible('Fin de prueba')).toBe(true);
   });
 });
 
