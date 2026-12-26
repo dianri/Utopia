@@ -5,7 +5,7 @@ import { fetchPlayers, isOpen, missionAt } from '../services/chapter';
 import type { StoryData, StoryPlayer } from '../services/chapter';
 import { faceOf } from '../services/roles';
 import type { StoryCast } from '../services/roles';
-import { Casting } from './Casting';
+import { Casting, CastingKey } from './Casting';
 import { Character } from './Character';
 
 /** Sin el nombre de la misión, para no contar lo que viene a quien va por detrás. */
@@ -50,6 +50,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
     };
   }, [attempt]);
 
+  if (isCasting && !cast.can_cast) return <CastingKey onUnlock={onCastChange} onBack={() => setIsCasting(false)} />;
   if (isCasting) return <Casting cast={cast} onChange={onCastChange} onBack={() => setIsCasting(false)} />;
 
   return (
@@ -77,8 +78,8 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
           </div>
         </article>
       ))}
-      {cast.is_director && (
-        <button type="button" className="story-button main" onClick={() => setIsCasting(true)}>
+      {cast.roles.length > 0 && (
+        <button type="button" className="story-button" onClick={() => setIsCasting(true)}>
           Cambiar el reparto
         </button>
       )}

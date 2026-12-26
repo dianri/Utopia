@@ -10,6 +10,8 @@ export interface Role {
   /** Su cara en dibujo, si la tiene y sabe que se ve. */
   portrait: string | null;
   is_me: boolean;
+  /** No se puede dar a otra persona. */
+  is_fixed?: boolean;
 }
 
 /** Alguien a quien se le puede dar un personaje. */
@@ -22,10 +24,10 @@ export interface CastPlayer {
 }
 
 export interface StoryCast {
-  /** Quien dirige puede cambiar los papeles de manos. */
-  is_director: boolean;
+  /** Ha acertado la clave: puede cambiar los papeles de manos. */
+  can_cast: boolean;
   roles: Role[];
-  /** Vacío si no se dirige. */
+  /** Vacío sin la clave. */
   players: CastPlayer[];
 }
 

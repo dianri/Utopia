@@ -588,7 +588,8 @@ export const fetchStory = () => call<StoryData | null>('get_story');
 export const fetchTown = (id: string) => call<TownData | null>('get_story_map', { p_id: id });
 /** Reparto de la historia. A quien no tiene personaje se le da uno. */
 export const joinCast = () => call<StoryCast | null>('join_story_cast');
-/** Falso si no lo pide quien dirige. */
+export const unlockCasting = (key: string) => call<'ok' | 'wrong' | 'wait'>('unlock_story_casting', { p_key: key });
+/** Falso si no se ha acertado antes la clave. */
 export const assignRole = (player: string, role: string | null) =>
   call<boolean>('assign_story_role', { p_player: player, p_role: role });
 export const fetchPlayers = () => call<StoryPlayer[]>('list_story_players');

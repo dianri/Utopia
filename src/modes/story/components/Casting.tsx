@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import { toAvatarId } from '../services/avatars';
-import { assignRole } from '../services/chapter';
+import { assignRole, unlockCasting } from '../services/chapter';
 import type { CastPlayer, Role, StoryCast } from '../services/roles';
 import { Character } from './Character';
 
@@ -13,7 +13,67 @@ interface CastingProps {
 
 const Free: React.FC = () => <span className="story-role-free">?</span>;
 
-/** Para quien dirige: se toca un personaje y se elige quién lo hace, o nadie. El suyo es fijo. */
+const KEY_ERRORS = {
+  wrong: 'Esa no es la clave.',
+  wait: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.',
+};
+
+/** La clave del reparto. Solo se pide la primera vez en cada móvil. */
+export const CastingKey: React.FC<{ onUnlock: () => Promise<void>; onBack: () => void }> = ({ onUnlock, onBack }) => {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const [isChecking, setIsChecking] = useState(false);
+
+  const check = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsChecking(true);
+    setError('');
+    try {
+      const result = await unlockCasting(key.trim());
+      if (result === 'ok') await onUnlock();
+      else {
+        setError(KEY_ERRORS[result]);
+        setKey('');
+      }
+    } catch (err) {
+      console.warn('No se ha podido comprobar la clave del reparto:', err);
+      setError('No se ha podido comprobar. Mira la conexión y vuelve a intentarlo.');
+    }
+    setIsChecking(false);
+  };
+
+  return (
+    <main>
+      <h1>El reparto</h1>
+      <form onSubmit={check} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Escribe la clave para cambiarlo</span>
+          <input
+            className="story-input"
+            value={key}
+            maxLength={40}
+            inputMode="numeric"
+            autoComplete="off"
+            onChange={(event) => setKey(event.target.value)}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="story-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="story-button main" disabled={isChecking || key.trim() === ''}>
+          {isChecking ? 'Comprobando…' : 'Entrar'}
+        </button>
+        <button type="button" className="story-button" onClick={onBack}>
+          Volver
+        </button>
+      </form>
+    </main>
+  );
+};
+
+/** Con la clave: se toca un personaje y se elige quién lo hace, o nadie. El de quien dirige es fijo. */
 export const Casting: React.FC<CastingProps> = ({ cast: { roles, players }, onChange, onBack }) => {
   const [picked, setPicked] = useState<Role | null>(null);
   useBackButton(picked !== null, () => setPicked(null));
@@ -92,7 +152,7 @@ export const Casting: React.FC<CastingProps> = ({ cast: { roles, players }, onCh
         </p>
       )}
       {roles.map((role) => (
-        <button key={role.role} type="button" className="story-card story-role" disabled={role.is_me} onClick={() => setPicked(role)}>
+        <button key={role.role} type="button" className="story-card story-role" disabled={role.is_fixed} onClick={() => setPicked(role)}>
           {role.avatar ? <Character avatar={toAvatarId(role.avatar)} portrait={role.portrait} bust /> : <Free />}
           <span>
             <strong>{role.name}</strong>
