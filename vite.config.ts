@@ -76,6 +76,16 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/version\.json/],
         runtimeCaching: [
           {
+            // Lo que dibuja la cara a partir del selfie: unos 10 MB que solo se descargan una vez
+            urlPattern: /\/assets\/(vision_|modes\/story\/models\/)/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'story-face-cache',
+              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\/.*/i,
             handler: 'StaleWhileRevalidate',
             options: {

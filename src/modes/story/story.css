@@ -188,6 +188,56 @@
   width: 72px;
   flex: none;
 }
+.story-face-scene {
+  position: relative;
+}
+.story-face-scene > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  object-fit: cover;
+}
+.story-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgb(43 27 47 / 0.7);
+  color: #fff6e0;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+.story-loading > span {
+  width: 54px;
+  height: 54px;
+  border: 7px solid rgb(255 246 224 / 0.3);
+  border-top-color: #ffe28a;
+  border-radius: 50%;
+  animation: story-spin 0.9s linear infinite;
+}
+.story-loading small {
+  display: block;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 400;
+}
+.story-camera .story-loading {
+  border-radius: 0;
+  background: none;
+}
+@keyframes story-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
 .story-face-ways {
   display: grid;
   gap: 8px;
