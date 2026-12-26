@@ -9,6 +9,7 @@ import { Arena, keep, moveTo } from './Arena';
 import { CastFigure } from './Character';
 import { Contest } from './Contest';
 import type { Phase } from './Contest';
+import { TableTop } from './Feast';
 
 /** Nunca hay más en el aire a la vez. */
 const MOST_CRUMBS = 26;
@@ -122,10 +123,7 @@ export const CrumbFight: React.FC<CrumbFightProps> = ({ step, team, me, onWin })
           </div>
         ))}
         <svg viewBox={`0 0 360 ${TABLE.height}`} className="story-crumbs-table" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
-          <path fill="#fff6e0" d="M14 122H346L360 172H0Z" />
-          <path fill="#c8432b" stroke="none" d="M50 124H82L70 170H34ZM130 124H162L158 170H122ZM210 124H242L246 170H210ZM290 124H318L334 170H298Z" />
-          <ellipse cx="180" cy="142" rx="54" ry="14" fill="#3a3140" />
-          <ellipse cx="180" cy="139" rx="44" ry="9" fill="#e8c36a" />
+          <TableTop />
         </svg>
         <div ref={treat} className="story-treat" hidden>
           <b>¡Cógelo!</b>

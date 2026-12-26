@@ -13,13 +13,13 @@ import type { Phase } from './Contest';
 import { NumberPad } from './NumberPad';
 
 const SHOUTS: Record<Answer, string> = { more: '▲ ¡MÁS!', less: '▼ ¡MENOS!', right: '¡ESO ES!' };
-const HEIGHT = 230;
-const MY_PLACE: Point = [180, 180];
+const HEIGHT = 244;
+const MY_PLACE: Point = [180, 197];
 
 /** En corro, de izquierda a derecha, con quien juega abajo. */
 const placeOf = (i: number, total: number): Point => {
   const angle = Math.PI * (1.04 - (1.08 * i) / (total - 1));
-  return [180 + Math.cos(angle) * 140, 118 - Math.sin(angle) * 66];
+  return [180 + Math.cos(angle) * 140, 126 - Math.sin(angle) * 62];
 };
 
 /** Lo que ya se sabe del número, para no tener que recordarlo. */
@@ -57,20 +57,20 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     const wasFlying = state.flight > 0;
     const event = passPotatoTime(state, seconds);
     const [from, to] = [spot(state.from), spot(state.holder)];
-    const t = 1 - Math.max(0, state.flight) / FLIGHT;
-    const swelling = 0.34 + state.air * 0.62;
+    const t = 1 - Math.min(1, Math.max(0, state.flight) / FLIGHT);
+    const swelling = 0.32 + Math.min(1, state.air) * 0.43;
     const shake = state.air > 0.65 ? (Math.random() - 0.5) * 10 * state.air : 0;
     moveTo(
       balloon.current,
-      [from[0] + (to[0] - from[0]) * t + shake, from[1] + (to[1] - from[1]) * t - 26 - Math.sin(t * Math.PI) * 24],
+      [from[0] + (to[0] - from[0]) * t + shake, from[1] + (to[1] - from[1]) * t - 20 - Math.sin(t * Math.PI) * 24],
       `scale(${swelling})`
     );
     if (wasFlying && state.flight <= 0) {
       if (state.holder === ME) {
         setVerdict('¡Te toca! Di un número');
-        setShout(null);
         soundEffects.vibrate(40);
-      }
+      } else setVerdict(`Responde: ${ring[state.holder].name}`);
+      setShout(null);
       redraw();
     }
     if (!event) return;
@@ -105,7 +105,7 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
     setPhase('playing');
   };
 
-  const { friends, holder, flight, question, guess, lives } = game.current;
+  const { friends, holder, flight, question, previous, guess, lives } = game.current;
   const isMine = phase === 'playing' && holder === ME && flight <= 0;
 
   const send = () => {
@@ -126,17 +126,11 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
   return (
     <Contest
       {...{ step, phase, onWin }}
-      verdict={question.text}
+      verdict={(flight > 0 ? previous : question).text}
       onStart={start}
       controls={
         <>
           <p className="story-referee" role="status">
-            {shout && (
-              // Con otro número vuelve a saltar aunque diga lo mismo
-              <strong key={verdict} className={`is-${shout}`}>
-                {SHOUTS[shout]}
-              </strong>
-            )}
             {verdict || 'El globo ya se está inflando…'}
           </p>
           <NumberPad value={entry} digits={MOST_DIGITS} isDisabled={!isMine} onChange={setEntry} onSend={send} />
@@ -158,6 +152,12 @@ export const HotPotato: React.FC<HotPotatoProps> = ({ step, ring, me, onWin }) =
         <div className="story-friend is-me" style={{ left: '50%', top: `${(MY_PLACE[1] / HEIGHT) * 100}%` }}>
           {me}
         </div>
+        {shout && phase === 'playing' && (
+          // Con otro número vuelve a saltar aunque diga lo mismo
+          <strong key={verdict} className={`story-call is-${shout}`}>
+            {SHOUTS[shout]}
+          </strong>
+        )}
         <p className="story-lives">
           Vidas: {lives} de {LIVES}
         </p>

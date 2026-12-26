@@ -48,12 +48,15 @@ export interface Look {
 export interface CastMember {
   name: string;
   look: Look;
+  balloon?: Balloon;
 }
 
 export interface Line {
   /** Clave de `cast`, `me` para quien juega o nada si lo cuenta el narrador. */
   who?: string;
   text: string;
+  /** Pistas de las que habla. */
+  icons?: ClueIcon[];
 }
 
 export interface Choice {
@@ -62,6 +65,8 @@ export interface Choice {
   ok?: boolean;
 }
 
+export type ClueIcon = 'napkin' | 'shells' | 'footprints' | 'whistle';
+
 export interface Stop {
   id: string;
   at: Point;
@@ -69,6 +74,8 @@ export interface Stop {
   label: string;
   /** Si es una pieza de la antena, se dibuja junto al nombre. */
   part?: AntennaPart;
+  /** Si es una pista, su dibujo. */
+  icon?: ClueIcon;
   lines: Line[];
   /** Hay que acertar con una para seguir. */
   choices?: Choice[];
@@ -81,6 +88,8 @@ interface StepBase {
   at?: Point;
   /** Con el mapa a oscuras. */
   night?: boolean;
+  /** Mesa puesta en el mapa, con la comida o ya sin ella. */
+  table?: { at: Point; isEmpty?: boolean };
 }
 
 /** Se contesta con un número. */
@@ -224,6 +233,12 @@ export type Step = StepBase &
         crackers: string[];
         caught: string;
         holes: string[];
+        /** Al tocar uno de los que no se apagan. */
+        big: string;
+        /** Quien llora si se quema, lo que le dice cada cual y cómo acaba. */
+        child: string;
+        cheers: Line[];
+        calm: string;
       })
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }

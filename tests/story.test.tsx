@@ -1,15 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { balloonFor, missionAt, missionStart } from '../src/modes/story/services/chapter';
-import type { ChapterContent, OpenChapter, TownData } from '../src/modes/story/services/chapter';
+import type { ChapterContent, OpenChapter, StepOf, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
 import { HITS_TO_WIN, newCrumbFight, passCrumbTime } from '../src/modes/story/services/crumbFight';
-import { catchCracker, isSafe, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
+import { catchCracker, CRACKERS, isSafe, MOST_HOLES, newEmberWatch, passEmberTime, putOut } from '../src/modes/story/services/embers';
 import { isInMud, ME as FOX, MUD, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
+import { Comfort } from '../src/modes/story/components/Comfort';
 import { BalloonPop } from '../src/modes/story/components/BalloonPop';
 import { Antenna } from '../src/modes/story/components/Antenna';
 import { Ride } from '../src/modes/story/components/Ride';
@@ -794,19 +795,11 @@ describe('retos', () => {
     expect(fight.splats).toBe(1);
   });
 
-  it('un ascua sin apagar agujerea la mantita, y un petardo apagado en el aire no suelta ninguna', () => {
-    const watch = newEmberWatch();
-    const play = (react: () => void) => {
-      for (let i = 0; i < 60 * 90 && !isSafe(watch); i += 1) {
-        passEmberTime(watch, SECOND);
-        react();
-      }
-    };
-    while (!watch.holes.length) passEmberTime(watch, SECOND);
-    const burnt = watch.holes.length;
-    watch.embers = [];
-    play(() => void catchCracker(watch));
-    expect(watch.holes).toHaveLength(burnt);
+  it('un ascua sin apagar agujerea la mantita; apagándolas todas se salva', () => {
+    const careless = newEmberWatch();
+    while (!isSafe(careless)) passEmberTime(careless, SECOND);
+    expect(careless.thrown).toBe(CRACKERS);
+    expect(careless.holes.length).toBeGreaterThan(MOST_HOLES);
 
     const careful = newEmberWatch();
     while (!isSafe(careful)) {
@@ -814,6 +807,32 @@ describe('retos', () => {
       careful.embers.forEach(({ id }) => putOut(careful, id));
     }
     expect(careful.holes).toEqual([]);
+  });
+
+  it('los petardos llegan varios a la vez, y siempre explota alguno aunque se apaguen los demás', () => {
+    const watch = newEmberWatch();
+    let booms = 0;
+    let most = 0;
+    while (!isSafe(watch)) {
+      booms += passEmberTime(watch, SECOND).filter((event) => event === 'boom').length;
+      most = Math.max(most, watch.crackers.length);
+      watch.crackers.forEach(({ id, isBig }) => expect(catchCracker(watch, id)).toBe(isBig ? 'big' : 'caught'));
+    }
+    expect(most).toBe(4);
+    expect(booms).toBe(5);
+  });
+
+  it('si se quema la mantita hay que animar a quien llora antes de repetir', () => {
+    const member = { name: 'Alguien', look: {} };
+    const onDone = vi.fn();
+    const step = { cheers: [{ who: 'ana', text: '¡Ánimo!' }, { who: 'me', text: '¡Venga!' }], child: 'ana', calm: 'Ya está', lost: 'Quemada' };
+    render(<Comfort step={step as StepOf<'embers'>} cast={{ ana: member }} me={null} onDone={onDone} />);
+    expect(screen.queryByRole('button', { name: 'Otra vez' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '¡Animar!' }));
+    expect(screen.getByRole('status').textContent).toBe('¡Ánimo!');
+    fireEvent.click(screen.getByRole('button', { name: '¡Animar!' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Otra vez' }));
+    expect(onDone).toHaveBeenCalled();
   });
 });
 
