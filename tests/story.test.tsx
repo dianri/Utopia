@@ -211,23 +211,31 @@ describe('capítulos', () => {
     await openStory();
     await click('Quién juega');
     await waitUntil('tener personaje', () => isVisible('Hace de Otro'));
-    expect(screen.queryByRole('button', { name: 'Cambiar el reparto' })).toBeNull();
     await click('Volver');
     await click('Seguir');
     await waitUntil('verla en el mapa', () => screen.queryAllByRole('img', { name: 'Personaje, Otra persona' }).length > 0);
   });
 
-  it('quien dirige da y quita personajes, y a quien se lo quita no se le da otro al entrar', async () => {
+  it('con la clave se dan y se quitan personajes, y a quien se lo quita no se le da otro al entrar', async () => {
     server.storyRoles = [
       { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: 'profile-seed' },
       { role: 'ana', name: 'Personaje', profile_id: 'p2' },
       { role: 'luis', name: 'Otro', profile_id: 'p3' },
     ];
     server.profiles.push({ id: 'p2', nickname: 'Marta', avatar: 'bandit' }, { id: 'p3', nickname: 'Pablo', avatar: 'mage' });
+    server.castingKey = 'clave-buena';
     const holders = () => server.storyRoles.map(({ profile_id }) => profile_id);
     await openStory();
     await click('Quién juega');
     await click('Cambiar el reparto');
+    const enter = async (key: string) => {
+      fireEvent.change(screen.getByLabelText('Escribe la clave para cambiarlo'), { target: { value: key } });
+      await click('Entrar');
+    };
+    await enter('clave-mala');
+    expect(isVisible('Esa no es la clave.')).toBe(true);
+    await enter('clave-buena');
+    await waitUntil('entrar', () => isVisible(/Toca uno para cambiar/));
     await click(/Personaje/);
     await click(/Pablo/);
     await waitUntil('cambiarlos', () => isVisible('Pablo hace de Personaje. Marta pasa a ser Otro.'));

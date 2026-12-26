@@ -248,6 +248,8 @@ export class FakeServer {
   storyProgress = new Map<string, Row[]>();
   storyRoles: Row[] = [];
   storyUncast = new Set<string>();
+  castingKey = '';
+  canCast = false;
   private online = new Map<string, Row>();
   private nextId = 1;
   private wrongCodes = 0;
@@ -268,6 +270,8 @@ export class FakeServer {
     this.storyProgress.clear();
     this.storyRoles = [];
     this.storyUncast.clear();
+    this.castingKey = '';
+    this.canCast = false;
     this.clockAheadMs = 0;
     this.online.clear();
     this.nextId = 1;
@@ -425,20 +429,19 @@ export class FakeServer {
         const free = this.storyRoles.find(({ profile_id, is_director }) => !profile_id && !is_director);
         if (free) free.profile_id = mine.id;
       }
-      const isDirector = this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === mine.id);
       return {
         data: {
-          is_director: isDirector,
-          roles: this.storyRoles.map(({ role, name, profile_id }) => {
+          can_cast: this.canCast,
+          roles: this.storyRoles.map(({ role, name, profile_id, is_director }) => {
             const person = this.profiles.find(({ id }) => id === profile_id);
             return {
               role, name, nickname: person?.nickname ?? null, avatar: person?.avatar ?? null,
-              portrait: person?.shares_portrait ? person.portrait : null, is_me: person === mine,
+              portrait: person?.shares_portrait ? person.portrait : null, is_me: person === mine, is_fixed: is_director === true,
             };
           }),
-          players: isDirector
+          players: this.canCast
             ? this.profiles
-                .filter((profile) => profile !== mine)
+                .filter(({ id }) => !this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === id))
                 .map(({ id, nickname, avatar }) => ({
                   id, nickname, avatar, role: this.storyRoles.find(({ profile_id }) => profile_id === id)?.role ?? null,
                 }))
@@ -447,9 +450,12 @@ export class FakeServer {
         error: null,
       };
     },
+    unlock_story_casting: ({ p_key }) => {
+      this.canCast ||= p_key === this.castingKey;
+      return { data: this.canCast ? 'ok' : 'wrong', error: null };
+    },
     assign_story_role: ({ p_player, p_role }) => {
-      const mine = this.myProfile();
-      if (!this.storyRoles.some(({ is_director, profile_id }) => is_director && profile_id === mine?.id)) return { data: false, error: null };
+      if (!this.canCast) return { data: false, error: null };
       const old = this.storyRoles.find(({ profile_id }) => profile_id === p_player);
       const next = this.storyRoles.find(({ role }) => role === p_role);
       const previous = next?.profile_id;

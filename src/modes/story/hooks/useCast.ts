@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { joinCast } from '../services/chapter';
 import type { StoryCast } from '../services/roles';
 
-const NOBODY: StoryCast = { is_director: false, roles: [], players: [] };
+const NOBODY: StoryCast = { can_cast: false, roles: [], players: [] };
 
 /** Quién hace de cada personaje. Sin conexión, nadie: los personajes salen con su dibujo de siempre. */
 export function useCast(profileId: string) {
