@@ -69,14 +69,7 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
       <button type="button" className={`story-button ${portrait ? '' : 'main'}`} onClick={() => setIsOnFace(true)}>
         {portrait ? 'Cambiar mi cara' : 'Ponle tu cara'}
       </button>
-      {portrait && (
-        <>
-          <p>Tus amigos ven este dibujo.</p>
-          <button type="button" className="story-link" onClick={() => setPortrait(null)}>
-            Quitar mi cara
-          </button>
-        </>
-      )}
+      {portrait && <p>Tus amigos ven este dibujo.</p>}
 
       <label className="flex flex-col gap-1">
         <span className="font-bold">Tu nombre</span>
