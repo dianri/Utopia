@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { usePlayers } from '../hooks/usePlayers';
 import { toAvatarId } from '../services/avatars';
 import type { Balloon, CastMember, StepOf } from '../services/chapter';
+import { notCast } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { BALLOON_COLORS, BalloonShape } from './BalloonShape';
 import { Bulbs } from './Bulbs';
@@ -23,7 +24,7 @@ interface FarewellProps {
 
 /** Toda la gente a la mesa, quien juega de verdad también. Se cuenta algo, línea a línea, y se suelta el globo. */
 export const Farewell: React.FC<FarewellProps> = ({ step, crowd, me, balloon, onDone }) => {
-  const players = usePlayers().slice(0, SEATS);
+  const players = notCast(usePlayers(), crowd).slice(0, SEATS);
   const [line, setLine] = useState(0);
   const [stage, setStage] = useState<'telling' | 'rising' | 'gone'>('telling');
   const isLast = line === step.lines.length - 1;
@@ -57,6 +58,7 @@ export const Farewell: React.FC<FarewellProps> = ({ step, crowd, me, balloon, on
           {crowd.map((member, i) => (
             <span key={i}>
               <CastFigure member={member} bust />
+              {member.person && <small>{member.person.nickname}</small>}
             </span>
           ))}
         </div>

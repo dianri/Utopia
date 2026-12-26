@@ -5,6 +5,7 @@ import { usePlayers } from '../hooks/usePlayers';
 import { usePower } from '../hooks/usePower';
 import type { CastMember, StepOf } from '../services/chapter';
 import { FEW_HURTS, FOE_Y, foeX, isBeaten, MOST_HURTS, MY_Y, newShowdown, passShowdownTime, RING, spotOf } from '../services/showdown';
+import { notCast } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { Arena, keep, moveTo } from './Arena';
 import { Bulbs } from './Bulbs';
@@ -32,7 +33,7 @@ interface LastStandProps {
 export const LastStand: React.FC<LastStandProps> = ({ step, foe, helpers, stones, me, onWin }) => {
   const mostHurts = MOST_HURTS + (usePower('monster') ? 1 : 0);
   const first = usePower('assassin') ? 2 : 1;
-  const players = usePlayers();
+  const players = notCast(usePlayers(), helpers);
   const [phase, setPhase] = useState<Phase>('ready');
   const [round, setRound] = useState(0);
   /** Se está leyendo el recuerdo de la ronda ganada. */
@@ -56,7 +57,7 @@ export const LastStand: React.FC<LastStandProps> = ({ step, foe, helpers, stones
 
   // En cada ronda hay una persona más; quien juega de verdad ayuda desde el principio
   const friends = helpers.slice(0, round + 1);
-  const names = [...friends.map(({ name }) => name), ...players.map(({ nickname }) => nickname)];
+  const names = [...friends.map(({ name, person }) => person?.nickname ?? name), ...players.map(({ nickname }) => nickname)];
 
   const draw = () => {
     const state = fight.current;

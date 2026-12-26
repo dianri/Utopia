@@ -1,5 +1,6 @@
 import { ensureAnonymousAuth, supabase } from '../../../lib/supabase';
 import type { AvatarId } from './avatars';
+import type { StoryCast } from './roles';
 
 /**
  * Forma de un capítulo. Los textos no están en el código: vienen de `story_chapters`.
@@ -53,6 +54,8 @@ export interface CastMember {
   name: string;
   look: Look;
   balloon?: Balloon;
+  /** Quien hace de este personaje, si es alguien que juega. */
+  person?: { nickname: string; avatar: string };
 }
 
 export interface Line {
@@ -579,6 +582,10 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 
 export const fetchStory = () => call<StoryData | null>('get_story');
 export const fetchTown = (id: string) => call<TownData | null>('get_story_map', { p_id: id });
+/** Reparto de la historia. A quien no tiene personaje se le da uno. */
+export const joinCast = () => call<StoryCast | null>('join_story_cast');
+/** Falso si no lo pide quien dirige. */
+export const swapRoles = (role: string, other: string) => call<boolean>('swap_story_roles', { p_role: role, p_other: other });
 export const fetchPlayers = () => call<StoryPlayer[]>('list_story_players');
 
 /** Falso si el perfil se ha abierto en otro móvil. */

@@ -59,7 +59,10 @@ export const Dialogue: React.FC<DialogueProps> = ({ lines, choices, cast, me, ca
           </div>
         )}
         <div className="story-words" aria-live="polite">
-          {line.who && <strong>{speaker?.name ?? me.name}</strong>}
+          {line.who && <strong>
+              {speaker?.name ?? me.name}
+              {speaker?.person && <small> · {speaker.person.nickname}</small>}
+            </strong>}
           <p>{line.text}</p>
         </div>
       </div>

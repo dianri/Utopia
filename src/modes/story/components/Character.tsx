@@ -1,5 +1,5 @@
 import React from 'react';
-import { AVATARS } from '../services/avatars';
+import { AVATARS, toAvatarId } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
 import type { Balloon, CastMember } from '../services/chapter';
 import { BalloonShape } from './BalloonShape';
@@ -305,11 +305,13 @@ export const Character: React.FC<CharacterProps> = ({ avatar, portrait, balloon,
 );
 
 /** Personaje de la historia. */
-export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?: boolean }> = ({ member: { name, look, balloon }, isCrying, ...figure }) => (
-  <Figure label={name} bustBox={look.creature && '100 220 520 520'} {...figure}>
+export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?: boolean }> = ({ member: { name, look, balloon, person }, isCrying, ...figure }) => (
+  <Figure label={person ? `${name}, ${person.nickname}` : name} bustBox={look.creature && '100 220 520 520'} {...figure}>
     {balloon && !figure.bust && <HeldBalloon {...balloon} />}
     {look.creature ? (
       <Creature color={look.creature} tangled={look.tangled} misty={look.misty} />
+    ) : person ? (
+      <Body costume={COSTUMES[toAvatarId(person.avatar)]} isCrying={isCrying} />
     ) : (
       <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} isCrying={isCrying} />
     )}
