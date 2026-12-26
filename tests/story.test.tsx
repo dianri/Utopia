@@ -1108,9 +1108,13 @@ describe('reparto', () => {
     expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', nickname: null, avatar: null }]).ana.person).toBeUndefined();
     expect(notCast([{ role: 'ana' }, { role: 'luis' }, { role: null }], [cast.ana])).toEqual([{ role: 'luis' }, { role: null }]);
     const face = { ...role, role: 'ana', portrait: 'cara' };
-    expect(faceOf([{ ...role, role: 'luis' }, face], 'ana')).toBe('cara');
-    expect(faceOf([{ ...role, role: 'luis' }, face], 'luis')).toBeNull();
-    expect(faceOf([face], undefined)).toBeNull();
+    const other = { nickname: 'Alguien', avatar: 'jester', portrait: 'otra' };
+    const casting = { can_cast: false, players: [], roles: [{ ...role, role: 'luis' }, face], others: [other] };
+    expect(faceOf(casting, { ...role, role: 'ana' })).toBe('cara');
+    expect(faceOf(casting, { ...role, role: 'luis' })).toBeNull();
+    // Sin personaje, por el apodo y el disfraz
+    expect(faceOf(casting, { nickname: 'Alguien', avatar: 'jester' })).toBe('otra');
+    expect(faceOf(casting, { nickname: 'Alguien', avatar: 'mage', role: null })).toBeNull();
   });
 });
 

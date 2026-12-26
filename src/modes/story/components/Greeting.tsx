@@ -7,12 +7,13 @@ const SHOWN_MS = 7000;
 
 interface GreetingProps {
   hello: Hello;
+  portrait: string | null;
   onReply: () => void;
   onClose: () => void;
 }
 
 /** Alguien que está en el mapa ha saludado. Se va solo. */
-export const Greeting: React.FC<GreetingProps> = ({ hello, onReply, onClose }) => {
+export const Greeting: React.FC<GreetingProps> = ({ hello, portrait, onReply, onClose }) => {
   useEffect(() => {
     sounds.right();
     const timer = setTimeout(onClose, SHOWN_MS);
@@ -22,7 +23,7 @@ export const Greeting: React.FC<GreetingProps> = ({ hello, onReply, onClose }) =
   const { from, isReply } = hello;
   return (
     <div className="story-greeting" role="status">
-      <Character avatar={from.avatar} portrait={null} bust />
+      <Character avatar={from.avatar} portrait={portrait} bust />
       <p>
         <strong>{from.name}</strong> {isReply ? 'te devuelve el saludo' : 'te saluda'}
       </p>

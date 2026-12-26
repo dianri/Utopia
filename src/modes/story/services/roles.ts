@@ -29,6 +29,14 @@ export interface StoryCast {
   roles: Role[];
   /** Vacío sin la clave. */
   players: CastPlayer[];
+  /** Quienes juegan sin personaje y tienen cara. */
+  others?: Face[];
+}
+
+interface Face {
+  nickname: string;
+  avatar: string;
+  portrait: string;
 }
 
 /**
@@ -50,6 +58,11 @@ export function castPeople(cast: Record<string, CastMember>, roles: Role[]): Rec
 export const notCast = <T extends { role?: string | null }>(players: T[], members: CastMember[]): T[] =>
   players.filter(({ role }) => !role || !members.some(({ person }) => person?.role === role));
 
-/** Cara de quien hace de ese personaje. Se busca así porque dos personas pueden llamarse igual. */
-export const faceOf = (roles: Role[], role?: string | null): string | null =>
-  (role && roles.find((entry) => entry.role === role)?.portrait) || null;
+/**
+ * Cara de alguien que juega. Se busca por su personaje, porque dos personas pueden llamarse igual;
+ * a quien no tiene, por el apodo y el disfraz.
+ */
+export function faceOf({ roles, others = [] }: StoryCast, who: { role?: string | null; nickname: string; avatar: string }): string | null {
+  if (who.role) return roles.find(({ role }) => role === who.role)?.portrait ?? null;
+  return others.find(({ nickname, avatar }) => nickname === who.nickname && avatar === who.avatar)?.portrait ?? null;
+}

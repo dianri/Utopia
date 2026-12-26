@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { usePlayers } from '../hooks/usePlayers';
 import { toAvatarId } from '../services/avatars';
 import type { Balloon, CastMember, StepOf } from '../services/chapter';
-import { notCast } from '../services/roles';
+import { faceOf, notCast } from '../services/roles';
+import type { StoryCast } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { BALLOON_COLORS, BalloonShape } from './BalloonShape';
 import { Bulbs } from './Bulbs';
@@ -17,13 +18,15 @@ const RISE = 7000;
 interface FarewellProps {
   step: StepOf<'farewell'>;
   crowd: CastMember[];
+  /** De donde salen las caras de quienes no están en `crowd`. */
+  casting: StoryCast;
   me: React.ReactNode;
   balloon?: Balloon;
   onDone: () => void;
 }
 
 /** Toda la gente a la mesa, quien juega de verdad también. Se cuenta algo, línea a línea, y se suelta el globo. */
-export const Farewell: React.FC<FarewellProps> = ({ step, crowd, me, balloon, onDone }) => {
+export const Farewell: React.FC<FarewellProps> = ({ step, crowd, casting, me, balloon, onDone }) => {
   const players = notCast(usePlayers(), crowd).slice(0, SEATS);
   const [line, setLine] = useState(0);
   const [stage, setStage] = useState<'telling' | 'rising' | 'gone'>('telling');
@@ -49,10 +52,10 @@ export const Farewell: React.FC<FarewellProps> = ({ step, crowd, me, balloon, on
           <Bulbs total={9} lit={9} />
         </svg>
         <div className="story-seats">
-          {players.map(({ nickname, avatar }, i) => (
+          {players.map((player, i) => (
             <span key={`p${i}`}>
-              <Character avatar={toAvatarId(avatar)} portrait={null} bust />
-              <small>{nickname}</small>
+              <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(casting, player)} bust />
+              <small>{player.nickname}</small>
             </span>
           ))}
           {crowd.map((member, i) => (

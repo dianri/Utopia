@@ -34,8 +34,8 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day:
 /** Inicio del modo: el personaje, los capítulos y los recuerdos ganados. */
 export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowCode }) => {
   const { story, hasFailed, load, refresh: refreshStory, advance } = useStory(profile.id);
-  const { cast, refresh } = useCast(profile.id);
   const [playing, setPlaying] = useState<Playing | null>(null);
+  const { cast, refresh } = useCast(profile.id, playing !== null);
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState('');
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
@@ -57,14 +57,12 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       <Chapter
         past={{ stones: wonStones(story!).length, hasCharm: story!.progress.some(({ state }) => state.hasCharm) }}
         {...{ chapter, town, profile, only }}
-        roles={cast.roles}
+        casting={cast}
         saved={from}
         isReplay={isReplay}
         onProgress={isReplay ? () => {} : advance}
         onExit={() => {
           setPlaying(null);
-          // Por si mientras tanto ha entrado más gente
-          void refresh();
           if (!isReplay) void refreshStory();
         }}
       />
