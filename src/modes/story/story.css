@@ -2988,6 +2988,7 @@
 }
 .story-flashback {
   position: absolute;
+  z-index: 2;
   inset: 24% 3% auto;
   display: grid;
   gap: 2.4cqw;
