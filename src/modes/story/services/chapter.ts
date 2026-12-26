@@ -55,7 +55,7 @@ export interface CastMember {
   look: Look;
   balloon?: Balloon;
   /** Quien hace de este personaje, si es alguien que juega. */
-  person?: { nickname: string; avatar: string };
+  person?: { nickname: string; avatar: string; portrait: string | null };
 }
 
 export interface Line {
@@ -585,7 +585,8 @@ export const fetchTown = (id: string) => call<TownData | null>('get_story_map', 
 /** Reparto de la historia. A quien no tiene personaje se le da uno. */
 export const joinCast = () => call<StoryCast | null>('join_story_cast');
 /** Falso si no lo pide quien dirige. */
-export const swapRoles = (role: string, other: string) => call<boolean>('swap_story_roles', { p_role: role, p_other: other });
+export const assignRole = (player: string, role: string | null) =>
+  call<boolean>('assign_story_role', { p_player: player, p_role: role });
 export const fetchPlayers = () => call<StoryPlayer[]>('list_story_players');
 
 /** Falso si el perfil se ha abierto en otro móvil. */

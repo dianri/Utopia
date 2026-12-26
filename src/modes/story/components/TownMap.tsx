@@ -73,6 +73,8 @@ interface TownMapProps {
   warp?: { to: Point };
   /** Otras personas que andan por el mapa. */
   company?: Company;
+  /** Dibujo de la cara de cada persona, por su nombre. */
+  faceOf?: (name: string) => string | null;
   /** Las flechas dicen a qué llevan y a cuántos metros. */
   hasLongSight?: boolean;
 }
@@ -104,7 +106,7 @@ function walk(walker: Walker, meters: number) {
 }
 
 /** Mapa dibujado del pueblo. Se anda tocando una calle, a un personaje o la flecha que acerca hasta que se ve. */
-export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, isBusy = false, onReach, warp, company, hasLongSight }) => {
+export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night, paused: isPaused, isBusy = false, onReach, warp, company, faceOf, hasLongSight }) => {
   const paused = useContext(FrozenContext) || isPaused;
   const streets = useMemo(() => buildStreets(town.roads), [town]);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -383,7 +385,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             onClick={() => company.greet(id)}
           >
             {company.waving.has(id) && <b>¡Hola!</b>}
-            <Character avatar={avatar} portrait={null} balloon={balloon} />
+            <Character avatar={avatar} portrait={faceOf?.(name) ?? null} balloon={balloon} />
             <small>{name}</small>
           </button>
         </div>

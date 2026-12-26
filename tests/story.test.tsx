@@ -14,7 +14,7 @@ import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke }
 import { CAR_Y, heightOf, isHome, MOST_JOLTS, newDrive, passDriveTime } from '../src/modes/story/services/drive';
 import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
 import { newGrill, passGrillTime, stageOf, TO_SERVE, touchPiece } from '../src/modes/story/services/grill';
-import { castPeople, notCast } from '../src/modes/story/services/roles';
+import { castPeople, faceOf, notCast } from '../src/modes/story/services/roles';
 import { cover, isAllPaired, newPairs, turnUp } from '../src/modes/story/services/pairs';
 import { FEW_HURTS, isBeaten, newShowdown, passShowdownTime, spotOf } from '../src/modes/story/services/showdown';
 import { isVolleyOver, newVolley, passVolleyTime, POINTS } from '../src/modes/story/services/volley';
@@ -79,7 +79,7 @@ const walkTo = async (label: string, text: string) => {
 
 beforeEach(() => {
   server.openModes = [{ mode_id: 'story', name: 'Modo de prueba', tagline: '' }];
-  server.profiles.push({ id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: null, active_user_id: server.userId });
+  server.profiles.push({ id: 'profile-seed', code: 'SOL-MESA-1234', nickname: ME, avatar: 'mage', portrait: 'data:image/webp;base64,AAAA', shares_portrait: true, active_user_id: server.userId });
   server.storyMap = TOWN;
   server.chapters = [
     { chapter: 1, title: 'Capítulo de prueba', opens_at: '2026-01-01T00:00:00Z', content: CONTENT },
@@ -196,20 +196,27 @@ describe('capítulos', () => {
     await waitUntil('verla en el mapa', () => screen.queryAllByRole('img', { name: 'Personaje, Otra persona' }).length > 0);
   });
 
-  it('quien dirige cambia los personajes de manos', async () => {
+  it('quien dirige da y quita personajes, y a quien se lo quita no se le da otro al entrar', async () => {
     server.storyRoles = [
       { role: 'jefa', name: 'Quien dirige', is_director: true, profile_id: 'profile-seed' },
       { role: 'ana', name: 'Personaje', profile_id: 'p2' },
-      { role: 'luis', name: 'Otro', profile_id: null },
+      { role: 'luis', name: 'Otro', profile_id: 'p3' },
     ];
-    server.profiles.push({ id: 'p2', nickname: 'Otra persona', avatar: 'bandit' });
+    server.profiles.push({ id: 'p2', nickname: 'Marta', avatar: 'bandit' }, { id: 'p3', nickname: 'Pablo', avatar: 'mage' });
+    const holders = () => server.storyRoles.map(({ profile_id }) => profile_id);
     await openStory();
     await click('Quién juega');
     await click('Cambiar el reparto');
     await click(/Personaje/);
-    await click(/Otro/);
-    await waitUntil('cambiarlo', () => isVisible('Cambiado.'));
-    expect(server.storyRoles.map(({ profile_id }) => profile_id)).toEqual(['profile-seed', null, 'p2']);
+    await click(/Pablo/);
+    await waitUntil('cambiarlos', () => isVisible('Pablo hace de Personaje. Marta pasa a ser Otro.'));
+    expect(holders()).toEqual(['profile-seed', 'p3', 'p2']);
+
+    await click(/Personaje/);
+    await click('Dejar a Pablo sin personaje');
+    await waitUntil('quitárselo', () => isVisible('Sin personaje: Pablo'));
+    expect(holders()).toEqual(['profile-seed', null, 'p2']);
+    expect(server.storyUncast.has('p3')).toBe(true);
   });
 
   it('el botón de atrás cierra lo último que se abrió, y al final sale del modo', async () => {
@@ -1053,13 +1060,16 @@ describe('juegos de noche', () => {
 
 describe('reparto', () => {
   it('no cambia el personaje de quien juega, ni los monstruos, ni los que están libres', () => {
-    const role = { name: '', nickname: 'Alguien', avatar: 'mage', is_me: false };
+    const role = { name: '', nickname: 'Alguien', avatar: 'mage', portrait: null, is_me: false };
     const cast = castPeople(CONTENT.cast, [{ ...role, role: 'ana' }, { ...role, role: 'bicho' }]);
-    expect(cast.ana.person).toEqual({ nickname: 'Alguien', avatar: 'mage' });
+    expect(cast.ana.person).toEqual({ nickname: 'Alguien', avatar: 'mage', portrait: null });
     expect(cast.bicho.person).toBeUndefined();
     expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', is_me: true }]).ana.person).toBeUndefined();
     expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', nickname: null, avatar: null }]).ana.person).toBeUndefined();
     expect(notCast([{ nickname: 'Alguien' }, { nickname: 'Nadie' }], [cast.ana])).toEqual([{ nickname: 'Nadie' }]);
+    const face = { ...role, role: 'ana', portrait: 'cara' };
+    expect(faceOf([face], 'Alguien')).toBe('cara');
+    expect(faceOf([face, { ...role, role: 'luis' }], 'Alguien')).toBeNull();
   });
 });
 

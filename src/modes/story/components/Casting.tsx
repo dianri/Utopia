@@ -1,61 +1,106 @@
 import React, { useState } from 'react';
-import { swapRoles } from '../services/chapter';
+import { useBackButton } from '../../../hooks/useBackButton';
 import { toAvatarId } from '../services/avatars';
-import type { Role } from '../services/roles';
+import { assignRole } from '../services/chapter';
+import type { CastPlayer, Role, StoryCast } from '../services/roles';
 import { Character } from './Character';
 
 interface CastingProps {
-  roles: Role[];
+  cast: StoryCast;
   onChange: () => Promise<void>;
   onBack: () => void;
 }
 
-/** Para quien dirige: se tocan dos personajes y se cambian de manos. El primero, el suyo, es fijo. */
-export const Casting: React.FC<CastingProps> = ({ roles, onChange, onBack }) => {
+const Free: React.FC = () => <span className="story-role-free">?</span>;
+
+/** Para quien dirige: se toca un personaje y se elige quién lo hace, o nadie. El suyo es fijo. */
+export const Casting: React.FC<CastingProps> = ({ cast: { roles, players }, onChange, onBack }) => {
   const [picked, setPicked] = useState<Role | null>(null);
+  useBackButton(picked !== null, () => setPicked(null));
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState('');
+  const nameOf = (id: string | null) => roles.find(({ role }) => role === id)?.name;
 
-  const pick = async (role: Role) => {
-    setStatus('');
-    if (!picked) return setPicked(role);
-    setPicked(null);
-    if (picked.role === role.role || (!picked.nickname && !role.nickname)) return;
+  const assign = async (player: CastPlayer, role: string | null, done: string) => {
     setIsSaving(true);
+    setStatus('');
     try {
-      if (!(await swapRoles(picked.role, role.role))) throw new Error('No se ha cambiado');
+      if (!(await assignRole(player.id, role))) throw new Error('No se ha cambiado');
       await onChange();
-      setStatus('Cambiado.');
+      setStatus(done);
     } catch (err) {
       console.warn('No se ha podido cambiar el reparto:', err);
       setStatus('No se ha podido cambiar. Comprueba la conexión y vuelve a intentarlo.');
     }
+    setPicked(null);
     setIsSaving(false);
   };
 
+  if (picked) {
+    const current = players.find(({ role }) => role === picked.role);
+    return (
+      <main>
+        <h1 className="story-casting-title">¿Quién hace de {picked.name}?</h1>
+        {players.map((player) => {
+          const isCurrent = player === current;
+          return (
+            <button
+              key={player.id}
+              type="button"
+              className={`story-card story-role ${isCurrent ? 'is-picked' : ''}`}
+              aria-pressed={isCurrent}
+              disabled={isSaving || isCurrent}
+              onClick={() => {
+                const swapped = current && (player.role ? ` ${current.nickname} pasa a ser ${nameOf(player.role)}.` : ` ${current.nickname} se queda sin personaje.`);
+                void assign(player, picked.role, `${player.nickname} hace de ${picked.name}.${swapped ?? ''}`);
+              }}
+            >
+              <Character avatar={toAvatarId(player.avatar)} portrait={null} bust />
+              <span>
+                <strong>{player.nickname}</strong>
+                {isCurrent ? 'Lo hace ahora' : player.role ? `Ahora hace de ${nameOf(player.role)}` : 'Sin personaje'}
+              </span>
+            </button>
+          );
+        })}
+        {players.length === 0 && <p>Todavía no ha entrado nadie más.</p>}
+        {current && (
+          <button
+            type="button"
+            className="story-button"
+            disabled={isSaving}
+            onClick={() => assign(current, null, `${current.nickname} se queda sin personaje.`)}
+          >
+            Dejar a {current.nickname} sin personaje
+          </button>
+        )}
+        <button type="button" className="story-button main" disabled={isSaving} onClick={() => setPicked(null)}>
+          Volver
+        </button>
+      </main>
+    );
+  }
+
+  const uncast = players.filter(({ role }) => !role);
   return (
     <main>
       <h1>El reparto</h1>
-      <p>Cada persona que entra recibe el primer personaje libre. Toca dos para cambiarlos.</p>
+      <p>Cada persona que entra recibe el primer personaje libre. Toca uno para cambiar quién lo hace.</p>
+      {status && (
+        <p role="status" className="story-role-status">
+          {status}
+        </p>
+      )}
       {roles.map((role) => (
-        <button
-          key={role.role}
-          type="button"
-          className={`story-card story-role ${picked?.role === role.role ? 'is-picked' : ''}`}
-          aria-pressed={picked?.role === role.role}
-          disabled={isSaving || role.is_me}
-          onClick={() => pick(role)}
-        >
-          {role.avatar ? <Character avatar={toAvatarId(role.avatar)} portrait={null} bust /> : <span className="story-role-free">?</span>}
+        <button key={role.role} type="button" className="story-card story-role" disabled={role.is_me} onClick={() => setPicked(role)}>
+          {role.avatar ? <Character avatar={toAvatarId(role.avatar)} portrait={role.portrait} bust /> : <Free />}
           <span>
             <strong>{role.name}</strong>
-            {role.nickname ? `${role.nickname}${role.is_me ? ' (tú)' : ''}` : 'Libre'}
+            {role.nickname ? `${role.nickname}${role.is_me ? ' (tú)' : ''}` : 'Libre: sale el personaje inventado'}
           </span>
         </button>
       ))}
-      <p role="status" className="story-role-status">
-        {picked ? `Elige con quién se cambia ${picked.name}` : status}
-      </p>
+      {uncast.length > 0 && <p>Sin personaje: {uncast.map(({ nickname }) => nickname).join(', ')}</p>}
       <button type="button" className="story-button main" onClick={onBack}>
         Volver
       </button>

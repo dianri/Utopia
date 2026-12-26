@@ -8,7 +8,7 @@ import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
 import { bagOf, earnedTitles, missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, Merit, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
-import { castPeople } from '../services/roles';
+import { castPeople, faceOf } from '../services/roles';
 import type { Role } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
@@ -439,6 +439,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
           onReach={handleReach}
           warp={warp}
           company={company}
+          faceOf={(name) => faceOf(roles, name)}
           hasLongSight={avatar === 'detective'}
         />
         {greeting && company.people.some(({ id }) => id === greeting.from.id) && isOnMap && !talk && !wiring?.isOpen && !isPainting && !hasPopped && !fine && (

@@ -188,6 +188,17 @@
   width: 56px;
   flex: none;
 }
+.story-face-ways {
+  display: grid;
+  gap: 8px;
+}
+.story-face .story-scene {
+  max-height: 38dvh;
+}
+.story-casting-title {
+  /* Deja sitio al botón de compartir */
+  padding-right: 60px;
+}
 .story-role {
   width: 100%;
   border: 3px solid transparent;
@@ -211,15 +222,10 @@
   opacity: 0.4;
 }
 .story-role-status {
-  position: sticky;
-  bottom: 0;
-  padding: 8px;
+  padding: 10px 14px;
   border-radius: 12px;
   background: var(--ink);
   color: #fff6e0;
-}
-.story-role-status:empty {
-  display: none;
 }
 .story-stage {
   position: fixed;
