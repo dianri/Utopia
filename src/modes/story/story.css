@@ -185,7 +185,7 @@
   flex: none;
 }
 .story-card > svg {
-  width: 56px;
+  width: 72px;
   flex: none;
 }
 .story-face-ways {
@@ -215,7 +215,7 @@
 }
 .story-role-free {
   flex: none;
-  width: 56px;
+  width: 72px;
   font-size: 32px;
   font-weight: 800;
   text-align: center;
@@ -700,7 +700,7 @@
 .story-arrow > span > small {
   display: block;
 }
-.story-companion > small {
+.story-actor > small {
   position: absolute;
   top: 100%;
   left: 50%;

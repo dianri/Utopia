@@ -67,7 +67,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
       )}
       {players?.map((player, i) => (
         <article key={i} className="story-card">
-          <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast.roles, player.role)} bust />
+          <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast, player)} bust />
           <div>
             <h2>
               {player.nickname}
