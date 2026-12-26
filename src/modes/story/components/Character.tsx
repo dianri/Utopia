@@ -311,7 +311,7 @@ export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?:
     {look.creature ? (
       <Creature color={look.creature} tangled={look.tangled} misty={look.misty} />
     ) : person ? (
-      <Body costume={COSTUMES[toAvatarId(person.avatar)]} isCrying={isCrying} />
+      <Body costume={COSTUMES[toAvatarId(person.avatar)]} portrait={person.portrait} isCrying={isCrying} />
     ) : (
       <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} isCrying={isCrying} />
     )}

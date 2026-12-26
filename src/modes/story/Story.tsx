@@ -5,6 +5,7 @@ import type { ModeScreenProps } from '../types';
 import { AVATARS } from './services/avatars';
 import { CharacterEditor } from './components/CharacterEditor';
 import { EnterCode, MyCode } from './components/CodeScreens';
+import { FaceStep } from './components/FaceStep';
 import { Home } from './components/Home';
 import { Scene } from './components/Scene';
 import { ShareButton } from './components/ShareButton';
@@ -19,6 +20,8 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
   const { state, retry, save, claim, renewCode, startOver } = useProfile();
   const [view, setView] = useState<View>('home');
   const screenRef = useRef<HTMLDivElement>(null);
+  /** Hasta la próxima vez que entre. */
+  const [hasSkippedFace, setHasSkippedFace] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const goHome = () => setView('home');
   useBackButton(onExit !== undefined, () => onExit?.(), BACK_LEVEL.exitMode);
@@ -93,6 +96,8 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
           profile={profile}
           onCancel={goHome}
           onSave={async (draft) => {
+            // Quien acaba de pasar por la cara y la ha dejado para luego no la vuelve a ver ahora
+            if (!draft.portrait) setHasSkippedFace(true);
             if (await save(draft)) setView(profile ? 'home' : 'my-code');
           }}
         />
@@ -114,6 +119,17 @@ const Story: React.FC<ModeScreenProps> = ({ onExit }) => {
       );
     }
     if (view === 'my-code') return <MyCode profile={profile} onRenew={renewCode} onBack={goHome} />;
+    // A quien le falta la cara, o la hizo antes de que la vieran las demás personas, se le pide al entrar
+    if (!hasSkippedFace && (!profile.portrait || profile.shares_portrait === false)) {
+      return (
+        <FaceStep
+          avatar={profile.avatar}
+          portrait={profile.portrait}
+          onDone={(portrait) => save({ nickname: profile.nickname, avatar: profile.avatar, portrait })}
+          onSkip={() => setHasSkippedFace(true)}
+        />
+      );
+    }
     return (
       <FrozenContext.Provider value={isSharing}>
         <Home

@@ -3,6 +3,7 @@ import { useBackButton } from '../../../hooks/useBackButton';
 import { toAvatarId } from '../services/avatars';
 import { fetchPlayers, isOpen, missionAt } from '../services/chapter';
 import type { StoryData, StoryPlayer } from '../services/chapter';
+import { faceOf } from '../services/roles';
 import type { StoryCast } from '../services/roles';
 import { Casting } from './Casting';
 import { Character } from './Character';
@@ -47,7 +48,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
     };
   }, [attempt]);
 
-  if (isCasting) return <Casting roles={cast.roles} onChange={onCastChange} onBack={() => setIsCasting(false)} />;
+  if (isCasting) return <Casting cast={cast} onChange={onCastChange} onBack={() => setIsCasting(false)} />;
 
   return (
     <main>
@@ -63,7 +64,7 @@ export const Players: React.FC<PlayersProps> = ({ story, cast, onCastChange, onB
       )}
       {players?.map((player, i) => (
         <article key={i} className="story-card">
-          <Character avatar={toAvatarId(player.avatar)} portrait={null} bust />
+          <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast.roles, player.nickname)} bust />
           <div>
             <h2>
               {player.nickname}
