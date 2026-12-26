@@ -1092,7 +1092,7 @@
   transform: rotate(14deg) scale(1.08);
 }
 .story-tug.is-yank {
-  animation: story-shake 0.12s linear infinite alternate;
+  animation: story-tug-shake 0.12s linear infinite alternate;
 }
 /* Varios al otro lado: el primero delante y los demás asomando detrás */
 .story-tug .story-tug-team {
@@ -1140,7 +1140,7 @@
     transform: rotate(5deg) scale(1.06);
   }
 }
-@keyframes story-shake {
+@keyframes story-tug-shake {
   from {
     transform: translateX(-2px);
   }
@@ -1854,7 +1854,7 @@
   display: block;
   overflow: visible;
 }
-.story-smoke {
+path.story-smoke {
   animation: story-smoke 1.1s ease-in-out infinite alternate;
 }
 @keyframes story-smoke {
@@ -2809,9 +2809,9 @@
   transform-box: fill-box;
   transform-origin: 50% 60%;
   opacity: 0;
-  animation: story-smoke 3.6s ease-out both;
+  animation: story-cave-smoke 3.6s ease-out both;
 }
-@keyframes story-smoke {
+@keyframes story-cave-smoke {
   0% {
     transform: scale(0.1);
     opacity: 0;
@@ -3212,9 +3212,9 @@
   width: 18cqw;
 }
 .story-released.is-rising {
-  animation: story-rise 7s ease-in both;
+  animation: story-release 7s ease-in both;
 }
-@keyframes story-rise {
+@keyframes story-release {
   30% {
     transform: translate(-14cqw, -34cqw) rotate(-6deg);
   }
