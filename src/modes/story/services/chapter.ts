@@ -55,7 +55,7 @@ export interface CastMember {
   look: Look;
   balloon?: Balloon;
   /** Quien hace de este personaje, si es alguien que juega. */
-  person?: { nickname: string; avatar: string; portrait: string | null };
+  person?: { role: string; nickname: string; avatar: string; portrait: string | null };
 }
 
 export interface Line {
@@ -492,6 +492,8 @@ export interface Progress {
 export interface ChapterInfo {
   chapter: number;
   opens_at: string;
+  /** Ya se puede jugar, pero falta terminar el anterior. */
+  is_waiting?: boolean;
   title?: string;
   content?: ChapterContent;
 }
@@ -510,6 +512,8 @@ export interface StoryPlayer {
   step: number | null;
   /** El título que eligió en el recuento, si ya ha llegado. */
   title?: string | null;
+  /** Su personaje en el reparto, si tiene. */
+  role?: string | null;
 }
 
 export interface OpenChapter extends ChapterInfo {

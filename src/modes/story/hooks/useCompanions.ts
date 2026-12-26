@@ -32,7 +32,7 @@ export interface Hello {
 export const MYSELF = 'me';
 
 /** Quién más está ahora en este capítulo, por dónde anda y los saludos. */
-export function useCompanions(chapter: number, me: { name: string; avatar: AvatarId; balloon?: Balloon }) {
+export function useCompanions(chapter: number, me: { name: string; avatar: AvatarId; balloon?: Balloon; role?: string }) {
   const [people, setPeople] = useState<Companion[]>([]);
   const [waving, setWaving] = useState<Set<string>>(new Set());
   /** El último saludo recibido. */
@@ -41,11 +41,11 @@ export function useCompanions(chapter: number, me: { name: string; avatar: Avata
   const mine = useRef<Point | null>(null);
   const id = useRef<string>(null as never);
   id.current ??= crypto.randomUUID();
-  const { name, avatar } = me;
+  const { name, avatar, role } = me;
   const color = me.balloon?.color;
   const pattern = me.balloon?.pattern;
   const card = useRef<Companion>(null as never);
-  card.current = { id: id.current, name, avatar, balloon: color && pattern ? { color, pattern } : undefined };
+  card.current = { id: id.current, name, avatar, role, balloon: color && pattern ? { color, pattern } : undefined };
   const room = useRef<ReturnType<typeof joinCompanions> | null>(null);
   const lastHello = useRef(0);
 

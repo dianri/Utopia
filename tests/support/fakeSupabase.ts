@@ -395,9 +395,13 @@ export class FakeServer {
       const mine = this.myProfile();
       return {
         data: mine && {
-          chapters: this.chapters.map(({ title, content, ...info }) =>
-            new Date(info.opens_at).getTime() <= Date.now() ? { ...info, title, content } : info
-          ),
+          chapters: this.chapters.map(({ title, content, ...info }) => {
+            if (new Date(info.opens_at).getTime() > Date.now()) return info;
+            const stepOf = (chapter: number) => this.storyProgress.get(mine.id)?.find((saved) => saved.chapter === chapter)?.step ?? 0;
+            const previous = this.chapters.find(({ chapter }) => chapter === info.chapter - 1);
+            const canPlay = !previous || stepOf(info.chapter) > 0 || stepOf(previous.chapter) >= previous.content.steps.length;
+            return canPlay ? { ...info, title, content } : { ...info, is_waiting: true };
+          }),
           progress: this.storyProgress.get(mine.id) ?? [],
         },
         error: null,
@@ -409,6 +413,7 @@ export class FakeServer {
         return {
           nickname: profile.nickname, avatar: profile.avatar, is_me: profile === this.myProfile(),
           chapter: last?.chapter ?? null, step: last?.step ?? null, title: null,
+          role: this.storyRoles.find(({ profile_id }) => profile_id === profile.id)?.role ?? null,
         };
       }),
       error: null,

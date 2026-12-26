@@ -39,17 +39,15 @@ export function castPeople(cast: Record<string, CastMember>, roles: Role[]): Rec
     Object.entries(cast).map(([id, member]) => {
       const role = people.get(id);
       if (!role?.nickname || !role.avatar || role.is_me || member.look.creature) return [id, member];
-      return [id, { ...member, person: { nickname: role.nickname, avatar: role.avatar, portrait: role.portrait } }];
+      return [id, { ...member, person: { role: id, nickname: role.nickname, avatar: role.avatar, portrait: role.portrait } }];
     })
   );
 }
 
 /** Quienes juegan y no salen ya en ese grupo haciendo de su personaje. */
-export const notCast = <T extends { nickname: string }>(players: T[], members: CastMember[]): T[] =>
-  players.filter(({ nickname }) => !members.some(({ person }) => person?.nickname === nickname));
+export const notCast = <T extends { role?: string | null }>(players: T[], members: CastMember[]): T[] =>
+  players.filter(({ role }) => !role || !members.some(({ person }) => person?.role === role));
 
-/** Cara de quien juega con ese nombre. Si hay dos personas que se llaman igual, ninguna. */
-export function faceOf(roles: Role[], nickname: string): string | null {
-  const found = roles.filter((role) => role.nickname === nickname);
-  return found.length === 1 ? found[0].portrait : null;
-}
+/** Cara de quien hace de ese personaje. Se busca así porque dos personas pueden llamarse igual. */
+export const faceOf = (roles: Role[], role?: string | null): string | null =>
+  (role && roles.find((entry) => entry.role === role)?.portrait) || null;

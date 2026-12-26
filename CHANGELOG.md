@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.38.0 · Capítulos en orden y un juego rehecho en el modo en desarrollo:** cada capítulo se abre al terminar el anterior, y se comprueba en el servidor; quien ya lo había empezado puede seguir. El paso `wall` es ahora una escalada: se toca la piedra firme de cada fila antes de que cambie o se acabe la fuerza. Las caras se buscan por personaje y no por nombre. Migración `add_story_order` (en `public`, `add_story_order_public`).
 - **v1.37.0 · Caras en el reparto del modo en desarrollo:** hacerse el selfie es lo primero al crear el personaje, y se pide al entrar a quien no lo tiene; se puede dejar para otro día. Las demás personas ven el dibujo, nunca la foto, y solo después de que su dueño haya visto el aviso (`shares_portrait`). Quien dirige elige quién hace de cada personaje y puede dejar a alguien sin ninguno. Migración `add_story_faces` (en `public`, `add_story_faces_public`), después de `add_story_roles_public`.
 - **v1.36.0 · Reparto en el modo en desarrollo:** cada persona que entra recibe un personaje libre y las demás la ven a ella en él, con su disfraz y su apodo. Quien dirige puede cambiarlos de manos en «Quién juega». Los papeles están en `story_roles` y se cargan con el contenido. Migración `add_story_roles` (en `public`, `add_story_roles_public`).
 - **v1.35.1 · Un cartel que quedaba tapado en el modo en desarrollo:** el que sale entre rondas del último juego va ahora por delante del personaje.

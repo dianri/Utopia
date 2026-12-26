@@ -33,7 +33,7 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day:
 
 /** Inicio del modo: el personaje, los capítulos y los recuerdos ganados. */
 export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowCode }) => {
-  const { story, hasFailed, load, advance } = useStory(profile.id);
+  const { story, hasFailed, load, refresh: refreshStory, advance } = useStory(profile.id);
   const { cast, refresh } = useCast(profile.id);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [isOpening, setIsOpening] = useState(false);
@@ -65,6 +65,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
           setPlaying(null);
           // Por si mientras tanto ha entrado más gente
           void refresh();
+          if (!isReplay) void refreshStory();
         }}
       />
     );
@@ -151,7 +152,9 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
         if (!isOpen(info)) {
           return (
             <p key={info.chapter} className="story-card is-closed">
-              Capítulo {info.chapter}: se abre el {dateOf(info.opens_at)}
+              {info.is_waiting
+                ? `Capítulo ${info.chapter}: se abre al terminar el ${info.chapter - 1}`
+                : `Capítulo ${info.chapter}: se abre el ${dateOf(info.opens_at)}`}
             </p>
           );
         }

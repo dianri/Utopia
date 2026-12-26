@@ -101,7 +101,9 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
   const [hasPopped, setHasPopped] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const avatar = toAvatarId(profile.avatar);
-  const { company, greeting, dismiss } = useCompanions(chapter.chapter, { name: profile.nickname, avatar, balloon: state.balloon });
+  const { company, greeting, dismiss } = useCompanions(chapter.chapter, {
+    name: profile.nickname, avatar, balloon: state.balloon, role: roles.find(({ is_me }) => is_me)?.role,
+  });
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
   /** Farola que se está arreglando y si su caja está abierta. */
@@ -439,7 +441,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
           onReach={handleReach}
           warp={warp}
           company={company}
-          faceOf={(name) => faceOf(roles, name)}
+          faceOf={(role) => faceOf(roles, role)}
           hasLongSight={avatar === 'detective'}
         />
         {greeting && company.people.some(({ id }) => id === greeting.from.id) && isOnMap && !talk && !wiring?.isOpen && !isPainting && !hasPopped && !fine && (

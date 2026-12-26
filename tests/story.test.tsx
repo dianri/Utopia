@@ -20,7 +20,7 @@ import { FEW_HURTS, isBeaten, newShowdown, passShowdownTime, spotOf } from '../s
 import { isVolleyOver, newVolley, passVolleyTime, POINTS } from '../src/modes/story/services/volley';
 import { crossed, isCrossing, isUntangled, newTangle, passTangleTime } from '../src/modes/story/services/tangle';
 import { FIELD, isAllFound, newTorchHunt, passTorchTime } from '../src/modes/story/services/torch';
-import { HEIGHT, leap, newClimb, widthOf } from '../src/modes/story/services/wall';
+import { grab, HEIGHT, newClimb, passClimbTime } from '../src/modes/story/services/wall';
 import { Password } from '../src/modes/story/components/Password';
 import { pauseFor, readMessage } from '../src/modes/story/services/companions';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
@@ -97,6 +97,27 @@ describe('capítulos', () => {
     await openStory();
     expect(isVisible(/Capítulo 2: se abre el 28 de febrero/)).toBe(true);
     expect(isVisible(/Título secreto/)).toBe(false);
+  });
+
+  it('un capítulo se abre al terminar el anterior, salvo que ya estuviera empezado', async () => {
+    server.chapters = [1, 2, 3].map((chapter) => ({ chapter, title: `Título ${chapter}`, opens_at: '2026-01-01T00:00:00Z', content: CONTENT }));
+    server.storyProgress.set('profile-seed', [
+      { chapter: 1, step: CONTENT.steps.length - 1, state: {} },
+    ]);
+    await openStory();
+    expect(isVisible('Capítulo 2: se abre al terminar el 1')).toBe(true);
+    expect(isVisible('Título 2')).toBe(false);
+    await click('Seguir');
+    await click('Terminar');
+    await waitUntil('abrir el segundo', () => isVisible('Título 2'));
+    expect(isVisible('Capítulo 3: se abre al terminar el 2')).toBe(true);
+  });
+
+  it('quien ya había empezado un capítulo lo sigue aunque no terminara el anterior', async () => {
+    server.chapters = [1, 2].map((chapter) => ({ chapter, title: `Título ${chapter}`, opens_at: '2026-01-01T00:00:00Z', content: CONTENT }));
+    server.storyProgress.set('profile-seed', [{ chapter: 2, step: 3, state: {} }]);
+    await openStory();
+    expect(isVisible('Título 2')).toBe(true);
   });
 
   it('se juega de principio a fin, guarda cada paso y deja el recuerdo en el álbum', async () => {
@@ -930,17 +951,28 @@ describe('juegos de noche', () => {
     expect(song.misses).toBe(0);
   });
 
-  it('el muro se sube con la fuerza justa y fallar rompe el pantalón', () => {
+  it('el muro se sube por la piedra firme; soltarse o cansarse rompe el pantalón', () => {
     const climb = newClimb();
-    expect(leap(climb)).toBe('short');
+    expect(grab(climb, (climb.firm + 1) % 3)).toBe('loose');
     expect(climb).toMatchObject({ height: 0, rips: 1 });
-    while (climb.height < HEIGHT) {
-      climb.clock = 0;
-      const middle = climb.zone + widthOf(climb) / 2;
-      const swing = [2.1, 1.9, 1.7, 1.5, 1.35][climb.height];
-      climb.clock = (middle / 2) * swing;
-      expect(leap(climb)).toBe('up');
+    for (let row = 1; row <= HEIGHT; row++) {
+      expect(grab(climb, climb.firm)).toBe('up');
+      expect(climb.height).toBe(row);
     }
+
+    const tired = newClimb();
+    grab(tired, tired.firm);
+    while (passClimbTime(tired, SECOND) !== 'slip');
+    expect(tired).toMatchObject({ height: 0, rips: 1, grip: 1 });
+  });
+
+  it('en el muro, quien ya iba a por la piedra que acaba de cambiar llega a tiempo', () => {
+    const climb = newClimb();
+    while (climb.height < 5) grab(climb, climb.firm);
+    const { firm } = climb;
+    while (passClimbTime(climb, SECOND) !== 'turn');
+    expect(climb.firm).not.toBe(firm);
+    expect(grab(climb, firm)).toBe('up');
   });
 
   it('siempre hay hueco para llegar a la casa sin un bote, y seguir recto despierta a quien duerme', () => {
@@ -1062,14 +1094,15 @@ describe('reparto', () => {
   it('no cambia el personaje de quien juega, ni los monstruos, ni los que están libres', () => {
     const role = { name: '', nickname: 'Alguien', avatar: 'mage', portrait: null, is_me: false };
     const cast = castPeople(CONTENT.cast, [{ ...role, role: 'ana' }, { ...role, role: 'bicho' }]);
-    expect(cast.ana.person).toEqual({ nickname: 'Alguien', avatar: 'mage', portrait: null });
+    expect(cast.ana.person).toEqual({ role: 'ana', nickname: 'Alguien', avatar: 'mage', portrait: null });
     expect(cast.bicho.person).toBeUndefined();
     expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', is_me: true }]).ana.person).toBeUndefined();
     expect(castPeople(CONTENT.cast, [{ ...role, role: 'ana', nickname: null, avatar: null }]).ana.person).toBeUndefined();
-    expect(notCast([{ nickname: 'Alguien' }, { nickname: 'Nadie' }], [cast.ana])).toEqual([{ nickname: 'Nadie' }]);
+    expect(notCast([{ role: 'ana' }, { role: 'luis' }, { role: null }], [cast.ana])).toEqual([{ role: 'luis' }, { role: null }]);
     const face = { ...role, role: 'ana', portrait: 'cara' };
-    expect(faceOf([face], 'Alguien')).toBe('cara');
-    expect(faceOf([face, { ...role, role: 'luis' }], 'Alguien')).toBeNull();
+    expect(faceOf([{ ...role, role: 'luis' }, face], 'ana')).toBe('cara');
+    expect(faceOf([{ ...role, role: 'luis' }, face], 'luis')).toBeNull();
+    expect(faceOf([face], undefined)).toBeNull();
   });
 });
 
