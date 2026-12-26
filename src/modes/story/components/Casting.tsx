@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useBackButton } from '../../../hooks/useBackButton';
 import { toAvatarId } from '../services/avatars';
 import { assignRole, unlockCasting } from '../services/chapter';
+import { faceOf } from '../services/roles';
 import type { CastPlayer, Role, StoryCast } from '../services/roles';
 import { Character } from './Character';
 
@@ -74,7 +75,8 @@ export const CastingKey: React.FC<{ onUnlock: () => Promise<void>; onBack: () =>
 };
 
 /** Con la clave: se toca un personaje y se elige quién lo hace, o nadie. El de quien dirige es fijo. */
-export const Casting: React.FC<CastingProps> = ({ cast: { roles, players }, onChange, onBack }) => {
+export const Casting: React.FC<CastingProps> = ({ cast, onChange, onBack }) => {
+  const { roles, players } = cast;
   const [picked, setPicked] = useState<Role | null>(null);
   useBackButton(picked !== null, () => setPicked(null));
   const [isSaving, setIsSaving] = useState(false);
@@ -115,7 +117,7 @@ export const Casting: React.FC<CastingProps> = ({ cast: { roles, players }, onCh
                 void assign(player, picked.role, `${player.nickname} hace de ${picked.name}.${swapped ?? ''}`);
               }}
             >
-              <Character avatar={toAvatarId(player.avatar)} portrait={null} bust />
+              <Character avatar={toAvatarId(player.avatar)} portrait={faceOf(cast, player)} bust />
               <span>
                 <strong>{player.nickname}</strong>
                 {isCurrent ? 'Lo hace ahora' : player.role ? `Ahora hace de ${nameOf(player.role)}` : 'Sin personaje'}

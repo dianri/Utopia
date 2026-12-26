@@ -6,10 +6,11 @@ import { useCompanions } from '../hooks/useCompanions';
 import { FrozenContext } from '../hooks/useFrames';
 import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
+import type { Companion } from '../services/companions';
 import { bagOf, earnedTitles, missionAt } from '../services/chapter';
 import type { ChapterState, Choice, Fine, Line, Merit, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
 import { castPeople, faceOf } from '../services/roles';
-import type { Role } from '../services/roles';
+import type { StoryCast } from '../services/roles';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
@@ -71,7 +72,7 @@ interface ChapterProps {
   town: TownData;
   profile: Profile;
   /** Quién hace de cada personaje. */
-  roles: Role[];
+  casting: StoryCast;
   saved: Progress;
   isReplay: boolean;
   /** Lo conseguido en toda la historia. */
@@ -90,9 +91,9 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles, saved, isReplay, past, only, onProgress, onExit }) => {
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, casting, saved, isReplay, past, only, onProgress, onExit }) => {
   const { steps, start } = chapter.content;
-  const cast = useMemo(() => castPeople(chapter.content.cast, roles), [chapter, roles]);
+  const cast = useMemo(() => castPeople(chapter.content.cast, casting.roles), [chapter, casting.roles]);
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
   const [talk, setTalk] = useState<Talk | null>(null);
@@ -102,7 +103,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
   const [isLeaving, setIsLeaving] = useState(false);
   const avatar = toAvatarId(profile.avatar);
   const { company, greeting, dismiss } = useCompanions(chapter.chapter, {
-    name: profile.nickname, avatar, balloon: state.balloon, role: roles.find(({ is_me }) => is_me)?.role,
+    name: profile.nickname, avatar, balloon: state.balloon, role: casting.roles.find(({ is_me }) => is_me)?.role,
   });
   const isFrozen = useContext(FrozenContext) || isLeaving;
   useBackButton(true, () => setIsLeaving(true), BACK_LEVEL.screen);
@@ -193,6 +194,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
           at: stop.at,
           label: stop.label,
           reach: STOP_REACH,
+          name: stop.who && !stop.shade ? cast[stop.who].person?.nickname : undefined,
           figure: stop.shade ? (
             <Shade kind={stop.shade} isKnown={stop.isKnown} />
           ) : stop.who ? (
@@ -237,6 +239,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
     if (step?.type === 'chase') {
       return [{
         id: id('rival'), at: step.start, moves: 'flee', reach: CHASE_REACH, label: cast[step.who].name,
+        name: cast[step.who].person?.nickname,
         figure: <CastFigure member={cast[step.who]} />,
       }];
     }
@@ -302,6 +305,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
       });
     }
   };
+
+  const faceOfCompanion = ({ role, name, avatar }: Companion) => faceOf(casting, { role, nickname: name, avatar });
 
   /** Ya ha soltado el globo. Lo conserva para los demás capítulos. */
   const hasLetGo = steps.slice(0, index).some(({ type }) => type === 'farewell');
@@ -381,7 +386,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
       case 'showdown':
         return <LastStand key={index} step={step} foe={cast[step.foe]} helpers={team} stones={past.stones} me={figure()} onWin={win('showdown')} />;
       case 'farewell':
-        return <Farewell key={index} step={step} crowd={team} me={figure(true)} balloon={state.balloon} onDone={() => nextStep()} />;
+        return <Farewell key={index} step={step} crowd={team} casting={casting} me={figure(true)} balloon={state.balloon} onDone={() => nextStep()} />;
       case 'awards':
         return <Awards key={index} step={step} earned={earnedTitles(step, state, past.hasCharm)} me={figure()} onDone={(title) => nextStep({ title })} />;
       case 'stone':
@@ -441,11 +446,11 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, roles,
           onReach={handleReach}
           warp={warp}
           company={company}
-          faceOf={(role) => faceOf(roles, role)}
+          faceOf={faceOfCompanion}
           hasLongSight={avatar === 'detective'}
         />
         {greeting && company.people.some(({ id }) => id === greeting.from.id) && isOnMap && !talk && !wiring?.isOpen && !isPainting && !hasPopped && !fine && (
-          <Greeting hello={greeting} onReply={() => company.greet(greeting.from.id, true)} onClose={dismiss} />
+          <Greeting hello={greeting} portrait={faceOfCompanion(greeting.from)} onReply={() => company.greet(greeting.from.id, true)} onClose={dismiss} />
         )}
         {(isOnMap || step.type === 'talk') && (
           <header className="story-hud">

@@ -446,6 +446,9 @@ export class FakeServer {
                   id, nickname, avatar, role: this.storyRoles.find(({ profile_id }) => profile_id === id)?.role ?? null,
                 }))
             : [],
+          others: this.profiles
+            .filter(({ id, portrait, shares_portrait }) => portrait && shares_portrait && !this.storyRoles.some(({ profile_id }) => profile_id === id))
+            .map(({ nickname, avatar, portrait }) => ({ nickname, avatar, portrait })),
         },
         error: null,
       };

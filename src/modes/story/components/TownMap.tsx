@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MYSELF } from '../hooks/useCompanions';
 import type { Company } from '../hooks/useCompanions';
+import type { Companion } from '../services/companions';
 import { FrozenContext } from '../hooks/useFrames';
 import type { Point, TownData } from '../services/chapter';
 import { sounds } from '../services/sounds';
@@ -36,6 +37,8 @@ export interface Actor {
   id: string;
   at: Point;
   label: string;
+  /** Apodo de quien hace de ese personaje. */
+  name?: string;
   figure: React.ReactNode;
   /** Metros a los que se da por alcanzado. */
   reach: number;
@@ -74,7 +77,7 @@ interface TownMapProps {
   /** Otras personas que andan por el mapa. */
   company?: Company;
   /** Dibujo de la cara de cada persona, por su personaje del reparto. */
-  faceOf?: (role?: string) => string | null;
+  faceOf?: (person: Companion) => string | null;
   /** Las flechas dicen a qué llevan y a cuántos metros. */
   hasLongSight?: boolean;
 }
@@ -372,24 +375,28 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
             onClick={() => goToActor(actor)}
           >
             {actor.figure}
+            {actor.name && <small>{actor.name}</small>}
           </button>
         </div>
       ))}
-      {company?.people.map(({ id, name, avatar, balloon, role }) => (
-        <div key={id} ref={keepRef(peopleRefs, id)} className="story-pin">
-          <button
-            type="button"
-            className="story-actor story-companion"
-            aria-label={`Saludar a ${name}`}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => company.greet(id)}
-          >
-            {company.waving.has(id) && <b>¡Hola!</b>}
-            <Character avatar={avatar} portrait={faceOf?.(role) ?? null} balloon={balloon} />
-            <small>{name}</small>
-          </button>
-        </div>
-      ))}
+      {company?.people.map((person) => {
+        const { id, name, avatar, balloon } = person;
+        return (
+          <div key={id} ref={keepRef(peopleRefs, id)} className="story-pin">
+            <button
+              type="button"
+              className="story-actor story-companion"
+              aria-label={`Saludar a ${name}`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => company.greet(id)}
+            >
+              {company.waving.has(id) && <b>¡Hola!</b>}
+              <Character avatar={avatar} portrait={faceOf?.(person) ?? null} balloon={balloon} />
+              <small>{name}</small>
+            </button>
+          </div>
+        );
+      })}
       <div ref={meRef} className="story-pin">
         <div className="story-actor is-me">
           {company?.waving.has(MYSELF) && <b>¡Hola!</b>}
