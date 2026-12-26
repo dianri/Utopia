@@ -2,11 +2,12 @@
 export const STRINGS = 3;
 /** Lo que tarda una nota en bajar hasta su botón. */
 export const FALL = 2.3;
-/** Lo que se perdona al tocar antes o después. */
-export const GRACE = 0.32;
+/** La nota vale mientras toque el círculo de su botón, aunque sea por el borde: segundos antes y después de estar centrada. */
+export const EARLY = 0.75;
+export const LATE = 0.6;
 export const MOST_MISSES = 9;
 /** Lo que se sigue viendo una nota después de su momento. */
-const GONE = 0.45;
+const GONE = 0.8;
 /** Veces que se canta: segundos entre notas y notas por palabra. */
 const ROUNDS = [
   { beat: 1, perWord: 1 },
@@ -67,7 +68,7 @@ export const isOver = (song: Song) => song.clock > song.notes[song.notes.length 
 /** Pasa el tiempo. Devuelve cuántas notas se han escapado. */
 export function passSongTime(song: Song, seconds: number): number {
   song.clock += seconds;
-  const late = song.notes.filter((note) => !note.result && song.clock - note.at > GRACE);
+  const late = song.notes.filter((note) => !note.result && song.clock - note.at > LATE);
   late.forEach((note) => (note.result = 'missed'));
   song.misses += late.length;
   return late.length;
@@ -76,7 +77,7 @@ export function passSongTime(song: Song, seconds: number): number {
 /** Toca una cuerda. Devuelve la nota acertada, o null si no tocaba. */
 export function pluck(song: Song, string: number): Note | null {
   if (song.clock < song.muted[string]) return null;
-  const note = song.notes.find((candidate) => !candidate.result && candidate.string === string && Math.abs(candidate.at - song.clock) <= GRACE);
+  const note = song.notes.find((candidate) => !candidate.result && candidate.string === string && candidate.at - song.clock <= EARLY);
   if (!note) {
     song.muted[string] = song.clock + MUTE;
     return null;

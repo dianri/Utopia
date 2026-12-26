@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { CastMember, StepOf } from '../services/chapter';
 import { sounds } from '../services/sounds';
 import { CastFigure } from './Character';
+import { LeavePrompt } from './LeavePrompt';
 
 /** Letras que nunca se enseñan, por muchas pistas que se pidan. */
 const SECRET = 3;
@@ -20,6 +21,7 @@ export const Password: React.FC<PasswordProps> = ({ step, asker, onDone }) => {
   const [fails, setFails] = useState(0);
   /** Letras a la vista. Se empieza con la primera y la última. */
   const [shown, setShown] = useState([0, step.word.length - 1]);
+  const [isLeaving, setIsLeaving] = useState(false);
   const [isRight, setIsRight] = useState(false);
 
   const hidden = [...step.word].map((_, i) => i).filter((i) => !shown.includes(i));
@@ -78,10 +80,20 @@ export const Password: React.FC<PasswordProps> = ({ step, asker, onDone }) => {
               Dame otra letra
             </button>
           )}
-          <button type="button" className="story-button" onClick={() => onDone(false)}>
+          <button type="button" className="story-button" onClick={() => setIsLeaving(true)}>
             {step.skip}
           </button>
         </form>
+      )}
+      {isLeaving && (
+        <LeavePrompt
+          title="¿Seguir sin la palabra?"
+          text="Aquí no podrás volver a intentarlo. Todavía puedes probar otra o pedir más letras."
+          stay="Seguir intentándolo"
+          leave="Seguir sin decirla"
+          onStay={() => setIsLeaving(false)}
+          onLeave={() => onDone(false)}
+        />
       )}
     </main>
   );

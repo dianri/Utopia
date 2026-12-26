@@ -16,6 +16,8 @@ import { Shade } from './Shade';
 const DASH = 84;
 /** Segundos que tarda en volver a cerrar los ojos. */
 const DOZE = 1.6;
+/** Segundos que pasan entre que abre los ojos y lo inevitable. */
+const WAKE = 0.9;
 const SPLATS = [[24, 22], [46, 16], [70, 26], [18, 50], [40, 44], [62, 48], [84, 60], [28, 72], [54, 74], [76, 80]];
 
 const Hazard: React.FC<{ kind: HazardKind }> = ({ kind }) =>
@@ -58,6 +60,8 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
   const [verdict, setVerdict] = useState('');
   const [jolts, setJolts] = useState(0);
   const [isStirring, setIsStirring] = useState(false);
+  /** Ha llegado a la casa y falta decírselo. */
+  const [isHere, setIsHere] = useState(false);
   const [shown, setShown] = useState<number[]>([]);
   const drive = useRef(newDrive());
   const goal = useRef<number | null>(null);
@@ -76,7 +80,7 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
     for (const hazard of inSight(state)) moveTo(pins.current.get(hazard.id), [hazard.x, heightOf(state, hazard)]);
   };
 
-  useFrames(phase === 'playing', (seconds) => {
+  useFrames(phase === 'playing' && !isHere, (seconds) => {
     const state = drive.current;
     const hit = passDriveTime(state, goal.current, seconds);
     const visible = inSight(state).map(({ id }) => id);
@@ -99,11 +103,23 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
       setPhase('lost');
       soundEffects.playDefeat();
     } else if (isHome(state)) {
+      setIsHere(true);
+      setIsStirring(false);
+      setVerdict(step.arrived);
+      sounds.sparkle();
+    }
+  });
+
+  const wakeUp = () => {
+    // Primero abre los ojos
+    setIsStirring(true);
+    setVerdict('…');
+    setTimeout(() => {
       setPhase('won');
       sounds.gag();
       soundEffects.vibrate(200);
-    }
-  });
+    }, WAKE * 1000);
+  };
 
   const start = () => {
     drive.current = newDrive();
@@ -111,6 +127,7 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
     untilDoze.current = 0;
     setJolts(0);
     setIsStirring(false);
+    setIsHere(false);
     setShown([]);
     setVerdict('');
     setPhase('playing');
@@ -121,16 +138,22 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
       {...{ step, phase, onWin }}
       hasParty={false}
       verdict={verdict || 'Arrastra el dedo a los lados para esquivar los baches'}
-      score={`Botes: ${jolts} de ${mostJolts}`}
+      score={isHere ? undefined : `Botes: ${jolts} de ${mostJolts}`}
       onStart={start}
       controls={
-        <div className="story-meter">
-          <span ref={way} className="story-meter-fill" />
-          <small>Camino a su casa</small>
-        </div>
+        isHere ? (
+          <button type="button" className="story-button main" style={{ visibility: isStirring ? 'hidden' : undefined }} onClick={wakeUp}>
+            {step.wake}
+          </button>
+        ) : (
+          <div className="story-meter">
+            <span ref={way} className="story-meter-fill" />
+            <small>Camino a su casa</small>
+          </div>
+        )
       }
     >
-      {phase === 'won' ? (
+      {isHere ? (
         <div className="story-board story-arrival">
           <svg viewBox="0 0 360 260" aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
             <path fill="#2b2540" d="M22 14H338V96H22Z" />
@@ -142,9 +165,10 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
           <div className="story-arrival-me">{me}</div>
           <div className="story-arrival-friend">
             <CastFigure member={sleeper} bust />
+            {!isStirring && <Lids />}
           </div>
-          {SPLATS.map(([x, y], i) => (
-            <svg key={i} viewBox="-40 -40 80 80" className="story-splat" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${0.5 + i * 0.07}s` }} stroke="#5f7a2c" strokeWidth="4" strokeLinejoin="round" aria-hidden="true">
+          {phase === 'won' && SPLATS.map(([x, y], i) => (
+            <svg key={i} viewBox="-40 -40 80 80" className="story-splat" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.07}s` }} stroke="#5f7a2c" strokeWidth="4" strokeLinejoin="round" aria-hidden="true">
               <path fill="#a9c24a" d="M-30 -4Q-34 -24 -14 -24Q-4 -36 10 -26Q32 -28 30 -6Q38 10 22 18Q14 34 -4 24Q-28 28 -30 -4Z" />
               <g fill="#d9482b" stroke="none">
                 <circle cx="-10" cy="-6" r="4" />
@@ -153,7 +177,11 @@ export const NightDrive: React.FC<NightDriveProps> = ({ step, sleeper, me, onWin
               <circle cx="8" cy="-12" r="4" fill="#f2b632" stroke="none" />
             </svg>
           ))}
-          <b>{step.splash}</b>
+          {phase === 'won' ? (
+            <b>{step.splash}</b>
+          ) : (
+            <b>{isStirring ? '¿Mmm?' : 'Zzz…'}</b>
+          )}
         </div>
       ) : (
         <Arena height={ROAD.height} className="story-road" onPoint={(point) => (goal.current = point && point[0])}>

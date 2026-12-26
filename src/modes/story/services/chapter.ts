@@ -302,7 +302,10 @@ export type Step = StepBase &
         sleeper: string;
         /** Lo que dice con cada bote. */
         jolts: string[];
-        /** Lo que suena al llegar. */
+        /** Al llegar sigue durmiendo: lo que se cuenta y lo que se le dice para despertarlo. */
+        arrived: string;
+        wake: string;
+        /** Lo que suena después. */
         splash: string;
       })
     | (Contest & {
