@@ -7,7 +7,7 @@ import { Confetti } from './Confetti';
 export type Phase = 'ready' | 'playing' | 'won' | 'lost';
 
 interface ContestProps {
-  step: Pick<StepOf<'tails' | 'potato' | 'hill' | 'crumbs' | 'embers' | 'torch' | 'song' | 'wall' | 'drive' | 'cave' | 'hideout' | 'tangle'>, 'type' | 'title' | 'text' | 'won' | 'lost'>;
+  step: Pick<StepOf<'tails' | 'potato' | 'hill' | 'crumbs' | 'embers' | 'torch' | 'song' | 'wall' | 'drive' | 'cave' | 'hideout' | 'tangle' | 'volley' | 'grill' | 'pairs' | 'showdown'>, 'type' | 'title' | 'text' | 'won' | 'lost'>;
   phase: Phase;
   /** Lo que se dice mientras se juega, y cómo va. */
   verdict: string;

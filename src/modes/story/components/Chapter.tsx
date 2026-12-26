@@ -6,14 +6,16 @@ import { useCompanions } from '../hooks/useCompanions';
 import { FrozenContext } from '../hooks/useFrames';
 import { AvatarContext } from '../hooks/usePower';
 import { toAvatarId } from '../services/avatars';
-import { bagOf, missionAt } from '../services/chapter';
-import type { ChapterState, Choice, Fine, Line, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
+import { bagOf, earnedTitles, missionAt } from '../services/chapter';
+import type { ChapterState, Choice, Fine, Line, Merit, OpenChapter, Point, Progress, StepOf, TownData } from '../services/chapter';
 import { sounds } from '../services/sounds';
 import { Antenna } from './Antenna';
 import { PartIcon } from './AntennaParts';
+import { Awards } from './Awards';
 import { BalloonMaker } from './BalloonMaker';
 import { BalloonPop } from './BalloonPop';
 import { BalloonShape } from './BalloonShape';
+import { Barbecue } from './Barbecue';
 import { Cactus } from './Cactus';
 import { CaveEscape } from './CaveEscape';
 import { Clue } from './Clue';
@@ -23,6 +25,7 @@ import { CrumbFight } from './CrumbFight';
 import { Dialogue } from './Dialogue';
 import { Emergence } from './Emergence';
 import { EmberWatch } from './EmberWatch';
+import { Farewell } from './Farewell';
 import { FeastTable } from './Feast';
 import { FineTicket } from './FineTicket';
 import { FoxTails } from './FoxTails';
@@ -31,8 +34,10 @@ import { Hideout } from './Hideout';
 import { HillClimb } from './HillClimb';
 import { HotPotato } from './HotPotato';
 import { Lamp } from './Lamp';
+import { LastStand } from './LastStand';
 import { LeavePrompt } from './LeavePrompt';
 import { NightDrive } from './NightDrive';
+import { PairCards } from './PairCards';
 import { Password } from './Password';
 import { PatrolCar } from './PatrolCar';
 import { Ride } from './Ride';
@@ -44,6 +49,7 @@ import { TorchHunt } from './TorchHunt';
 import { TownMap } from './TownMap';
 import type { Actor } from './TownMap';
 import { TugOfWar } from './TugOfWar';
+import { Volleyball } from './Volleyball';
 import { WallDuel } from './WallDuel';
 import { MOST_CABLES, Wiring } from './Wiring';
 import { YarnKnots } from './YarnKnots';
@@ -64,6 +70,8 @@ interface ChapterProps {
   profile: Profile;
   saved: Progress;
   isReplay: boolean;
+  /** Lo conseguido en toda la historia. */
+  past: { stones: number; hasCharm: boolean };
   /** Si solo se juega una misión, al terminarla se sale. */
   only?: string;
   onProgress: (progress: Progress) => void;
@@ -78,7 +86,7 @@ interface Talk {
 }
 
 /** Recorre los pasos de un capítulo: el mapa siempre está debajo y cada paso pone lo suyo encima. */
-export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, only, onProgress, onExit }) => {
+export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved, isReplay, past, only, onProgress, onExit }) => {
   const { cast, steps, start } = chapter.content;
   const [index, setIndex] = useState(saved.step);
   const [state, setState] = useState<ChapterState>(saved.state);
@@ -126,6 +134,10 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     update(index + 1, { ...state, done: undefined, ...changes, ...(jump && { at: jump }) });
   };
 
+  /** Gana un juego; si ha quedado especialmente bien, cuenta para los títulos. */
+  const win = (merit: Merit) => (isGreat: boolean) =>
+    nextStep(isGreat ? { merits: [...new Set([...(state.merits ?? []), merit])] } : {});
+
   /** Apunta algo hecho dentro del paso; con lo último se pasa al siguiente. */
   const complete = (id: string, total: number, at?: Point) => {
     const all = [...done, id];
@@ -144,6 +156,10 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       : step?.type === 'tails' ? step.rivals
       : step?.type === 'potato' ? step.ring
       : step?.type === 'song' ? step.band
+      : step?.type === 'volley' ? step.rivals
+      : step?.type === 'grill' ? step.guests
+      : step?.type === 'showdown' ? step.helpers
+      : step?.type === 'farewell' ? step.crowd
       : [];
     return names.map((who) => cast[who]);
   }, [step, cast]);
@@ -280,9 +296,11 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
     }
   };
 
+  /** Ya ha soltado el globo. Lo conserva para los demás capítulos. */
+  const hasLetGo = steps.slice(0, index).some(({ type }) => type === 'farewell');
   const figure = useCallback(
-    (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={state.balloon} bust={bust} />,
-    [avatar, profile.portrait, state.balloon]
+    (bust = false) => <Character avatar={avatar} portrait={profile.portrait} balloon={hasLetGo ? undefined : state.balloon} bust={bust} />,
+    [avatar, profile.portrait, state.balloon, hasLetGo]
   );
   const isOnMap = step?.type === 'visit' || step?.type === 'lamps' || step?.type === 'chase';
   const total = step?.type === 'visit' ? step.stops.length : step?.type === 'lamps' ? step.lamps.length : step?.type === 'chase' ? step.rounds.length : 0;
@@ -347,6 +365,18 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
             onWin={() => nextStep()}
           />
         );
+      case 'volley':
+        return <Volleyball key={index} step={step} rivals={team} me={figure()} onWin={win('volley')} />;
+      case 'grill':
+        return <Barbecue key={index} step={step} guests={team} onWin={win('grill')} />;
+      case 'pairs':
+        return <PairCards key={index} step={step} foe={cast[step.foe]} onWin={win('pairs')} />;
+      case 'showdown':
+        return <LastStand key={index} step={step} foe={cast[step.foe]} helpers={team} stones={past.stones} me={figure()} onWin={win('showdown')} />;
+      case 'farewell':
+        return <Farewell key={index} step={step} crowd={team} me={figure(true)} balloon={state.balloon} onDone={() => nextStep()} />;
+      case 'awards':
+        return <Awards key={index} step={step} earned={earnedTitles(step, state, past.hasCharm)} me={figure()} onDone={(title) => nextStep({ title })} />;
       case 'stone':
         return (
           <main className="story-panel">

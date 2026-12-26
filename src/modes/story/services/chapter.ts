@@ -45,6 +45,8 @@ export interface Look {
   creature?: string;
   /** El monstruo está hecho de hilos enredados. */
   tangled?: boolean;
+  /** El monstruo es de niebla. */
+  misty?: boolean;
 }
 
 export interface CastMember {
@@ -74,6 +76,20 @@ export type ClueIcon =
 
 /** Lo que de lejos, y a oscuras, parece otra cosa. */
 export type ShadeKind = 'plants' | 'tractor' | 'scarecrow' | 'sheep' | 'bag' | 'sign' | 'stump';
+
+/** Dibujos de las cartas. */
+export type PictureKind = 'lamp' | 'cola' | 'blanket' | 'plants' | 'tractor' | 'guitar' | 'wall' | 'spider';
+
+/** Premio del recuento. `from` es cómo se gana: bien en un juego, con el globo sin pinchar, con el amuleto o siempre. */
+export interface Title {
+  id: string;
+  from: Merit | 'balloon' | 'charm' | 'always';
+  name: string;
+  text: string;
+}
+
+/** Juegos en los que se puede quedar especialmente bien. */
+export type Merit = 'volley' | 'grill' | 'pairs' | 'showdown';
 
 export interface Stop {
   id: string;
@@ -342,6 +358,48 @@ export type Step = StepBase &
         /** Lo que se dice si se trae el amuleto de la palabra. */
         charm: string;
       })
+    | (Contest & {
+        /** Voleibol contra dos rivales. */
+        type: 'volley';
+        rivals: string[];
+        /** Lo que dicen al perder un punto y al ganarlo. */
+        lostPoint: string[];
+        wonPoint: string[];
+      })
+    | (Contest & {
+        /** Dar la vuelta a la carne en su punto y servirla. */
+        type: 'grill';
+        /** Quienes esperan junto al fuego y lo que dicen. */
+        guests: string[];
+        asks: string[];
+        burnt: string[];
+        raw: string;
+      })
+    | (Contest & {
+        /** Juntar parejas de dibujos mientras el rival cambia cartas de sitio. */
+        type: 'pairs';
+        foe: string;
+        pictures: { kind: PictureKind; text: string }[];
+        swaps: string[];
+      })
+    | (Contest & {
+        /** Última pelea, por rondas: coger piedras y esquivar la niebla. Cada ronda ganada enciende una luz. */
+        type: 'showdown';
+        foe: string;
+        /** Quienes se van sumando, uno por ronda. */
+        helpers: string[];
+        rounds: { taunt: string; title: string; memory: string }[];
+        hurts: string[];
+      })
+    | {
+        /** Toda la gente a la mesa. Se cuenta algo línea a línea y se suelta el globo. */
+        type: 'farewell';
+        crowd: string[];
+        lines: string[];
+        release: string;
+        last: string;
+      }
+    | { type: 'awards'; title: string; text: string; list: string; titles: Title[] }
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
@@ -415,6 +473,10 @@ export interface ChapterState {
   escaped?: boolean;
   /** Acertó la palabra y lleva un amuleto. */
   hasCharm?: boolean;
+  /** Juegos en los que ha quedado especialmente bien. */
+  merits?: Merit[];
+  /** Título elegido en el recuento. */
+  title?: string;
 }
 
 export interface Progress {
@@ -443,6 +505,8 @@ export interface StoryPlayer {
   is_me: boolean;
   chapter: number | null;
   step: number | null;
+  /** El título que eligió en el recuento, si ya ha llegado. */
+  title?: string | null;
 }
 
 export interface OpenChapter extends ChapterInfo {
@@ -461,6 +525,15 @@ export const wonStones = (story: StoryData) =>
     .filter(isOpen)
     .flatMap(({ chapter, content }) => content.steps.slice(0, progressOf(story, chapter).step))
     .filter((step): step is StepOf<'stone'> => step.type === 'stone');
+
+/** Los premios que ha ganado quien juega. */
+export const earnedTitles = ({ titles }: StepOf<'awards'>, { merits = [], balloon }: ChapterState, hasCharm: boolean) =>
+  titles.filter(({ from }) => {
+    if (from === 'always') return true;
+    if (from === 'charm') return hasCharm;
+    if (from === 'balloon') return balloon !== undefined && !balloon.patches;
+    return merits.includes(from);
+  });
 
 /** El globo de quien juega: el de este capítulo o, si aquí no se hace ninguno, el último que hizo en otro. */
 export function balloonFor(story: StoryData, { chapter, content }: OpenChapter): Balloon | undefined {

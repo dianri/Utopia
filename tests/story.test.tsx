@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { balloonFor, missionAt, missionStart } from '../src/modes/story/services/chapter';
+import { balloonFor, earnedTitles, missionAt, missionStart } from '../src/modes/story/services/chapter';
 import type { ChapterContent, OpenChapter, StepOf, TownData } from '../src/modes/story/services/chapter';
 import { buildStreets, findPath, nearestNode } from '../src/modes/story/services/streets';
 import { server } from './support/fakeSupabase';
@@ -13,6 +13,10 @@ import { isCaught, isOut, isUnderLow, newCaveRun, passCaveTime } from '../src/mo
 import { isDawn, MOST_SCARES as MOST_BOOS, newHideout, passHideoutTime, stroke } from '../src/modes/story/services/hideout';
 import { CAR_Y, heightOf, isHome, MOST_JOLTS, newDrive, passDriveTime } from '../src/modes/story/services/drive';
 import { isOver, newSong, passSongTime, pluck } from '../src/modes/story/services/song';
+import { newGrill, passGrillTime, stageOf, TO_SERVE, touchPiece } from '../src/modes/story/services/grill';
+import { cover, isAllPaired, newPairs, turnUp } from '../src/modes/story/services/pairs';
+import { FEW_HURTS, isBeaten, newShowdown, passShowdownTime, spotOf } from '../src/modes/story/services/showdown';
+import { isVolleyOver, newVolley, passVolleyTime, POINTS } from '../src/modes/story/services/volley';
 import { crossed, isCrossing, isUntangled, newTangle, passTangleTime } from '../src/modes/story/services/tangle';
 import { FIELD, isAllFound, newTorchHunt, passTorchTime } from '../src/modes/story/services/torch';
 import { HEIGHT, leap, newClimb, widthOf } from '../src/modes/story/services/wall';
@@ -1010,6 +1014,89 @@ describe('juegos de noche', () => {
     await walkTo('Quiere manta', 'Gracias por la manta');
     await click('Seguir');
     expect(isVisible('Fin de prueba')).toBe(true);
+  });
+});
+
+describe('juegos del último capítulo', () => {
+  const SECOND = 1 / 60;
+
+  it('en el voleibol se gana llegando a la pelota y se pierde sin moverse', () => {
+    const play = (follow: boolean) => {
+      const game = newVolley();
+      while (!isVolleyOver(game)) passVolleyTime(game, follow && game.ball.isMine ? game.ball.to : null, SECOND);
+      return game;
+    };
+    expect(play(true).mine).toBe(POINTS);
+    expect(play(false).theirs).toBe(POINTS);
+  });
+
+  it('la carne se sirve tras hacerse por los dos lados, y sin tocarla se quema', () => {
+    const grill = newGrill();
+    passGrillTime(grill, 0.3);
+    const slot = grill.slots.findIndex(Boolean);
+    expect(touchPiece(grill, slot)).toBe('raw');
+    grill.slots[slot]!.heat = 0.6;
+    expect(touchPiece(grill, slot)).toBe('turned');
+    grill.slots[slot]!.heat = 0.9;
+    expect(stageOf(grill.slots[slot]!)).toBe('smoking');
+    expect(touchPiece(grill, slot)).toBe('served');
+
+    const forgotten = newGrill();
+    for (let i = 0; i < 60 * 30; i++) passGrillTime(forgotten, SECOND);
+    expect(forgotten.burnt).toBeGreaterThan(5);
+
+    const good = newGrill();
+    while (good.served < TO_SERVE) {
+      passGrillTime(good, SECOND);
+      good.slots.forEach((piece, i) => piece && stageOf(piece) === 'done' && touchPiece(good, i));
+    }
+    expect(good.burnt).toBe(0);
+  });
+
+  it('cada tres fallos cambian dos cartas de sitio, y nunca se pierde ninguna', () => {
+    let pairs = newPairs(8);
+    const other = () => pairs.cards.find(({ picture }) => picture !== pairs.cards[0].picture)!.id;
+    for (let i = 0; i < 3; i++) {
+      const before = pairs.cards.map(({ id }) => id);
+      [pairs] = turnUp(pairs, before[0]);
+      expect(turnUp(pairs, before[0])[1]).toBeNull();
+      const [next, result] = turnUp(pairs, other());
+      expect(result).toBe('miss');
+      pairs = cover(next);
+      const after = pairs.cards.map(({ id }) => id);
+      expect(after.filter((id, place) => id !== before[place])).toHaveLength(i === 2 ? 2 : 0);
+      expect([...after].sort()).toEqual([...before].sort());
+    }
+    for (let picture = 0; picture < 8; picture++) {
+      const [a, b] = pairs.cards.filter((card) => card.picture === picture);
+      [pairs] = turnUp(pairs, a.id);
+      [pairs] = turnUp(pairs, b.id);
+    }
+    expect(isAllPaired(pairs)).toBe(true);
+  });
+
+  it('en la última pelea se gana cogiendo piedras, y con más piedras hacen falta menos golpes', () => {
+    expect(newShowdown(5, 13).hitsPerRound).toBeLessThan(newShowdown(5, 0).hitsPerRound);
+    const fight = newShowdown(5, 13);
+    let rounds = 0;
+    while (!isBeaten(fight)) {
+      // Solo caen piedras: se va a por la más cercana
+      fight.drops.forEach((drop) => (drop.isFog = false));
+      const next = fight.drops.reduce<(typeof fight.drops)[0] | null>((low, drop) => (!low || drop.fallen > low.fallen ? drop : low), null);
+      const events = passShowdownTime(fight, next && spotOf(next)[0], SECOND, { helpers: 3 });
+      rounds += events.filter(({ type }) => type === 'round').length;
+    }
+    expect(rounds).toBe(5);
+    expect(fight.hurts).toBeLessThan(FEW_HURTS);
+  });
+
+  it('se ganan los títulos de lo que ha salido bien, y siempre hay al menos uno', () => {
+    const titles = (['balloon', 'volley', 'charm', 'always'] as const).map((from) => ({ id: from, from, name: from, text: '' }));
+    const step = { titles } as unknown as StepOf<'awards'>;
+    const earned = (...args: [Parameters<typeof earnedTitles>[1], boolean]) => earnedTitles(step, ...args).map(({ id }) => id);
+    expect(earned({}, false)).toEqual(['always']);
+    expect(earned({ balloon: { color: '#fff', pattern: 'plain', patches: 1 }, merits: ['volley'] }, true)).toEqual(['volley', 'charm', 'always']);
+    expect(earned({ balloon: { color: '#fff', pattern: 'plain' } }, false)).toEqual(['balloon', 'always']);
   });
 });
 
