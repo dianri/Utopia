@@ -103,8 +103,17 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
           <path fill="#a8642f" d={`M-4 96H364V${HEIGHT + 4}H-4Z`} />
           <path fill="none" stroke="#ffe28a" strokeWidth="5" d={LANES.map((x) => `M${x} 98V${LINE}`).join('')} />
         </svg>
+        {phase === 'won' && (
+          <p className="story-finale">
+            {step.finale.map((line, i) => (
+              <span key={i} style={{ animationDelay: `${i * 0.7}s` }}>
+                {line}
+              </span>
+            ))}
+          </p>
+        )}
         {band.map((member, i) => (
-          <div key={i} className={`story-runner ${phase === 'playing' ? 'is-walking' : ''}`} style={{ left: `${36 + i * 28}%`, top: '21%' }}>
+          <div key={i} className={`story-runner ${phase === 'playing' || phase === 'won' ? 'is-walking' : ''}`} style={{ left: `${36 + i * 28}%`, top: '21%' }}>
             <CastFigure member={member} />
           </div>
         ))}
@@ -122,7 +131,7 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
             />
           );
         })}
-        {Array.from({ length: STRINGS }, (_, i) => (
+        {phase !== 'won' && Array.from({ length: STRINGS }, (_, i) => (
           <button
             key={i}
             type="button"
