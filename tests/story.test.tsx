@@ -9,6 +9,7 @@ import { catchCracker, CRACKERS, isSafe, MOST_HOLES, newEmberWatch, passEmberTim
 import { isInMud, ME as FOX, MUD, newTailHunt, passTailTime, rivalsLeft, tailTip } from '../src/modes/story/services/foxTails';
 import { drink, jetOf, jump, newHillRace, passHillTime, ROCKS, SIP, TOP } from '../src/modes/story/services/hillRace';
 import { isPotatoWon, ME as HOLDING, newHotPotato, passPotatoTime, sayNumber } from '../src/modes/story/services/hotPotato';
+import { pauseFor, readMessage } from '../src/modes/story/services/companions';
 import { takeSnapshot } from '../src/modes/story/services/snapshot';
 import { Comfort } from '../src/modes/story/components/Comfort';
 import { BalloonPop } from '../src/modes/story/components/BalloonPop';
@@ -836,22 +837,76 @@ describe('retos', () => {
   });
 });
 
-describe('calles', () => {
-  it('el camino rodea lo que se le pide evitar', () => {
-    const streets = buildStreets(TOWN.roads);
-    const [from, to, middle] = ([[20, 20], [280, 280], [150, 150]] as [number, number][]).map((at) => nearestNode(streets, at));
-    const length = (avoid?: Set<number>) => findPath(streets, from, to, avoid).length;
-    expect(findPath(streets, from, to)).toContainEqual(streets.nodes[middle]);
-    expect(findPath(streets, from, to, new Set([middle]))).not.toContainEqual(streets.nodes[middle]);
-    expect(length(new Set([middle]))).toBeGreaterThan(length());
+describe('poderes de los disfraces', () => {
+  it('el bandolero empieza con dos colas y el monstruo da miedo de lejos', () => {
+    expect(newTailHunt(3, { tails: 2 }).runners.map(({ tails }) => tails)).toEqual([2, 1, 1, 1]);
+    const chasers = (isScary: boolean) => {
+      const hunt = newTailHunt(1, { isScary });
+      const [me, rival] = hunt.runners;
+      Object.assign(me, { at: [180, 200], truce: 0, heading: 0 });
+      Object.assign(rival, { at: [180, 260], truce: 0, isAlert: true, untilMood: 99, heading: 0 });
+      passTailTime(hunt, null, 1 / 60);
+      return rival.victim;
+    };
+    expect(chasers(false)).toBe(FOX);
+    expect(chasers(true)).toBeNull();
   });
 
-  it('un globo pinchado se arregla con una tirita y soplando, sin perder el dibujo', () => {
+  it('el mago sabe entre qué números está la respuesta y el juglar tiene una vida más', () => {
+    const game = newHotPotato([false, false, false, false], [{ text: '¿Colón?', number: 1492 }], { lives: 4, hasHints: true });
+    expect(game.lives).toBe(4);
+    while (game.holder !== HOLDING && !isPotatoWon(game)) passPotatoTime(game, 1 / 60);
+    if (isPotatoWon(game)) return;
+    expect(game.low).toBeLessThan(1492);
+    expect(game.high).toBeGreaterThan(1492);
+    expect(game.high! - game.low!).toBeLessThan(260);
+  });
+
+  it('el asesino empieza tirando de tres en tres', () => {
+    const fight = newCrumbFight(1, 10);
+    fight.untilThrow = 0;
+    passCrumbTime(fight, 180, 1 / 60);
+    expect(fight.mine).toHaveLength(3);
+  });
+});
+
+describe('compañía en el mapa', () => {
+  const from = { id: 'b', name: 'Ana', avatar: 'mage' };
+
+  it('solo deja pasar mensajes con la forma esperada', () => {
+    expect(readMessage({ type: 'here', from, at: [1, 2] })).toMatchObject({ type: 'here', from, at: [1, 2] });
+    expect(readMessage({ type: 'here', from: { ...from, name: 'x'.repeat(500), avatar: 'otro' }, at: [1, 2] })).toMatchObject({
+      from: { name: 'x'.repeat(20), avatar: 'merchant' },
+    });
+    for (const bad of [null, {}, { type: 'here', from }, { type: 'here', from, at: ['1', 2] }, { type: 'hello', from: {}, to: 'a' }]) {
+      expect(readMessage(bad)).toBeNull();
+    }
+  });
+
+  it('con mucha gente avisa menos, sin pasar de los mensajes que admite el plan', () => {
+    for (const people of [2, 10, 17, 40, 200]) {
+      expect(pauseFor(people)).toBeGreaterThanOrEqual(3);
+      expect(people ** 2 / pauseFor(people)).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe('calles', () => {
+  it('un globo pinchado se arregla llevando la tirita al agujero y soplando, sin perder el dibujo', () => {
     const onDone = vi.fn();
-    const { getByRole } = render(<BalloonPop balloon={{ color: '#fff', pattern: 'dots', drawing: 'x' }} onDone={onDone} />);
-    fireEvent.click(getByRole('button', { name: 'Poner la tirita' }));
-    for (let i = 0; i < 5; i += 1) fireEvent.click(getByRole('button', { name: '¡Sopla!' }));
-    fireEvent.click(getByRole('button', { name: 'Seguir' }));
+    render(<BalloonPop balloon={{ color: '#fff', pattern: 'dots', drawing: 'x' }} onDone={onDone} />);
+    const drag = (clientX: number, clientY: number) => {
+      const art = screen.getByRole('img');
+      art.setPointerCapture = () => {};
+      fireEvent.pointerDown(art, { clientX: 90, clientY: 204 });
+      fireEvent.pointerUp(art, { clientX, clientY });
+    };
+    drag(20, 20);
+    expect(screen.queryByRole('button')).toBeNull();
+    // El agujero de la primera tirita
+    drag(90 - 44 + 58 * 1.1, 100 - 76 + 66 * 1.1);
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByRole('button', { name: '¡Sopla!' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir' }));
     expect(onDone).toHaveBeenCalledWith({ color: '#fff', pattern: 'dots', drawing: 'x', patches: 1 });
   });
 

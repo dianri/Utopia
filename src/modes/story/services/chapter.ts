@@ -309,6 +309,8 @@ export interface ChapterState {
   at?: Point;
   /** La patrulla ya le ha pillado alguna vez. */
   fined?: boolean;
+  /** Ya ha usado su escapatoria. */
+  escaped?: boolean;
 }
 
 export interface Progress {
