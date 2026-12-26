@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CastMember, Choice, Line } from '../services/chapter';
 import { sounds } from '../services/sounds';
+import { Clue } from './Clue';
 import { CastFigure } from './Character';
 
 interface DialogueProps {
@@ -48,6 +49,13 @@ export const Dialogue: React.FC<DialogueProps> = ({ lines, choices, cast, me, ca
         {line.who && (
           <div key={line.text} className="story-speaker">
             {line.who === 'me' ? me.bust : <CastFigure member={cast[line.who]} bust />}
+          </div>
+        )}
+        {line.icons && (
+          <div key={`${line.text}-icons`} className="story-speaker story-clues">
+            {line.icons.map((icon) => (
+              <Clue key={icon} icon={icon} />
+            ))}
           </div>
         )}
         <div className="story-words" aria-live="polite">

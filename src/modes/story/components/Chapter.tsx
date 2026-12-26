@@ -13,11 +13,13 @@ import { BalloonMaker } from './BalloonMaker';
 import { BalloonPop } from './BalloonPop';
 import { BalloonShape } from './BalloonShape';
 import { Cactus } from './Cactus';
+import { Clue } from './Clue';
 import { CastFigure, Character } from './Character';
 import { Confetti } from './Confetti';
 import { CrumbFight } from './CrumbFight';
 import { Dialogue } from './Dialogue';
 import { EmberWatch } from './EmberWatch';
+import { FeastTable } from './Feast';
 import { FineTicket } from './FineTicket';
 import { FoxTails } from './FoxTails';
 import { HillClimb } from './HillClimb';
@@ -129,6 +131,12 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
   const actors = useMemo<Actor[]>(() => {
     const id = (name: string | number) => `${index}:${name}`;
     const done = state.done ?? [];
+    const scenery: Actor[] = step?.table
+      ? [{
+          id: id('table'), at: step.table.at, reach: 0, isScenery: true, quiet: true,
+          label: 'Mesa', figure: <FeastTable isEmpty={step.table.isEmpty} />,
+        }]
+      : [];
     if (step?.type === 'visit') {
       // Sin globo no pinchan nada
       const cacti = state.balloon ? (town.cacti ?? []) : [];
@@ -147,11 +155,12 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
           ) : (
             <span className="story-flag">
               {stop.part && <PartIcon part={stop.part} />}
+              {stop.icon && <Clue icon={stop.icon} />}
               {stop.label}
             </span>
           ),
         }));
-      return [...hazards, ...stops];
+      return [...scenery, ...hazards, ...stops];
     }
     if (step?.type === 'lamps') {
       return [
@@ -177,7 +186,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         figure: <CastFigure member={cast[step.who]} />,
       }];
     }
-    return [];
+    return scenery;
   }, [step, index, state.done, state.balloon, isAmbush, cast, town.cacti]);
 
   const handleReach = (actorId: string, at: Point) => {
@@ -265,7 +274,7 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
       case 'crumbs':
         return <CrumbFight key={index} step={step} team={team} me={figure()} onWin={() => nextStep()} />;
       case 'embers':
-        return <EmberWatch key={index} step={step} thrower={cast[step.thrower]} me={figure()} onWin={() => nextStep()} />;
+        return <EmberWatch key={index} step={step} cast={cast} me={figure()} onWin={() => nextStep()} />;
       case 'stone':
         return (
           <main className="story-panel">

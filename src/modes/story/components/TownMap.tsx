@@ -44,6 +44,8 @@ export interface Actor {
   showReach?: boolean;
   /** Hay que rodearlo: la flecha lo evita, pero tocando la calle se puede ir contra él. */
   isHazard?: boolean;
+  /** Solo adorna: no se puede tocar ni alcanzar. */
+  isScenery?: boolean;
   /** Sin flecha en el borde cuando no cabe en pantalla. */
   quiet?: boolean;
 }
@@ -161,7 +163,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
     const walkerFor = (actor: Actor): Walker => {
       let walker = walkersRef.current.get(actor.id);
       if (!walker) {
-        walker = { at: streets.nodes[nearestNode(streets, actor.at)], path: [], leg: 0, dash: false };
+        walker = { at: actor.isScenery ? actor.at : streets.nodes[nearestNode(streets, actor.at)], path: [], leg: 0, dash: false };
         walkersRef.current.set(actor.id, walker);
       }
       return walker;
@@ -256,6 +258,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
 
         // Una persecución no se gana en plena carrera
         const isReached =
+          !actor.isScenery &&
           gap <= actor.reach &&
           !(actor.moves === 'flee' && walker.dash) &&
           (isBusy || !actor.onlyWhileBusy) &&
@@ -326,7 +329,7 @@ export const TownMap: React.FC<TownMapProps> = ({ town, start, me, actors, night
           </div>
         ))}
       {actors.map((actor) => (
-        <div key={actor.id} ref={keepRef(actorRefs, actor.id)} className={`story-pin ${actor.isHazard ? 'is-hazard' : ''}`}>
+        <div key={actor.id} ref={keepRef(actorRefs, actor.id)} className={`story-pin ${actor.isHazard || actor.isScenery ? 'is-untouchable' : ''}`}>
           <button
             type="button"
             className="story-actor"

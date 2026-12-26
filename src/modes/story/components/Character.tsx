@@ -141,8 +141,8 @@ const COSTUMES: Record<AvatarId, Costume> = {
   },
 };
 
-const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean }> = ({
-  costume: { hair, skin }, longHair, mean,
+const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean; isCrying?: boolean }> = ({
+  costume: { hair, skin }, longHair, mean, isCrying,
 }) => (
   <>
     <path
@@ -164,11 +164,22 @@ const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean
       fill="none"
       strokeLinecap="round"
       d={
-        mean
+        isCrying
+          ? 'M290 356Q306 338 334 346M430 356Q414 338 386 346M360 397Q372 420 356 422'
+          : mean
           ? 'M318 478Q360 440 402 462M286 340L334 362M434 340L386 362M360 397Q372 420 356 422'
           : 'M318 452Q360 492 402 452M292 348Q312 336 332 348M388 348Q408 336 428 348M360 397Q372 420 356 422'
       }
     />
+    {isCrying && (
+      <>
+        <path fill="#8c2f39" d="M320 478Q360 420 400 478Q360 496 320 478Z" />
+        <g className="story-tears" fill="#7fc4ec" strokeWidth="5">
+          <path d="M296 408Q274 446 296 456Q318 446 296 408Z" />
+          <path d="M424 408Q402 446 424 456Q446 446 424 408Z" />
+        </g>
+      </>
+    )}
   </>
 );
 
@@ -234,8 +245,8 @@ const Figure: React.FC<FigureProps & { label: string; bustBox?: string; children
   </svg>
 );
 
-const Body: React.FC<{ costume: Costume; portrait?: string | null; longHair?: boolean; mean?: boolean }> = ({
-  costume, portrait, longHair, mean,
+const Body: React.FC<{ costume: Costume; portrait?: string | null; longHair?: boolean; mean?: boolean; isCrying?: boolean }> = ({
+  costume, portrait, longHair, mean, isCrying,
 }) => (
   <>
     <ellipse cx="360" cy="788" rx="180" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
@@ -251,9 +262,16 @@ const Body: React.FC<{ costume: Costume; portrait?: string | null; longHair?: bo
       <image href={portrait} x="180" y="162" width="360" height="395" preserveAspectRatio="xMidYMax meet" />
     )}
     <path fill={costume.scarf} d="M292 520Q360 500 428 520L440 572Q360 612 280 572Z" />
-    {!portrait && <DrawnHead costume={costume} longHair={longHair} mean={mean} />}
+    {!portrait && <DrawnHead costume={costume} longHair={longHair} mean={mean} isCrying={isCrying} />}
     {costume.hat}
   </>
+);
+
+const HeldBalloon: React.FC<Balloon> = (balloon) => (
+  <g transform="translate(490 -75) scale(3)" strokeWidth="3.4">
+    <path fill="none" d="M40 130Q30 195 -3 255" />
+    <BalloonShape {...balloon} />
+  </g>
 );
 
 interface CharacterProps extends FigureProps {
@@ -266,23 +284,19 @@ interface CharacterProps extends FigureProps {
 /** Personaje de quien juega, en estilo cómic. */
 export const Character: React.FC<CharacterProps> = ({ avatar, portrait, balloon, ...figure }) => (
   <Figure label={AVATARS.find(({ id }) => id === avatar)!.name} {...figure}>
-    {balloon && !figure.bust && (
-      <g transform="translate(490 -75) scale(3)" strokeWidth="3.4">
-        <path fill="none" d="M40 130Q30 195 -3 255" />
-        <BalloonShape {...balloon} />
-      </g>
-    )}
+    {balloon && !figure.bust && <HeldBalloon {...balloon} />}
     <Body costume={COSTUMES[avatar]} portrait={portrait} />
   </Figure>
 );
 
 /** Personaje de la historia. */
-export const CastFigure: React.FC<FigureProps & { member: CastMember }> = ({ member: { name, look }, ...figure }) => (
+export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?: boolean }> = ({ member: { name, look, balloon }, isCrying, ...figure }) => (
   <Figure label={name} bustBox={look.creature && '100 220 520 520'} {...figure}>
+    {balloon && !figure.bust && <HeldBalloon {...balloon} />}
     {look.creature ? (
       <Creature color={look.creature} />
     ) : (
-      <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} />
+      <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} isCrying={isCrying} />
     )}
   </Figure>
 );
