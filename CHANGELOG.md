@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.40.2 · Las conversaciones del modo en desarrollo vuelven a subir desde abajo (`story.css`):** desde la v1.35.0 tres animaciones compartían nombre con otras y se movían como no debían: el panel de las conversaciones, el temblor de `tug` y el humo de `hill`. Un test impide que se repita. Sin migración.
 - **v1.40.1 · El selfie del modo en desarrollo dice lo que está haciendo (`FaceStep.tsx`, `SelfieCamera.tsx`, `Loading.tsx`):** aviso mientras se abre la cámara y mientras se dibuja, con la foto ya hecha a la vista. Lo que hace falta para dibujar (unos 10 MB) se descarga mientras se posa y se guarda en el móvil. Si la descarga se para, avisa al minuto. La pregunta del permiso ya no cierra la cámara. Sin el botón de quitar la cara. Sin migración.
 - **v1.40.0 · La cara de cada persona, en todas las pantallas del modo en desarrollo:** sale también en los saludos, en la lista para repartir y, si no tiene personaje, en el mapa y en `farewell`. En el mapa, quien hace de un personaje lleva su apodo debajo. El reparto se vuelve a pedir al volver a la app. Migración `add_story_other_faces` (en `public`, `add_story_other_faces_public`).
 - **v1.39.0 · Clave para cambiar el reparto del modo en desarrollo:** lo puede cambiar quien sepa la clave, que se escribe una vez por móvil y solo está en la base de datos. El papel de quien dirige sigue siendo fijo. Migración `add_story_casting_key` (en `public`, `add_story_casting_key_public`).

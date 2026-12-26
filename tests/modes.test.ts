@@ -103,3 +103,13 @@ describe('Contenido del modo activo', () => {
     expect(look()).toEqual(before);
   });
 });
+
+describe('Estilos', () => {
+  it('no hay dos animaciones con el mismo nombre: la última cambiaría la otra sin avisar', () => {
+    const names = [join(SRC, 'index.css'), join(MODES_DIR, 'story/story.css')].flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/@keyframes\s+([\w-]+)/g)].map(([, name]) => name)
+    );
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+});
