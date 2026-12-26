@@ -24,7 +24,7 @@ export interface TownData {
   /** Cerros: centro y radio. */
   hills?: [number, number, number][];
   labels?: [number, number, string][];
-  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar' | 'camp' | 'fire' | 'fountain'][];
+  landmarks?: [number, number, 'tower' | 'chapel' | 'church' | 'home' | 'bar' | 'camp' | 'fire' | 'fountain' | 'tractor' | 'cave' | 'wall'][];
   credit: string;
 }
 
@@ -43,6 +43,8 @@ export interface Look {
   mean?: boolean;
   /** No es una persona: monstruo de este color. */
   creature?: string;
+  /** El monstruo está hecho de hilos enredados. */
+  tangled?: boolean;
 }
 
 export interface CastMember {
@@ -65,7 +67,13 @@ export interface Choice {
   ok?: boolean;
 }
 
-export type ClueIcon = 'napkin' | 'shells' | 'footprints' | 'whistle';
+/** Pistas y objetos que se llevan encima. */
+export type ClueIcon =
+  | 'napkin' | 'shells' | 'footprints' | 'whistle'
+  | 'blanket' | 'batteries' | 'omelette' | 'keyRing' | 'keyStem' | 'keyTeeth' | 'key';
+
+/** Lo que de lejos, y a oscuras, parece otra cosa. */
+export type ShadeKind = 'plants' | 'tractor' | 'scarecrow' | 'sheep' | 'bag' | 'sign' | 'stump';
 
 export interface Stop {
   id: string;
@@ -76,6 +84,14 @@ export interface Stop {
   part?: AntennaPart;
   /** Si es una pista, su dibujo. */
   icon?: ClueIcon;
+  /** De lejos solo se ve una sombra. */
+  shade?: ShadeKind;
+  /** Ya se sabe qué era la sombra. */
+  isKnown?: boolean;
+  /** Lo que pide para dar algo a cambio, y lo que dice si aún no se lleva. */
+  needs?: ClueIcon;
+  early?: Line[];
+  gives?: ClueIcon;
   lines: Line[];
   /** Hay que acertar con una para seguir. */
   choices?: Choice[];
@@ -112,7 +128,7 @@ export type Step = StepBase &
   (
     | { type: 'talk'; lines: Line[]; /** Hay que acertar con una para seguir. */ choices?: Choice[] }
     | { type: 'balloon'; title: string; text: string }
-    | { type: 'visit'; goal: string; stops: Stop[] }
+    | { type: 'visit'; goal: string; stops: Stop[]; /** Lo que se lleva al empezar, si hay cambios. */ bag?: ClueIcon[] }
     | {
         type: 'lamps';
         goal: string;
@@ -240,6 +256,88 @@ export type Step = StepBase &
         cheers: Line[];
         calm: string;
       })
+    | (Contest & {
+        /** Descubrir con una linterna qué son unas sombras, sin que llegue la que sí es un monstruo. */
+        type: 'torch';
+        shades: { kind: ShadeKind; text: string }[];
+        monster: string;
+        /** Al alumbrar al monstruo y al llevarse un susto. */
+        repelled: string;
+        scared: string[];
+      })
+    | {
+        /** Alguien pide una palabra que solo saben unos pocos. Se puede seguir sin ella. */
+        type: 'password';
+        title: string;
+        text: string;
+        who: string;
+        word: string;
+        wrong: string[];
+        right: string;
+        /** Texto del botón para no contestar. */
+        skip: string;
+      }
+    | (Contest & {
+        /** Tocar cada cuerda de la guitarra cuando le llega su nota. */
+        type: 'song';
+        band: string[];
+        /** Una frase por estrofa. */
+        verses: string[];
+        missed: string[];
+      })
+    | (Contest & {
+        /** Pelea contra un muro: saltar con la fuerza justa. */
+        type: 'wall';
+        enemy: string;
+        attacks: string[];
+        falls: string[];
+      })
+    | (Contest & {
+        /** Cruzar una casa de puntillas mientras alguien duerme. */
+        type: 'sneak';
+        owner: string;
+        noises: string[];
+        splash: string;
+      })
+    | (Contest & {
+        /** Limpiar un coche aguantando la respiración. */
+        type: 'scrub';
+        sleeper: string;
+        gagged: string[];
+        again: string[];
+      })
+    | (Contest & {
+        /** Cruzar una cueva agachándose, con lo que cuelga del techo detrás. */
+        type: 'cave';
+        bumps: string[];
+        /** Cuando se despiertan. */
+        woken: string;
+      })
+    | (Contest & {
+        /** Esconderse en un agujero con un perro: la bengala aleja al monstruo y al perro hay que calmarlo. */
+        type: 'hideout';
+        monster: string;
+        scared: string[];
+        bark: string;
+        burnt: string;
+      })
+    | {
+        /** Alguien sale de una cueva entre una nube de humo. */
+        type: 'entrance';
+        who: string;
+        title: string;
+        text: string;
+      }
+    | (Contest & {
+        /** Deshacer los nudos de un monstruo hecho de hilos. */
+        type: 'tangle';
+        monster: string;
+        captive: string;
+        taunts: string[];
+        untied: string[];
+        /** Lo que se dice si se trae el amuleto de la palabra. */
+        charm: string;
+      })
     | { type: 'stone'; name: string; color: string; title: string; text: string }
     | { type: 'end'; title: string; text: string; crowd: string[] }
   );
@@ -311,6 +409,8 @@ export interface ChapterState {
   fined?: boolean;
   /** Ya ha usado su escapatoria. */
   escaped?: boolean;
+  /** Acertó la palabra y lleva un amuleto. */
+  hasCharm?: boolean;
 }
 
 export interface Progress {
@@ -363,6 +463,15 @@ export function balloonFor(story: StoryData, { chapter, content }: OpenChapter):
   const own = progressOf(story, chapter).state.balloon;
   if (own || content.steps.some(({ type }) => type === 'balloon')) return own;
   return [...story.progress].sort((a, b) => b.chapter - a.chapter).find(({ state }) => state.balloon)?.state.balloon;
+}
+
+/** Lo que se lleva encima en un paso con cambios, según con quién se ha cambiado ya. */
+export function bagOf({ bag = [], stops }: StepOf<'visit'>, done: string[]): ClueIcon[] {
+  return done.reduce((items, id) => {
+    const stop = stops.find((candidate) => candidate.id === id);
+    if (!stop) return items;
+    return [...items.filter((item) => item !== stop.needs), ...(stop.gives ? [stop.gives] : [])];
+  }, bag);
 }
 
 export const missionNames = (steps: Step[]) => [...new Set(steps.flatMap(({ mission }) => mission ?? []))];

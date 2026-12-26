@@ -100,7 +100,12 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({ profile, onSav
             </button>
           ))}
         </div>
-        <p className="story-power">Su poder: {POWERS[toAvatarId(avatar)].text}</p>
+        <div className="story-power">
+          Sus poderes:
+          {POWERS[toAvatarId(avatar)].map(({ text }) => (
+            <p key={text}>{text}</p>
+          ))}
+        </div>
       </section>
 
       <section className="flex flex-col gap-2">
