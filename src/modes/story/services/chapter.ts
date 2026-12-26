@@ -84,6 +84,8 @@ export interface Stop {
   part?: AntennaPart;
   /** Si es una pista, su dibujo. */
   icon?: ClueIcon;
+  /** Ya está pintado y rotulado en el mapa: no lleva cartel. */
+  isPainted?: boolean;
   /** De lejos solo se ve una sombra. */
   shade?: ShadeKind;
   /** Ya se sabe qué era la sombra. */
@@ -272,6 +274,8 @@ export type Step = StepBase &
         text: string;
         who: string;
         word: string;
+        /** De qué va la palabra, siempre a la vista. */
+        clue: string;
         wrong: string[];
         right: string;
         /** Texto del botón para no contestar. */
@@ -281,8 +285,8 @@ export type Step = StepBase &
         /** Tocar cada cuerda de la guitarra cuando le llega su nota. */
         type: 'song';
         band: string[];
-        /** Una frase por estrofa. */
-        verses: string[];
+        /** La letra, palabra a palabra. Se canta tres veces. */
+        words: string[];
         missed: string[];
       })
     | (Contest & {
@@ -293,18 +297,13 @@ export type Step = StepBase &
         falls: string[];
       })
     | (Contest & {
-        /** Cruzar una casa de puntillas mientras alguien duerme. */
-        type: 'sneak';
-        owner: string;
-        noises: string[];
-        splash: string;
-      })
-    | (Contest & {
-        /** Limpiar un coche aguantando la respiración. */
-        type: 'scrub';
+        /** Llevar en coche a alguien dormido, esquivando baches para que no se despierte. */
+        type: 'drive';
         sleeper: string;
-        gagged: string[];
-        again: string[];
+        /** Lo que dice con cada bote. */
+        jolts: string[];
+        /** Lo que suena al llegar. */
+        splash: string;
       })
     | (Contest & {
         /** Cruzar una cueva agachándose, con lo que cuelga del techo detrás. */

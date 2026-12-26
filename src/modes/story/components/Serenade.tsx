@@ -3,18 +3,18 @@ import { soundEffects } from '../../../services/soundEffects';
 import { useFrames } from '../hooks/useFrames';
 import { usePower } from '../hooks/usePower';
 import type { CastMember, StepOf } from '../services/chapter';
-import { fallOf, isOver, MOST_MISSES, newSong, passSongTime, pluck, STRINGS, verseOf, visibleNotes } from '../services/song';
+import { fallOf, isOver, MOST_MISSES, newSong, passSongTime, pluck, STRINGS, visibleNotes, wordOf } from '../services/song';
 import { sounds } from '../services/sounds';
 import { Arena, keep, moveTo } from './Arena';
 import { CastFigure } from './Character';
 import { Contest } from './Contest';
 import type { Phase } from './Contest';
 
-const HEIGHT = 400;
-/** Donde hay que tocar, y por dónde salen las notas. */
-const LINE = 338;
-const TOP = 116;
-const LANES = [78, 180, 282];
+const HEIGHT = 410;
+/** Donde están los botones, y por dónde salen las notas. */
+const LINE = 353;
+const TOP = 100;
+const LANES = [60, 180, 300];
 const COLORS = ['#d9482b', '#f2b632', '#3b7fc4'];
 
 interface SerenadeProps {
@@ -29,10 +29,10 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [verdict, setVerdict] = useState('');
   const [misses, setMisses] = useState(0);
-  const [verse, setVerse] = useState(0);
+  const [word, setWord] = useState(-1);
   const [shown, setShown] = useState<number[]>([]);
   const [plucked, setPlucked] = useState<{ string: number; isRight: boolean; count: number } | null>(null);
-  const song = useRef(newSong());
+  const song = useRef(newSong(step.words.length));
   const pins = useRef(new Map<number, HTMLElement>());
 
   const draw = () => {
@@ -50,7 +50,7 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
     if (passSongTime(state, seconds) > 0) miss();
     const visible = visibleNotes(state).map(({ id }) => id);
     if (visible.join() !== shown.join()) setShown(visible);
-    setVerse(verseOf(state));
+    setWord(wordOf(state));
     draw();
     if (state.misses >= mostMisses) {
       setPhase('lost');
@@ -70,14 +70,13 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
       setVerdict('¡Olé!');
     } else {
       sounds.badString();
-      miss();
     }
   };
 
   const start = () => {
-    song.current = newSong();
+    song.current = newSong(step.words.length);
     setMisses(0);
-    setVerse(0);
+    setWord(-1);
     setShown([]);
     setVerdict('');
     setPhase('playing');
@@ -86,26 +85,29 @@ export const Serenade: React.FC<SerenadeProps> = ({ step, band, onWin }) => {
   return (
     <Contest
       {...{ step, phase, onWin }}
-      verdict={verdict || 'Toca cada color cuando la nota llegue a la raya'}
+      verdict={verdict || 'Toca cada botón cuando le llegue su nota'}
       score={`Notas falladas: ${Math.min(misses, mostMisses)} de ${mostMisses}`}
       onStart={start}
     >
+      {phase === 'playing' && (
+        <p className="story-lyrics">
+          {step.words.map((text, i) => (
+            <React.Fragment key={i}>
+              <span className={i === word ? 'is-sung' : ''}>{text}</span>{' '}
+            </React.Fragment>
+          ))}
+        </p>
+      )}
       <Arena height={HEIGHT} className="story-song">
+        <svg viewBox={`0 0 360 ${HEIGHT}`} aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
+          <path fill="#a8642f" d={`M-4 96H364V${HEIGHT + 4}H-4Z`} />
+          <path fill="none" stroke="#ffe28a" strokeWidth="5" d={LANES.map((x) => `M${x} 98V${LINE}`).join('')} />
+        </svg>
         {band.map((member, i) => (
-          <div key={i} className={`story-runner ${phase === 'playing' ? 'is-walking' : ''}`} style={{ left: `${12 + i * 76}%`, top: '26%' }}>
+          <div key={i} className={`story-runner ${phase === 'playing' ? 'is-walking' : ''}`} style={{ left: `${36 + i * 28}%`, top: '21%' }}>
             <CastFigure member={member} />
           </div>
         ))}
-        {phase === 'playing' && (
-          <p key={verse} className="story-verse">
-            {step.verses[verse % step.verses.length]}
-          </p>
-        )}
-        <svg viewBox={`0 0 360 ${HEIGHT}`} aria-hidden="true" stroke="#2b1b2f" strokeWidth="4" strokeLinejoin="round">
-          <path fill="#a8642f" d="M34 118H326L342 404H18Z" />
-          <path fill="none" stroke="#ffe28a" strokeWidth="5" d={LANES.map((x) => `M${x} 120V404`).join('')} />
-          <path stroke="#fff6e0" strokeWidth="7" strokeLinecap="round" d={`M30 ${LINE}H330`} />
-        </svg>
         {shown.map((id) => {
           const note = song.current.notes[id];
           return (

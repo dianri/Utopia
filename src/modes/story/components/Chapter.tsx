@@ -15,7 +15,6 @@ import { BalloonMaker } from './BalloonMaker';
 import { BalloonPop } from './BalloonPop';
 import { BalloonShape } from './BalloonShape';
 import { Cactus } from './Cactus';
-import { CarWash } from './CarWash';
 import { CaveEscape } from './CaveEscape';
 import { Clue } from './Clue';
 import { CastFigure, Character } from './Character';
@@ -33,6 +32,7 @@ import { HillClimb } from './HillClimb';
 import { HotPotato } from './HotPotato';
 import { Lamp } from './Lamp';
 import { LeavePrompt } from './LeavePrompt';
+import { NightDrive } from './NightDrive';
 import { Password } from './Password';
 import { PatrolCar } from './PatrolCar';
 import { Ride } from './Ride';
@@ -40,7 +40,6 @@ import { Serenade } from './Serenade';
 import { Shade } from './Shade';
 import { SmokeThrow } from './SmokeThrow';
 import { Stone } from './Stone';
-import { TiptoeHouse } from './TiptoeHouse';
 import { TorchHunt } from './TorchHunt';
 import { TownMap } from './TownMap';
 import type { Actor } from './TownMap';
@@ -182,6 +181,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
               )}
               <CastFigure member={cast[stop.who]} />
             </>
+          ) : stop.isPainted ? (
+            <span className="story-spot" />
           ) : (
             <span className="story-flag">
               {stop.part && <PartIcon part={stop.part} />}
@@ -326,10 +327,8 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
         return <Serenade key={index} step={step} band={team} onWin={() => nextStep()} />;
       case 'wall':
         return <WallDuel key={index} step={step} me={figure()} onWin={() => nextStep()} />;
-      case 'sneak':
-        return <TiptoeHouse key={index} step={step} owner={cast[step.owner]} me={figure()} onWin={() => nextStep()} />;
-      case 'scrub':
-        return <CarWash key={index} step={step} sleeper={cast[step.sleeper]} me={figure(true)} onWin={() => nextStep()} />;
+      case 'drive':
+        return <NightDrive key={index} step={step} sleeper={cast[step.sleeper]} me={figure(true)} onWin={() => nextStep()} />;
       case 'cave':
         return <CaveEscape key={index} step={step} me={figure()} onWin={() => nextStep()} />;
       case 'hideout':
@@ -424,12 +423,12 @@ export const Chapter: React.FC<ChapterProps> = ({ chapter, town, profile, saved,
                 {'goal' in step && (
                   <span>
                     {step.goal}
-                    {total > 1 && ` (${done.length} de ${total})`}
+                    {total > 1 && bag.length === 0 && <b>{` (${done.length} de ${total})`}</b>}
                   </span>
                 )}
                 {bag.length > 0 && (
                   <span className="story-bag">
-                    Llevas:
+                    Llevas
                     {bag.map((item) => (
                       <Clue key={item} icon={item} />
                     ))}
