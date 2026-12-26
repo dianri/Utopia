@@ -2161,6 +2161,38 @@
 .story .story-song {
   width: min(100%, 51dvh * var(--ratio));
 }
+.story-finale {
+  position: absolute;
+  z-index: 2;
+  inset: 27% 2.5% 3%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  border: 1cqw solid var(--ink);
+  border-radius: 7cqw;
+  background: #fff;
+  color: var(--hot);
+  font-size: 13.5cqw;
+  font-weight: 800;
+  line-height: 1.1;
+}
+/* La punta del bocadillo, hacia quien canta */
+.story-finale::before {
+  content: '';
+  position: absolute;
+  left: 32%;
+  top: -3.6cqw;
+  width: 6cqw;
+  height: 6cqw;
+  border: solid var(--ink);
+  border-width: 1cqw 0 0 1cqw;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.story-finale > span {
+  animation: story-splat 0.35s ease-out both;
+}
 .story-lyrics > span {
   display: inline-block;
   padding: 0 5px;

@@ -287,6 +287,8 @@ export type Step = StepBase &
         band: string[];
         /** La letra, palabra a palabra. Se canta tres veces. */
         words: string[];
+        /** Lo que se canta en grande al terminar, línea a línea. */
+        finale: string[];
         missed: string[];
       })
     | (Contest & {
