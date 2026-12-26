@@ -869,12 +869,15 @@ describe('juegos de noche', () => {
   it('las notas se aciertan en su momento; tocar por tocar deja muda esa cuerda', () => {
     const song = newSong(6);
     expect(song.notes.map(({ word }) => word).slice(0, 7)).toEqual([0, 1, 2, 3, 4, 5, 0]);
-    song.clock = song.notes[0].at - 0.5;
+    song.clock = song.notes[0].at - 1;
     expect(pluck(song, song.notes[0].string)).toBeNull();
-    song.clock = song.notes[0].at - 0.2;
+    song.clock = song.notes[0].at - 0.7;
     expect(pluck(song, song.notes[0].string)).toBeNull();
     song.clock = 0;
     song.muted.fill(0);
+    const early = newSong(6);
+    early.clock = early.notes[0].at - 0.7;
+    expect(pluck(early, early.notes[0].string)).toBe(early.notes[0]);
     while (!isOver(song)) {
       passSongTime(song, SECOND);
       song.notes.filter((note) => !note.result && note.at <= song.clock).forEach(({ string }) => expect(pluck(song, string)).not.toBeNull());
@@ -975,6 +978,10 @@ describe('juegos de noche', () => {
     say('mesa');
     expect(isVisible('No es esa')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir intentándolo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'No la sé' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir sin decirla' }));
     expect(onDone).toHaveBeenLastCalledWith(false);
     say(' ARBOL ');
     fireEvent.click(screen.getByRole('button', { name: 'Seguir' }));

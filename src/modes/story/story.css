@@ -2373,6 +2373,13 @@
   white-space: nowrap;
   transform: translateX(-50%) rotate(-4deg);
 }
+.story-arrival-friend > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.story .story-arrival-friend > .story-lids {
+  top: 54%;
+}
 .story-splat {
   position: absolute;
   width: 20%;
