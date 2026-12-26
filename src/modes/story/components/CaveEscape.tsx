@@ -17,7 +17,7 @@ const FLOOR = 264;
 /** Lo que corren menos por detrás de quien sabe de magia. */
 const SPELL = 0.93;
 
-const Spider: React.FC<{ x: number; y: number; size?: number }> = ({ x, y, size = 1 }) => (
+export const Spider: React.FC<{ x: number; y: number; size?: number }> = ({ x, y, size = 1 }) => (
   <g transform={`translate(${x} ${y}) scale(${size})`}>
     <path fill="none" strokeWidth="3" strokeLinecap="round" d="M-6 0L-16 -7L-20 2M-6 3L-15 4L-18 12M6 0L16 -7L20 2M6 3L15 4L18 12" />
     <circle r="9" fill="#2b1b2f" />

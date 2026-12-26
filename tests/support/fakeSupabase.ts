@@ -403,7 +403,7 @@ export class FakeServer {
         const last = (this.storyProgress.get(profile.id) ?? []).filter(({ step }) => step > 0).pop();
         return {
           nickname: profile.nickname, avatar: profile.avatar, is_me: profile === this.myProfile(),
-          chapter: last?.chapter ?? null, step: last?.step ?? null,
+          chapter: last?.chapter ?? null, step: last?.step ?? null, title: null,
         };
       }),
       error: null,

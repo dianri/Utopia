@@ -53,6 +53,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
     const { chapter, town, from, isReplay, only } = playing;
     return (
       <Chapter
+        past={{ stones: wonStones(story!).length, hasCharm: story!.progress.some(({ state }) => state.hasCharm) }}
         {...{ chapter, town, profile, only }}
         saved={from}
         isReplay={isReplay}
@@ -97,7 +98,7 @@ export const Home: React.FC<HomeProps> = ({ profile, exitButton, onEdit, onShowC
       let from: Progress = { ...saved, state: { ...saved.state, balloon } };
       if (only) {
         const { step, at } = missionStart(chapter.content, only);
-        from = { ...saved, step, state: { balloon, at } };
+        from = { ...saved, step, state: { balloon, at, merits: saved.state.merits } };
       } else if (isReplay) {
         // Si el globo se hace en este capítulo, al repetirlo se estrena otro
         const isMadeHere = chapter.content.steps.some(({ type }) => type === 'balloon');

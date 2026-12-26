@@ -5,6 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ## [Unreleased]
 ### Changed
+- **v1.35.0 · Más juegos y un final en el modo en desarrollo:** pasos `volley`, `grill`, `pairs` y `showdown`, con sus reglas en `services/`, y dos pantallas, `farewell` y `awards`. Quedar bien en un juego se apunta en el progreso (`merits`) y da títulos; el elegido (`title`) lo ven las demás personas. Cada disfraz tiene un tercer poder. Migración `add_story_titles` (en `public`, `add_story_titles_public`); el contenido que usa los pasos nuevos se carga después de subir la web.
 - **v1.34.1 · Al terminar `song` se ve el final de la letra en grande, en el modo en desarrollo (`finale`):** sin migración; el contenido se carga antes de subir la web.
 - **v1.34.0 · Retoques de los juegos del modo en desarrollo:** en `drive`, al llegar hay que despertar a quien duerme (`arrived`, `wake`). En `song` la nota vale mientras toque el círculo de su botón. `password` pregunta antes de seguir sin la palabra. Sin migración; el contenido se carga después de subir la web.
 - **v1.33.0 · Cambios tras probar los juegos nuevos del modo en desarrollo:** `sneak` y `scrub` desaparecen y en su lugar está `drive` (`NightDrive.tsx`). `song` va más despacio, con botones grandes y la letra a la vista (`words`, antes `verses`). `password` da una pista (`clue`) y va enseñando letras. Un sitio que ya está pintado en el mapa no lleva cartel (`isPainted`) y el cartel de la misión ocupa menos. Sin migración; el contenido se carga después de subir la web.

@@ -101,6 +101,17 @@ export const sounds = {
       playNoise({ from: 1500, to: 600, seconds: 0.08, volume: 0.25, delay });
     }
   },
+  whistle() {
+    for (const delay of [0, 0.16]) playSweep({ from: 2350, to: 2450, seconds: delay ? 0.3 : 0.1, volume: 0.09, delay });
+  },
+  sizzle: () => playNoise({ from: between(4200, 5600), to: 3000, seconds: 0.35, volume: 0.07 }),
+  card: () => playNoise({ from: 2600, to: 3800, seconds: 0.06, volume: 0.2 }),
+  /** Un acorde suave y distinto para cada línea. */
+  chord(count: number) {
+    [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]][count % 4].forEach((from, i) =>
+      playSweep({ from: from * 2, seconds: 1.4, type: 'triangle', volume: 0.09, delay: i * 0.14 })
+    );
+  },
   rip: () => playNoise({ from: 900, to: 4200, seconds: 0.26, volume: 0.4 }),
   gulp() {
     for (const delay of [0, 0.17, 0.34]) playSweep({ from: 300, to: 520, seconds: 0.09, volume: 0.22, delay });

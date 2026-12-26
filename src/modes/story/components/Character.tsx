@@ -184,13 +184,18 @@ const DrawnHead: React.FC<{ costume: Costume; longHair?: boolean; mean?: boolean
 );
 
 /** Monstruo blando y perezoso, del color que diga el capítulo; con `tangled`, un ovillo con hilos sueltos. */
-const Creature: React.FC<{ color: string; tangled?: boolean }> = ({ color, tangled }) => (
+const Creature: React.FC<{ color: string; tangled?: boolean; misty?: boolean }> = ({ color, tangled, misty }) => (
   <>
     <ellipse cx="360" cy="788" rx="200" ry="16" fill={INK} fillOpacity=".25" stroke="none" />
     <path
       fill={color}
-      d="M360 250Q500 240 540 420Q600 560 570 720Q560 790 480 780Q440 760 410 782Q360 800 315 782Q280 760 240 782Q160 790 150 720Q120 560 180 420Q220 240 360 250Z"
+      d={
+        misty
+          ? 'M360 230Q520 220 560 420Q640 480 600 580Q670 640 600 700Q610 790 510 770Q450 810 400 772Q350 812 300 772Q220 812 190 750Q90 760 120 670Q50 610 122 550Q90 460 165 420Q200 240 360 230Z'
+          : 'M360 250Q500 240 540 420Q600 560 570 720Q560 790 480 780Q440 760 410 782Q360 800 315 782Q280 760 240 782Q160 790 150 720Q120 560 180 420Q220 240 360 250Z'
+      }
     />
+    {misty && <path fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="14" strokeLinecap="round" d="M190 690Q240 650 270 690T350 700M430 700Q480 660 540 690M170 600Q200 570 224 596M500 590Q530 560 556 584M280 290Q330 262 390 272" />}
     {tangled ? (
       <>
         <g fill="none" strokeLinecap="round" strokeWidth="13" stroke={INK} strokeOpacity=".32">
@@ -199,7 +204,7 @@ const Creature: React.FC<{ color: string; tangled?: boolean }> = ({ color, tangl
         <path fill="none" strokeLinecap="round" stroke={INK} strokeWidth="24" d="M160 560Q60 540 80 640T30 740Q10 790 90 780M566 560Q660 540 636 640T690 720M330 254Q290 170 350 160T370 90M400 254Q440 190 400 170" />
         <path fill="none" strokeLinecap="round" stroke={color} strokeWidth="12" d="M160 560Q60 540 80 640T30 740Q10 790 90 780M566 560Q660 540 636 640T690 720M330 254Q290 170 350 160T370 90M400 254Q440 190 400 170" />
       </>
-    ) : (
+    ) : misty ? null : (
       <path fill="none" strokeLinecap="round" d="M150 560Q90 600 120 670M570 560Q630 590 606 660" />
     )}
     <circle cx="296" cy="420" r="52" fill="#fff" />
@@ -304,7 +309,7 @@ export const CastFigure: React.FC<FigureProps & { member: CastMember; isCrying?:
   <Figure label={name} bustBox={look.creature && '100 220 520 520'} {...figure}>
     {balloon && !figure.bust && <HeldBalloon {...balloon} />}
     {look.creature ? (
-      <Creature color={look.creature} tangled={look.tangled} />
+      <Creature color={look.creature} tangled={look.tangled} misty={look.misty} />
     ) : (
       <Body costume={dress(look)} longHair={look.longHair} mean={look.mean} isCrying={isCrying} />
     )}
