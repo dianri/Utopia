@@ -1,5 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from './support/fakeSupabase';
 import { advance, click, isVisible, ME, openApp, type } from './support/game';
 
@@ -169,6 +169,34 @@ describe('perfil', () => {
     await click('Ahora no');
     fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     expect(isVisible('¿Quién vas a ser?')).toBe(true);
+  });
+
+  it('mientras se abre la cámara lo dice, y salir de la app no la cierra', async () => {
+    const stop = vi.fn();
+    const stream = { getTracks: () => [{ stop }] };
+    let allow = (_: unknown) => {};
+    const getUserMedia = vi.fn(() => new Promise((resolve) => (allow = resolve)));
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const hide = async (isHidden: boolean) => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(isHidden);
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    };
+    await openMode();
+    await click('Crear mi personaje');
+    await click('Hacerme un selfie');
+    expect(isVisible(/Abriendo la cámara/)).toBe(true);
+    // La pregunta del permiso puede contar como salir de la app
+    await hide(true);
+    await act(async () => allow(stream));
+    expect(stop).toHaveBeenCalledTimes(1);
+    await hide(false);
+    await act(async () => allow(stream));
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Abriendo la cámara/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Hacer la foto' }) as HTMLButtonElement).disabled).toBe(false);
+    Reflect.deleteProperty(navigator, 'mediaDevices');
+    vi.restoreAllMocks();
   });
 
   it('pide la cara al entrar a quien no la tiene, y se puede dejar para otro día', async () => {
